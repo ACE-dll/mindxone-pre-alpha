@@ -2,8 +2,8 @@ import { a as __toESM } from "./rolldown-runtime-7_rZTKki.js";
 import { t as require_react } from "./react-BDhxiwV5.js";
 import { t as require_jsx_runtime } from "./jsx-runtime-jFalHeq5.js";
 import { n as createServerFn, p as TSS_SERVER_FUNCTION } from "./createMiddleware-B5AsAWfi.js";
-import { t as getServerFnById } from "./__23tanstack-start-server-fn-resolver-Bm2kakGJ.js";
-import { t as authMiddleware } from "./middleware-C1sgC_FK.js";
+import { t as getServerFnById } from "./__23tanstack-start-server-fn-resolver-CFSLP67m.js";
+import { t as authMiddleware } from "./middleware-cRPPxcgg.js";
 import { r as signOut, t as authClient } from "./client-Cb0S1Eu3.js";
 import { n as createLucideIcon, t as TriangleAlert } from "./triangle-alert-3O5KzrVw.js";
 import { t as enterAccount } from "./enter-account-m7ItKE-8.js";
@@ -36601,4 +36601,4 @@ function Home() {
 //#endregion
 export { Home as component };
 
-//# sourceMappingURL=routes-Dvn3tdDF.js.map
+//# sourceMappingURL=routes-BblXERP0.js.map

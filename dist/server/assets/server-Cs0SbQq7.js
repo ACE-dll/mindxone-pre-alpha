@@ -24674,46 +24674,59 @@ var grokOAuthPlugin = authConfigured ? genericOAuth({ config: GROK_PROVIDERS.map
 		prompt: "login"
 	}
 })) }) : null;
-var auth = betterAuth({
-	baseURL,
-	secret: env("BETTER_AUTH_SECRET") ?? previewAuthSecret(),
-	database,
-	trustedOrigins,
-	account: {
-		encryptOAuthTokens: true,
-		accountLinking: {
-			enabled: true,
-			trustedProviders: [...GROK_PROVIDERS.map((p) => p.providerId), GATE_PROVIDER_ID],
-			requireLocalEmailVerified: false
-		}
-	},
-	session: { cookieCache: {
-		enabled: true,
-		maxAge: 300
-	} },
-	emailAndPassword: { enabled: true },
-	advanced: {
-		useSecureCookies: false,
-		defaultCookieAttributes: {
-			secure: true,
-			sameSite: "lax",
-			path: "/"
+function createAuth() {
+	return betterAuth({
+		baseURL,
+		secret: env("BETTER_AUTH_SECRET") ?? previewAuthSecret(),
+		database,
+		trustedOrigins,
+		account: {
+			encryptOAuthTokens: true,
+			accountLinking: {
+				enabled: true,
+				trustedProviders: [...GROK_PROVIDERS.map((p) => p.providerId), GATE_PROVIDER_ID],
+				requireLocalEmailVerified: false
+			}
 		},
-		cookies: {
-			session_token: { name: SESSION_TOKEN_COOKIE },
-			session_data: { name: "__Host-grok-auth.session_data" },
-			account_data: { name: "__Host-grok-auth.account_data" },
-			dont_remember: { name: "__Host-grok-auth.dont_remember" }
-		}
-	},
-	plugins: [
-		gateIdentitySessions(),
-		...grokOAuthPlugin ? [grokOAuthPlugin] : [],
-		bearer(),
-		tanstackStartCookies()
-	]
-});
+		session: { cookieCache: {
+			enabled: true,
+			maxAge: 300
+		} },
+		emailAndPassword: { enabled: true },
+		advanced: {
+			useSecureCookies: false,
+			defaultCookieAttributes: {
+				secure: true,
+				sameSite: "lax",
+				path: "/"
+			},
+			cookies: {
+				session_token: { name: SESSION_TOKEN_COOKIE },
+				session_data: { name: "__Host-grok-auth.session_data" },
+				account_data: { name: "__Host-grok-auth.account_data" },
+				dont_remember: { name: "__Host-grok-auth.dont_remember" }
+			}
+		},
+		plugins: [
+			gateIdentitySessions(),
+			...grokOAuthPlugin ? [grokOAuthPlugin] : [],
+			bearer(),
+			tanstackStartCookies()
+		]
+	});
+}
+var authGlobal = globalThis;
+/** Built on first use. Cloudflare Workers reject crypto during module init. */
+function getAuth() {
+	authGlobal.__grokAuth__ ??= createAuth();
+	return authGlobal.__grokAuth__;
+}
+var auth = new Proxy({}, { get(_target, prop, receiver) {
+	const real = getAuth();
+	const value = Reflect.get(real, prop, receiver);
+	return typeof value === "function" ? value.bind(real) : value;
+} });
 //#endregion
-export { object as a, gateIdentityEnabled as c, number as i, authConfigured as n, string$1 as o, literal as r, union as s, auth as t };
+export { number as a, union as c, literal as i, gateIdentityEnabled as l, authConfigured as n, object as o, getAuth as r, string$1 as s, auth as t };
 
-//# sourceMappingURL=server-BZhWiXTa.js.map
+//# sourceMappingURL=server-Cs0SbQq7.js.map

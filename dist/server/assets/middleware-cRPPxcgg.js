@@ -30,11 +30,11 @@ var authMiddleware = createMiddleware({ type: "function" }).client(async ({ next
 	return next({ sendContext: { bearerToken: getBearerToken() ?? void 0 } });
 }).server(async ({ next, context }) => {
 	const { assertSameSiteRequest } = await import("./isolation.server-BrJZO3Mw.js");
-	const { requireUserId } = await import("./verify.server-BqqzMiWj.js");
+	const { requireUserId } = await import("./verify.server-B2Z6QaTu.js");
 	assertSameSiteRequest();
 	return next({ context: { userId: await requireUserId(context.bearerToken) } });
 });
 //#endregion
 export { authMiddleware as t };
 
-//# sourceMappingURL=middleware-C1sgC_FK.js.map
+//# sourceMappingURL=middleware-cRPPxcgg.js.map

@@ -1,5 +1,5 @@
 import { n as getRequest } from "./server-C1N3B-rZ.js";
-import { c as gateIdentityEnabled, n as authConfigured, t as auth } from "./server-BZhWiXTa.js";
+import { l as gateIdentityEnabled, n as authConfigured, t as auth } from "./server-Cs0SbQq7.js";
 //#region src/lib/auth/verify.server.ts
 /**
 * Server-side session resolution (server-only).
@@ -76,4 +76,4 @@ async function requireUserId(bearerToken) {
 //#endregion
 export { requireUserId };
 
-//# sourceMappingURL=verify.server-BqqzMiWj.js.map
+//# sourceMappingURL=verify.server-B2Z6QaTu.js.map

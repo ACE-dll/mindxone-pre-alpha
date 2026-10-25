@@ -2,15 +2,15 @@
 var manifest = {
 	"1445f67a262e0386f0710829442e6f430f81019271d4ed5f642095a81ef07897": {
 		functionName: "writeSave_createServerFn_handler",
-		importer: () => import("./saves-Bf6W7-EY.js")
+		importer: () => import("./saves-VQKsHSws.js")
 	},
 	"67b565ad12efe9bf6f021b24867233c53d1afa89e55353c46acc2775f056b209": {
 		functionName: "listSaves_createServerFn_handler",
-		importer: () => import("./saves-Bf6W7-EY.js")
+		importer: () => import("./saves-VQKsHSws.js")
 	},
 	"dc1da98a49280c165667c25bf811580908e3e87115affce1610d4e50ad62359e": {
 		functionName: "readSave_createServerFn_handler",
-		importer: () => import("./saves-Bf6W7-EY.js")
+		importer: () => import("./saves-VQKsHSws.js")
 	}
 };
 async function getServerFnById(id, access) {

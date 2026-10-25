@@ -1,6 +1,6 @@
 {
   "/workspace/src/styles.css": {
-    "file": "assets/styles-Ca6BZeu6.css",
+    "file": "assets/styles-CdRarHeP.css",
     "src": "/workspace/src/styles.css"
   },
   "_Match-DUvk3fHw.js": {
@@ -14,8 +14,8 @@
       "_useRouter-B3-b4d5V.js"
     ]
   },
-  "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js": {
-    "file": "assets/__23tanstack-start-server-fn-resolver-Bm2kakGJ.js",
+  "___23tanstack-start-server-fn-resolver-CFSLP67m.js": {
+    "file": "assets/__23tanstack-start-server-fn-resolver-CFSLP67m.js",
     "name": "__23tanstack-start-server-fn-resolver",
     "dynamicImports": [
       "src/game/saves.ts?tss-serverfn-split"
@@ -120,8 +120,8 @@
     "file": "assets/kysely-migration-tables-JkVUjPF_-D0gtDzmR.js",
     "name": "kysely-migration-tables-JkVUjPF_"
   },
-  "_middleware-C1sgC_FK.js": {
-    "file": "assets/middleware-C1sgC_FK.js",
+  "_middleware-cRPPxcgg.js": {
+    "file": "assets/middleware-cRPPxcgg.js",
     "name": "middleware",
     "imports": [
       "_createMiddleware-B5AsAWfi.js"
@@ -147,8 +147,15 @@
     "file": "assets/rolldown-runtime-7_rZTKki.js",
     "name": "rolldown-runtime"
   },
-  "_server-BZhWiXTa.js": {
-    "file": "assets/server-BZhWiXTa.js",
+  "_server-C1N3B-rZ.js": {
+    "file": "assets/server-C1N3B-rZ.js",
+    "name": "server",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js"
+    ]
+  },
+  "_server-Cs0SbQq7.js": {
+    "file": "assets/server-Cs0SbQq7.js",
     "name": "server",
     "imports": [
       "_dist-CfIwFH7M.js",
@@ -163,13 +170,6 @@
       "node_modules/@better-auth/memory-adapter/dist/index.mjs",
       "node_modules/better-auth/dist/adapters/kysely-adapter/index.mjs",
       "_server-C1N3B-rZ.js"
-    ]
-  },
-  "_server-C1N3B-rZ.js": {
-    "file": "assets/server-C1N3B-rZ.js",
-    "name": "server",
-    "imports": [
-      "_rolldown-runtime-7_rZTKki.js"
     ]
   },
   "_sqlite-adapter-BXkqSiKr.js": {
@@ -302,14 +302,14 @@
     ]
   },
   "src/game/saves.ts?tss-serverfn-split": {
-    "file": "assets/saves-Bf6W7-EY.js",
+    "file": "assets/saves-VQKsHSws.js",
     "name": "saves",
     "src": "src/game/saves.ts?tss-serverfn-split",
     "isDynamicEntry": true,
     "imports": [
       "_createMiddleware-B5AsAWfi.js",
       "_db-Btwx8MMd.js",
-      "_middleware-C1sgC_FK.js"
+      "_middleware-cRPPxcgg.js"
     ]
   },
   "src/lib/auth/isolation.server.ts": {
@@ -322,17 +322,17 @@
     ]
   },
   "src/lib/auth/verify.server.ts": {
-    "file": "assets/verify.server-BqqzMiWj.js",
+    "file": "assets/verify.server-B2Z6QaTu.js",
     "name": "verify.server",
     "src": "src/lib/auth/verify.server.ts",
     "isDynamicEntry": true,
     "imports": [
       "_server-C1N3B-rZ.js",
-      "_server-BZhWiXTa.js"
+      "_server-Cs0SbQq7.js"
     ]
   },
   "src/router.tsx": {
-    "file": "assets/router-BzBhCa3m.js",
+    "file": "assets/router-0MCpf8m6.js",
     "name": "router",
     "src": "src/router.tsx",
     "isDynamicEntry": true,
@@ -344,7 +344,7 @@
       "_jsx-runtime-jFalHeq5.js",
       "_useRouter-B3-b4d5V.js",
       "_useNavigate-C3de7D2A.js",
-      "_server-BZhWiXTa.js",
+      "_server-Cs0SbQq7.js",
       "_triangle-alert-3O5KzrVw.js"
     ],
     "dynamicImports": [
@@ -352,11 +352,11 @@
       "src/routes/login.tsx?tsr-split=component"
     ],
     "assets": [
-      "assets/styles-Ca6BZeu6.css"
+      "assets/styles-CdRarHeP.css"
     ]
   },
   "src/routes/index.tsx?tsr-split=component": {
-    "file": "assets/routes-Dvn3tdDF.js",
+    "file": "assets/routes-BblXERP0.js",
     "name": "routes",
     "src": "src/routes/index.tsx?tsr-split=component",
     "isDynamicEntry": true,
@@ -365,8 +365,8 @@
       "_react-BDhxiwV5.js",
       "_jsx-runtime-jFalHeq5.js",
       "_createMiddleware-B5AsAWfi.js",
-      "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js",
-      "_middleware-C1sgC_FK.js",
+      "___23tanstack-start-server-fn-resolver-CFSLP67m.js",
+      "_middleware-cRPPxcgg.js",
       "_client-Cb0S1Eu3.js",
       "_triangle-alert-3O5KzrVw.js",
       "_enter-account-m7ItKE-8.js"
@@ -386,7 +386,7 @@
     ]
   },
   "tanstack-start-manifest:v": {
-    "file": "assets/_tanstack-start-manifest_v-Bo3wYQT1.js",
+    "file": "assets/_tanstack-start-manifest_v-pqX5fom1.js",
     "name": "_tanstack-start-manifest_v",
     "src": "tanstack-start-manifest:v",
     "isDynamicEntry": true
@@ -405,7 +405,7 @@
       "_useRouter-B3-b4d5V.js",
       "_createMiddleware-B5AsAWfi.js",
       "_server-C1N3B-rZ.js",
-      "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js"
+      "___23tanstack-start-server-fn-resolver-CFSLP67m.js"
     ],
     "dynamicImports": [
       "tanstack-start-manifest:v",

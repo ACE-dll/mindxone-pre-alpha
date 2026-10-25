@@ -6,7 +6,7 @@ import { t as require_jsx_runtime } from "./assets/jsx-runtime-jFalHeq5.js";
 import { n as routerContext, t as useRouter } from "./assets/useRouter-B3-b4d5V.js";
 import { a as safeObjectMerge, c as runWithStartContext, d as TSS_CONTENT_TYPE_FRAMED_VERSIONED, f as TSS_FORMDATA_CONTEXT, g as mergeHeaders, h as X_TSS_SERIALIZED, i as createNullProtoObject, l as MAX_FRAMED_STREAMS, m as X_TSS_RAW_RESPONSE, o as getStartOptions, p as TSS_SERVER_FUNCTION, r as flattenMiddlewares, s as getStartContext, t as createMiddleware, u as MAX_FRAME_PAYLOAD_SIZE } from "./assets/createMiddleware-B5AsAWfi.js";
 import { i as requestHandler, r as getResponse } from "./assets/server-C1N3B-rZ.js";
-import { t as getServerFnById } from "./assets/__23tanstack-start-server-fn-resolver-Bm2kakGJ.js";
+import { t as getServerFnById } from "./assets/__23tanstack-start-server-fn-resolver-CFSLP67m.js";
 import { PassThrough, Readable } from "node:stream";
 //#region node_modules/@tanstack/router-core/dist/esm/ssr/ssr-match-id.js
 function dehydrateSsrMatchId(id) {
@@ -13617,7 +13617,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("./assets/_tanstack-start-manifest_v-Bo3wYQT1.js");
+	const { tsrStartManifest } = await import("./assets/_tanstack-start-manifest_v-pqX5fom1.js");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -14777,7 +14777,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./assets/router-BzBhCa3m.js"),
+		import("./assets/router-0MCpf8m6.js"),
 		import("./assets/start-5Z2QO8AU.js"),
 		import("./assets/empty-plugin-adapters-D9UWiqvJ.js")
 	]);

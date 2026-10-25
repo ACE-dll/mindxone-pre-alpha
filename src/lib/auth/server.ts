@@ -172,7 +172,8 @@ const grokOAuthPlugin = authConfigured
     })
   : null;
 
-export const auth = betterAuth({
+function createAuth() {
+  return betterAuth({
   baseURL,
   // Deployed apps inject BETTER_AUTH_SECRET. Preview: process-stable secret on
   // globalThis so HMR doesn't invalidate PGLite-backed sessions (see above).
@@ -250,6 +251,25 @@ export const auth = betterAuth({
     // last so it runs after every other plugin's hooks.
     tanstackStartCookies(),
   ],
+  });
+}
+
+type Auth = ReturnType<typeof createAuth>;
+
+const authGlobal = globalThis as typeof globalThis & { __grokAuth__?: Auth };
+
+/** Built on first use. Cloudflare Workers reject crypto during module init. */
+export function getAuth(): Auth {
+  authGlobal.__grokAuth__ ??= createAuth();
+  return authGlobal.__grokAuth__;
+}
+
+export const auth: Auth = new Proxy({} as Auth, {
+  get(_target, prop, receiver) {
+    const real = getAuth();
+    const value = Reflect.get(real, prop, receiver);
+    return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(real) : value;
+  },
 });
 
 export function readSessionToken(): string | null {

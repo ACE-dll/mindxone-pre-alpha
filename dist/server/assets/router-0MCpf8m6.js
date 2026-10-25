@@ -5,7 +5,7 @@ import { r as redirect } from "./redirect-jkG3vMHM.js";
 import { t as require_jsx_runtime } from "./jsx-runtime-jFalHeq5.js";
 import { t as useRouter } from "./useRouter-B3-b4d5V.js";
 import { t as useNavigate } from "./useNavigate-C3de7D2A.js";
-import { a as object, i as number, o as string, r as literal, s as union, t as auth } from "./server-BZhWiXTa.js";
+import { a as number, c as union, i as literal, o as object, r as getAuth, s as string } from "./server-Cs0SbQq7.js";
 import { t as TriangleAlert } from "./triangle-alert-3O5KzrVw.js";
 //#endregion
 //#region node_modules/@tanstack/router-core/dist/esm/ssr/bodyScripts.js
@@ -1373,7 +1373,7 @@ function PreviewHostBridge() {
 }
 //#endregion
 //#region src/styles.css?url
-var styles_default = "/assets/styles-Ca6BZeu6.css";
+var styles_default = "/assets/styles-CdRarHeP.css";
 //#endregion
 //#region src/routes/__root.tsx
 var APP_NAME = "MindXOne";
@@ -1458,7 +1458,7 @@ var Route$3 = createRootRoute({
 });
 //#endregion
 //#region src/routes/index.tsx
-var $$splitComponentImporter$1 = () => import("./routes-Dvn3tdDF.js");
+var $$splitComponentImporter$1 = () => import("./routes-BblXERP0.js");
 var Route$2 = createFileRoute("/")({ component: lazyRouteComponent($$splitComponentImporter$1, "component") });
 //#endregion
 //#region src/routes/login.tsx
@@ -1467,8 +1467,8 @@ var Route$1 = createFileRoute("/login")({ component: lazyRouteComponent($$splitC
 //#endregion
 //#region src/routes/api/auth/$.ts
 var Route = createFileRoute("/api/auth/$")({ server: { handlers: {
-	GET: ({ request }) => auth.handler(request),
-	POST: ({ request }) => auth.handler(request)
+	GET: ({ request }) => getAuth().handler(request),
+	POST: ({ request }) => getAuth().handler(request)
 } } });
 //#endregion
 //#region src/routeTree.gen.ts
@@ -1501,4 +1501,4 @@ function getRouter() {
 //#endregion
 export { getRouter };
 
-//# sourceMappingURL=router-BzBhCa3m.js.map
+//# sourceMappingURL=router-0MCpf8m6.js.map

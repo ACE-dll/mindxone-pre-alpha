@@ -1,6 +1,6 @@
 import { n as createServerFn, p as TSS_SERVER_FUNCTION } from "./createMiddleware-B5AsAWfi.js";
 import { r as getSql } from "./db-Btwx8MMd.js";
-import { t as authMiddleware } from "./middleware-C1sgC_FK.js";
+import { t as authMiddleware } from "./middleware-cRPPxcgg.js";
 //#region node_modules/@tanstack/start-server-core/dist/esm/createServerRpc.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
@@ -78,4 +78,4 @@ var readSave = createServerFn({ method: "POST" }).validator((slot) => {
 //#endregion
 export { listSaves_createServerFn_handler, readSave_createServerFn_handler, writeSave_createServerFn_handler };
 
-//# sourceMappingURL=saves-Bf6W7-EY.js.map
+//# sourceMappingURL=saves-VQKsHSws.js.map
