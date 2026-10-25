@@ -2612,17 +2612,29 @@ export function SolarXGame() {
 
       {born && hud.ending !== "hole" && !hud.gammaOn ? (
         <div className={"absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex flex-col items-start gap-1.5 transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0")}>
-          <button
-            type="button"
-            className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-            onClick={() => {
-              guideHeld.current = modeRef.current === "play";
-              if (guideHeld.current) setModeBoth("paused");
-              setGuideOpen(true);
-            }}
-          >
-            Guide
-          </button>
+          {mode === "paused" && !flareAsk && !gammaAsk ? (
+            <button
+              type="button"
+              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              onClick={() => setGuideOpen(true)}
+            >
+              Guide
+            </button>
+          ) : mode === "play" ? (
+            <button
+              type="button"
+              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              onClick={() => {
+                if (signedIn) setAccount("save");
+                else {
+                  setAccountIntent("save");
+                  setAccount("login");
+                }
+              }}
+            >
+              Save
+            </button>
+          ) : null}
           {landed && mode === "paused" && !flareAsk ? (
             <button
               type="button"
@@ -5080,7 +5092,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Any meditation can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Craters with small black pods mark where they landed. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
           </GuideBlock>
           <GuideBlock title="The log">
-            <p>The line under the center button is the latest event. Open it for the history, with the year each thing happened. The Guide button pauses the sky and opens this book.</p>
+            <p>The line under the center button is the latest event. Open it for the history, with the year each thing happened. The Guide is in the pause menu.</p>
           </GuideBlock>
         </div>
       </div>
