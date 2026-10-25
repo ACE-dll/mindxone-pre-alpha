@@ -221,18 +221,19 @@ function artLabel(art?: string) {
 function ProminenceBar({ value }: { value: number }) {
   const t = Math.max(-1, Math.min(1, value || 0));
   const at = ((t + 1) / 2) * 100;
+  const gold: [number, number, number] = [232, 197, 106];
+  const toward = t < 0 ? ([8, 8, 8] as [number, number, number]) : ([255, 255, 255] as [number, number, number]);
+  const u = Math.abs(t);
+  const fill = `rgb(${gold.map((c, i) => Math.round(c + (toward[i] - c) * u)).join(",")})`;
   return (
     <div className="pointer-events-none flex w-[min(70vw,15.5rem)] items-center gap-1.5" aria-label="Prominence">
-      <span
-        className="w-6 shrink-0 text-right font-display text-[10px] uppercase leading-none tracking-[0.12em] text-black"
-        style={{ WebkitTextStroke: "0.45px #e8c56a" }}
-      >
+      <span className="w-6 shrink-0 text-right font-display text-[10px] uppercase leading-none tracking-[0.12em] text-white">
         Yin
       </span>
       <div
         className="relative h-[6px] min-w-0 flex-1 rounded-full"
         style={{
-          background: "linear-gradient(90deg, #050505 0%, #2a2a2a 34%, #b9b9b9 66%, #ffffff 100%)",
+          background: "linear-gradient(90deg, #ffffff 0%, #b9b9b9 34%, #2a2a2a 66%, #050505 100%)",
           outline: "1px solid #e8c56a",
           outlineOffset: 0,
         }}
@@ -243,11 +244,15 @@ function ProminenceBar({ value }: { value: number }) {
           style={{ left: `${at}%` }}
           aria-hidden
         >
-          <path fill="#c9a14a" d="M32 1.5 37.2 24.2 60.5 32 37.2 39.8 32 62.5 26.8 39.8 3.5 32 26.8 24.2Z" />
-          <path fill="#fff4cf" d="M32 14 34.6 27.4 48 32 34.6 36.6 32 50 29.4 36.6 16 32 29.4 27.4Z" />
+          <path fill={fill} stroke="#e8c56a" strokeWidth="3.2" strokeLinejoin="round" d="M32 1.5 37.2 24.2 60.5 32 37.2 39.8 32 62.5 26.8 39.8 3.5 32 26.8 24.2Z" />
         </svg>
       </div>
-      <span className="w-8 shrink-0 font-display text-[10px] uppercase leading-none tracking-[0.12em] text-white">Yang</span>
+      <span
+        className="w-8 shrink-0 font-display text-[10px] uppercase leading-none tracking-[0.12em] text-black"
+        style={{ WebkitTextStroke: "0.45px #e8c56a" }}
+      >
+        Yang
+      </span>
     </div>
   );
 }

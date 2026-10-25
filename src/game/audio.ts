@@ -47,7 +47,7 @@ export class AudioEngine {
   private musicEase = 3.6;
   private musicUser = 1;
   private readonly musicTrim = 0.18;
-  private readonly playMusic = 0.7;
+  private readonly playMusic = 0.175;
   private sfxLevel = 1;
   private lootLevel = 1;
   private scoreStarted = false;
