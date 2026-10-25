@@ -1,0 +1,6201 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pause, Play, TriangleAlert, Volume2, VolumeX } from "lucide-react";
+import { AudioEngine } from "./audio";
+import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, gazeFrameId } from "./render";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { LoginDialog, SavesDialog } from "./account-ui";
+import { freshSky } from "./places";
+import { ICE_YEARS, adoptClimate, answerDuel, applyScars, armLandArt, beginLand, beginLandClip, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, nextSanctArt, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, renderLandClip, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLandClip, takeLoot } from "./land";
+import { footGround, planInvasion } from "./land-world";
+import {
+  createSim,
+  createPreview,
+  snapshotHud,
+  starOf,
+  stepSim,
+  canZoomBody,
+  isRockIce,
+  isPlayerSiege,
+  setAffinity,
+  buyUpgrade,
+  buyThanastra,
+  quoteUpgrade,
+  thanastraQuote,
+  forgeWorld,
+  worldQuote,
+  mintMana,
+  fillConsciousness,
+  flourishBody,
+  starManaCost,
+  LANES,
+  STAR_UPS,
+  WORLD_UPS,
+  SHIP_UPS,
+  massReadout,
+  viewZoom,
+  warpUniverse,
+  beginGamma,
+  sealHole,
+  scrapPlanet,
+  worldFromScreen,
+  planetClimb,
+  stageLabel,
+  type Input,
+  type Sim,
+  type SimEvent,
+  type Body,
+  beginPlanetWar,
+  endPlanetWar,
+  raiseInvasionFleet,
+  warFor,
+} from "./sim";
+
+function foesClose(sim: Sim, w: number, h: number) {
+  const star = starOf(sim);
+  const zoom = viewZoom(sim, w, h);
+  for (const b of sim.bodies) {
+    if (b.dead) continue;
+    const enemy =
+      b.kind === "rival" ||
+      b.kind === "raider" ||
+      (b.team === 1 && (b.kind === "ship" || b.kind === "planet" || b.kind === "siege"));
+    if (!enemy) continue;
+    const dx = b.x - star.x;
+    const dy = b.y - star.y;
+    const px = w / 2 + dx * zoom;
+    const py = h / 2 - dy * zoom;
+    if (px > -90 && px < w + 90 && py > -90 && py < h + 90) return true;
+    if (Math.hypot(dx, dy) < 2400) return true;
+  }
+  return false;
+}
+const STEP = 1 / 60;
+const BEST_KEY = "solar-x-best-score";
+
+const HINTS = [
+  "You are The One.",
+  "Absorb takes a world. Release throws it.",
+  "Hold Release to throw harder.",
+  "Tap a body to select it. You control the zoom.",
+  "Mine rocks and ice for gold, diamonds, and helium-3.",
+  "Ten tons of gold make one ton of manna.",
+  "The next two stars cost twice the manna.",
+  "At six stars, scouts drag worlds home.",
+  "The thin bar is total consciousness.",
+  "Affinity changes how a world grows.",
+  "Manna affinity recalls ships. It grows fastest.",
+  "The mass bar is the star. Empty burns. Full collapses.",
+  "Black Hole needs a Brilliant Star.",
+  "At 90% singularity, a gamma ray burst clears the sky. You keep your resources.",
+  "Warp jumps to a new part of the sky.",
+  "Black holes pull. A hotter star climbs out.",
+  "Pause to save, forge, and turn the camera.",
+  "Thanastra fires. Absorb it for gold and helium-3.",
+  "Seven stars is empathy. Wars stop.",
+  "Scouts spot enemies before they attack.",
+  "Earth and Nibiru can reach seven stars.",
+  "A planet you create grows life. Name it Earth or Nibiru and it is that world.",
+  "The white bar is a visitor's shield.",
+  "This line teaches. The box under Black Hole is the log.",
+];
+
+function useLandscape() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(orientation: landscape)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return wide;
+}
+
+function useShortLandscape() {
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(orientation: landscape) and (max-height: 520px)");
+    const sync = () => setShort(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+  return short;
+}
+
+type Mode = "menu" | "play" | "paused" | "dead";
+
+type Hud = {
+  score: number;
+  integrity: number;
+  maxIntegrity: number;
+  captives: number;
+  release: string;
+  releaseKind: string | null;
+  absorb: string;
+  lifeLine: string;
+  siegeLine: string;
+  siegeFill: number;
+  massLayer: number;
+  massFill: number;
+  massWarn: boolean;
+  massName: string;
+  mindFill: number;
+  mindStars: number;
+  canWarp: boolean;
+  warpReady: boolean;
+  warpCharging: boolean;
+  flareCool: number;
+  flareFill: number;
+  flareReady: boolean;
+  gammaReady: boolean;
+  gammaOn: boolean;
+  focusId: number;
+  focusKind: string;
+  focusName: string;
+  years: number;
+  place: string;
+  holeNear: boolean;
+  sealing: boolean;
+  enemySeen: boolean;
+  superNear: boolean;
+  gold: number;
+  gems: number;
+  he3: number;
+  mana: number;
+  shieldShow: boolean;
+  shieldFill: number;
+  ending: string;
+};
+
+declare global {
+  interface Window {
+    __controlsTest?: {
+      getYaw: () => number;
+      getSpeed: () => number;
+      setKeys?: (codes: string[]) => void;
+    };
+  }
+}
+
+function freshSim() {
+  const sim = createSim();
+  if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    sim.juice = false;
+  }
+  return sim;
+}
+
+function fieldFocused() {
+  const t = document.activeElement;
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.isContentEditable) return true;
+  const tag = t.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function viewportDrift() {
+  const scrolled = Math.abs(window.scrollX) > 2 || Math.abs(window.scrollY) > 2;
+  const vv = window.visualViewport;
+  if (!vv) return scrolled;
+  const scale = vv.scale || 1;
+  return scrolled || Math.abs(vv.offsetLeft) > 8 || Math.abs(vv.offsetTop) > 8 || scale > 1.02;
+}
+
+const VIEWPORT_LOCK =
+  "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+
+function artLabel(art?: string) {
+  if (art === "ki") return "Ki";
+  if (art === "fire") return "Fire";
+  if (art === "ice") return "Ice";
+  return "Push";
+}
+
+function EnergyGlyph({ id, className = "" }: { id: string; className?: string }) {
+  const gold = "#e8c56a";
+  if (id === "fire") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden>
+        <path fill={gold} d="M32 4c1 10 10 14 12 26 2 10-4 22-12 28-8-6-14-18-12-28C22 18 30 14 32 4z" />
+        <path fill="#fff6e4" d="M32 26c1 6 6 8 6 14 1 6-2 12-6 16-4-4-7-10-6-16 0-6 5-8 6-14z" />
+      </svg>
+    );
+  }
+  if (id === "ice") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden>
+        <g fill="none" stroke={gold} strokeWidth="3" strokeLinecap="round">
+          <path d="M32 8v48M12 20l40 24M12 44l40-24" />
+          <path d="M32 8l-6 8M32 8l6 8M32 56l-6-8M32 56l6-8M12 20l10 2M12 20l4 10M52 44l-10-2M52 44l-4-10M12 44l10-2M12 44l4-10M52 20l-10 2M52 20l-4 10" />
+        </g>
+      </svg>
+    );
+  }
+  if (id === "ki") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden>
+        <path fill={gold} d="M36 4 16 36h14L26 60l24-34H34L36 4z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <path fill={gold} d="M24 30V16a4 4 0 0 1 8 0v14M32 28V12a4 4 0 0 1 8 0v18M40 30V16a4 4 0 0 1 8 0v18c0 10-6 20-16 22-8-2-14-10-14-20V22a4 4 0 0 1 8 0v8" />
+    </svg>
+  );
+}
+
+function previewSim() {
+  const sim = createPreview();
+  if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    sim.juice = false;
+  }
+  return sim;
+}
+
+function storedMix() {
+  const base = { sfx: 1, music: 1, loot: 1, muted: false };
+  if (typeof window === "undefined") return base;
+  try {
+    const raw = window.localStorage.getItem("astra-mix");
+    if (!raw) return base;
+    const p = JSON.parse(raw) as { sfx?: number; music?: number; loot?: number; muted?: boolean };
+    const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1);
+    return { sfx: n(p.sfx), music: n(p.music), loot: n(p.loot), muted: Boolean(p.muted) };
+  } catch {
+    return base;
+  }
+}
+
+export function SolarXGame() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const simRef = useRef<Sim | null>(null);
+  const previewMark = useRef(0);
+  const threatHold = useRef(0);
+  const modeRef = useRef<Mode>("menu");
+  const riteRef = useRef(false);
+  const medRef = useRef<HTMLVideoElement | null>(null);
+  const filmRef = useRef<HTMLVideoElement | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [one, setOne] = useState<"off" | "arrive" | "live">("off");
+  const [armDown, setArmDown] = useState(true);
+  const armTimer = useRef(0);
+  const [sealPose, setSealPose] = useState<"" | "open" | "both" | "after">("");
+  const sealTimer = useRef(0);
+  const [born, setBorn] = useState(true);
+  const [uiIn, setUiIn] = useState(true);
+  const accRef = useRef(0);
+  const keysRef = useRef(new Set<string>());
+  const qaRef = useRef<string[] | null>(null);
+  const joyRef = useRef({ ax: 0, ay: 0 });
+  const releaseDownRef = useRef(false);
+  const chargeDownRef = useRef(false);
+  const attackDownRef = useRef(false);
+  const attackHoldRef = useRef(0);
+  const [attackHold, setAttackHold] = useState(0);
+  const chargeAtRef = useRef(0);
+  const releasePowerRef = useRef(1);
+  const chargeClock = useRef(0);
+  const [releaseHold, setReleaseHold] = useState(0);
+  const releaseAccRef = useRef(0);
+  const releaseLiveRef = useRef(false);
+  const absorbDownRef = useRef(false);
+  const absorbLiveRef = useRef(false);
+  const absorbAccRef = useRef(0);
+  const absorbChainRef = useRef(0);
+  const flareDownRef = useRef(false);
+  const flareLiveRef = useRef(false);
+  const pickRef = useRef<{ x: number; y: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const landTapRef = useRef<null | { id: number; x: number; y: number }>(null);
+  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinchedRef = useRef(false);
+  const audioRef = useRef<AudioEngine | null>(null);
+  const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0 });
+  const wakeRef = useRef(false);
+  const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm">("");
+  const wakeAt = useRef(0);
+  const [wakeShade, setWakeShade] = useState(0);
+  const [uiDrop, setUiDrop] = useState(false);
+  const energyFillRef = useRef(0);
+  const [energyFill, setEnergyFill] = useState(0);
+  const lessonRef = useRef(0);
+  const hintText = useRef(HINTS[0]);
+  const hintHold = useRef(0);
+  const lessonSpin = useRef(0);
+  const bestRef = useRef(0);
+  const hudClock = useRef(0);
+
+  const [mode, setMode] = useState<Mode>("menu");
+  const [epitaph, setEpitaph] = useState("The star breaks");
+  const [hint, setHint] = useState(HINTS[0]);
+  const [notes, setNotes] = useState<{ sol: number; text: string; one?: boolean }[]>([]);
+  const [logOpen, setLogOpen] = useState(false);
+  const logHeld = useRef(false);
+  const [best, setBest] = useState(0);
+  const [muted, setMuted] = useState(() => storedMix().muted);
+  const [sfxVol, setSfxVol] = useState(() => storedMix().sfx);
+  const [musicVol, setMusicVol] = useState(() => storedMix().music);
+  const [lootVol, setLootVol] = useState(() => storedMix().loot);
+  const [mixOpen, setMixOpen] = useState(false);
+  const mixOpenRef = useRef(false);
+  mixOpenRef.current = mixOpen;
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [affinityOpen, setAffinityOpen] = useState(false);
+  const [upgradeFx, setUpgradeFx] = useState<{ id: number; label: string } | null>(null);
+  const [flareAsk, setFlareAsk] = useState(false);
+  const [gammaAsk, setGammaAsk] = useState(false);
+  const [voice, setVoice] = useState<null | { line: string; id: number }>(null);
+  const voiceSeq = useRef(0);
+  const voiceOn = useRef(false);
+  const voiceQueue = useRef<string[]>([]);
+  const say = (line: string) => {
+    const text = line.toUpperCase();
+    if (voiceOn.current) {
+      voiceQueue.current.push(text);
+      return;
+    }
+    voiceOn.current = true;
+    voiceSeq.current += 1;
+    setVoice({ line: text, id: voiceSeq.current });
+  };
+  const finishVoice = (id: number) => {
+    const next = voiceQueue.current.shift();
+    if (next) {
+      voiceSeq.current += 1;
+      setVoice({ line: next, id: voiceSeq.current });
+      return;
+    }
+    voiceOn.current = false;
+    setVoice((cur) => (cur && cur.id === id ? null : cur));
+  };
+  const [press, setPress] = useState({ absorb: 0, release: 0, flare: 0 });
+  const [evolveOpen, setEvolveOpen] = useState(false);
+  const [mintOpen, setMintOpen] = useState(false);
+  const [mintBloom, setMintBloom] = useState(false);
+  const [forgeOpen, setForgeOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [landed, setLanded] = useState(false);
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const wheelRef = useRef(false);
+  const wheelSlotRef = useRef(0);
+  const [wheelSlot, setWheelSlot] = useState(0);
+  const [landName, setLandName] = useState("");
+  const [medAsk, setMedAsk] = useState<null | "ask" | "count">(null);
+  const medAskRef = useRef<null | "ask" | "count">(null);
+  medAskRef.current = medAsk;
+  const [duelAsk, setDuelAsk] = useState<null | string>(null);
+  const duelAskRef = useRef<null | string>(null);
+  duelAskRef.current = duelAsk;
+  const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
+  const [lootAsk, setLootAsk] = useState<null | { id: string; kind: string; amount: number; name: string }>(null);
+  const lootIdRef = useRef("");
+  const [medCount, setMedCount] = useState(100);
+  const [medHide, setMedHide] = useState(false);
+  const [medShade, setMedShade] = useState(0);
+  const medShadeRef = useRef(0);
+  const veilRef = useRef({ on: false, t: 0, applied: false });
+  const veilApply = useRef<null | (() => void)>(null);
+  const washShown = useRef(0);
+  const [wash, setWash] = useState(0);
+  const [uiGone, setUiGone] = useState(false);
+  const bannerRef = useRef("");
+  const [banner, setBanner] = useState<null | { text: string; alpha: number; red: boolean; gold?: boolean }>(null);
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  const landRef = useRef(freshLand());
+  const [offCenter, setOffCenter] = useState(false);
+  const [account, setAccount] = useState<null | "login" | "save" | "load">(null);
+  const [accountIntent, setAccountIntent] = useState<"save" | "load">("load");
+  const { user, isPending: authPending } = useCurrentUserState();
+  useEffect(() => {
+    if (!mintBloom) return;
+    const timer = window.setTimeout(() => setMintBloom(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [mintBloom]);
+  useEffect(() => {
+    if (!upgradeFx) return;
+    const timer = window.setTimeout(() => setUpgradeFx(null), 1150);
+    return () => window.clearTimeout(timer);
+  }, [upgradeFx]);
+  useEffect(() => {
+    if (mode !== "play") return;
+    const id = window.setInterval(() => {
+      if (performance.now() < hintHold.current) return;
+      lessonSpin.current = (lessonSpin.current + 1) % HINTS.length;
+      const text = HINTS[lessonSpin.current] ?? HINTS[0]!;
+      hintText.current = text;
+      hintHold.current = performance.now() + 10000;
+      setHint(text);
+    }, 11000);
+    return () => window.clearInterval(id);
+  }, [mode]);
+  const signedIn = Boolean(user && !user.isDevFallback);
+  useEffect(() => {
+    if (authPending || !signedIn) return;
+    if (window.sessionStorage.getItem("astra-slots") !== "1") return;
+    window.sessionStorage.removeItem("astra-slots");
+    setAccount((cur) => cur ?? "load");
+  }, [authPending, signedIn]);
+  const [evolveId, setEvolveId] = useState(-1);
+  const flareAskRef = useRef(false);
+  const guideHeld = useRef(false);
+  const gammaAskRef = useRef(false);
+  const mintHeld = useRef(false);
+  const uiLock = useRef(false);
+  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || mintOpen || logOpen || mixOpen || account !== null;
+  const healRef = useRef<() => void>(() => {});
+  const metaSnapRef = useRef(false);
+  const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
+  const [massPop, setMassPop] = useState(0);
+  const [motes, setMotes] = useState<LootMote[]>([]);
+  const [ticks, setTicks] = useState<LootTick[]>([]);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const oreRefs = useRef<Record<OreKind, HTMLButtonElement | null>>({ gold: null, gem: null, he3: null });
+  const moteSeq = useRef(1);
+  const dioramaRef = useRef({
+    yaw: 0.7,
+    pitch: Math.PI / 2,
+    zoom: 1,
+    time: 0,
+    selected: -1,
+    frameId: -1,
+    dock: "bottom" as "side" | "bottom",
+    moved: false,
+    pinched: false,
+    gesture: "idle" as "idle" | "orbit" | "pinch",
+    travel: 0,
+    pose: null as null | { yaw: number; pitch: number },
+    zoomAt: 0,
+    pointer: null as null | { id: number; x: number; y: number; yaw: number; pitch: number },
+  });
+  const hitsRef = useRef<{ id: number; x: number; y: number; r: number }[]>([]);
+  const [selectedId, setSelectedId] = useState(-1);
+  const [draft, setDraft] = useState("");
+  const [nameTick, setNameTick] = useState(0);
+  const wide = useLandscape();
+  const phoneSide = useShortLandscape();
+  const [hud, setHud] = useState<Hud>({
+    score: 0,
+    integrity: 100,
+    maxIntegrity: 100,
+    captives: 0,
+    release: "—",
+    releaseKind: null,
+    absorb: "—",
+    lifeLine: "No minds yet",
+    siegeLine: "",
+    siegeFill: -1,
+    massLayer: 0,
+    massFill: 42 / 80,
+    massWarn: false,
+    massName: "Brown Dwarf",
+    mindFill: 0,
+    mindStars: 0,
+    canWarp: false,
+    warpReady: false,
+    warpCharging: false,
+    flareCool: 0,
+    flareFill: 1,
+    flareReady: false,
+    gammaReady: false,
+    gammaOn: false,
+    focusId: -1,
+    focusKind: "",
+    focusName: "",
+    years: 0,
+    place: "",
+    holeNear: false,
+    sealing: false,
+    enemySeen: false,
+    superNear: false,
+    gold: 0,
+    gems: 0,
+    he3: 0,
+    mana: 0,
+    shieldShow: false,
+    shieldFill: 0,
+    ending: "",
+  });
+  const massSeen = useRef(hud.massName);
+  useEffect(() => {
+    if (mode !== "play") {
+      massSeen.current = hud.massName;
+      return;
+    }
+    if (massSeen.current !== hud.massName) {
+      const prev = massSeen.current;
+      massSeen.current = hud.massName;
+      if (prev) setMassPop((n) => n + 1);
+    }
+  }, [hud.massName, mode]);
+
+  function ensureAudio() {
+    if (!audioRef.current) audioRef.current = new AudioEngine();
+    return audioRef.current;
+  }
+
+  useEffect(() => {
+    const audio = ensureAudio();
+    audio.setSfx(sfxVol);
+    audio.setMusic(musicVol);
+    audio.setLoot(lootVol);
+    audio.setMuted(muted);
+    try {
+      window.localStorage.setItem("astra-mix", JSON.stringify({ sfx: sfxVol, music: musicVol, loot: lootVol, muted }));
+    } catch {
+      /* storage can be blocked */
+    }
+  }, [sfxVol, musicVol, lootVol, muted]);
+
+  function unpinShell() {
+    const root = shellRef.current;
+    if (!root || !root.style.width) return;
+    root.style.left = "";
+    root.style.top = "";
+    root.style.right = "";
+    root.style.bottom = "";
+    root.style.width = "";
+    root.style.height = "";
+  }
+
+  function pinShell() {
+    const root = shellRef.current;
+    const vv = window.visualViewport;
+    if (!root || !vv) return;
+    root.style.left = `${vv.offsetLeft}px`;
+    root.style.top = `${vv.offsetTop}px`;
+    root.style.right = "auto";
+    root.style.bottom = "auto";
+    root.style.width = `${vv.width}px`;
+    root.style.height = `${vv.height}px`;
+  }
+
+  function healViewport() {
+    if (fieldFocused()) return;
+    if (window.scrollX !== 0 || window.scrollY !== 0) {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+    const drifted = viewportDrift();
+    if (!drifted) {
+      unpinShell();
+      metaSnapRef.current = false;
+      setOffCenter((v) => (v ? false : v));
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!metaSnapRef.current && vv && (vv.scale || 1) > 1.02) {
+      metaSnapRef.current = true;
+      const meta = document.querySelector('meta[name="viewport"]');
+      if (meta) {
+        meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover");
+        requestAnimationFrame(() => meta.setAttribute("content", VIEWPORT_LOCK));
+      }
+    }
+    pinShell();
+    setOffCenter((v) => (v ? v : true));
+  }
+  healRef.current = healViewport;
+
+  function centerScreen() {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+    const sim = simRef.current;
+    if (sim) sim.zoom = 1;
+    dioramaRef.current.zoom = 1;
+    unpinShell();
+    metaSnapRef.current = false;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta) {
+      meta.setAttribute("content", "width=device-width, initial-scale=1");
+      requestAnimationFrame(() => {
+        meta.setAttribute("content", VIEWPORT_LOCK);
+        healRef.current();
+      });
+    } else {
+      requestAnimationFrame(() => healRef.current());
+    }
+    setOffCenter(false);
+  }
+
+  function setModeBoth(next: Mode) {
+    keysRef.current.clear();
+    if (next === "play") {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) {
+        active.blur();
+      }
+      window.scrollTo(0, 0);
+      const sim = simRef.current;
+      if (sim && viewportDrift()) sim.zoom = 1;
+      else if (sim && (!Number.isFinite(sim.zoom) || sim.zoom < 0.35 || sim.zoom > 2.2)) sim.zoom = 1;
+      requestAnimationFrame(() => healRef.current());
+      window.setTimeout(() => healRef.current(), 80);
+      window.setTimeout(() => healRef.current(), 320);
+    }
+    if (next !== "play") {
+      joyRef.current = { ax: 0, ay: 0 };
+      releaseDownRef.current = false;
+      chargeDownRef.current = false;
+      attackDownRef.current = false;
+      releaseLiveRef.current = false;
+      absorbDownRef.current = false;
+      absorbLiveRef.current = false;
+      absorbAccRef.current = 0;
+      absorbChainRef.current = 0;
+      flareDownRef.current = false;
+      flareLiveRef.current = false;
+    }
+    const was = modeRef.current;
+    modeRef.current = next;
+    if (next === "paused" && was !== "paused" && simRef.current) {
+      const sim = simRef.current;
+      const star = starOf(sim);
+      const body = sim.bodies.find((b) => b.id === sim.selectedId && !b.dead);
+      if (!body || (!canZoomBody(body) && !isRockIce(body) && !isPlayerSiege(body))) {
+        if (!armDown) sim.selectedId = star.id;
+      }
+      const held = sim.bodies.find((b) => b.id === sim.selectedId && canZoomBody(b));
+      const remembered = gazeFrameId();
+      dioramaRef.current.zoom = 1;
+      dioramaRef.current.pitch = Math.PI / 2;
+      dioramaRef.current.selected = sim.selectedId;
+      dioramaRef.current.frameId = held ? held.id : body && (isRockIce(body) || isPlayerSiege(body)) && remembered > 0 ? remembered : star.id;
+      dioramaRef.current.pinched = false;
+      dioramaRef.current.moved = false;
+      dioramaRef.current.gesture = "idle";
+      dioramaRef.current.travel = 0;
+      dioramaRef.current.pose = null;
+      dioramaRef.current.pointer = null;
+      setSelectedId(sim.selectedId);
+      const named = sim.bodies.find((b) => b.id === sim.selectedId);
+      if (named) setDraft(named.name || "");
+    }
+    setMode(next);
+  }
+
+  function askFlare() {
+    const sim = simRef.current;
+    if (!sim || modeRef.current !== "play") return;
+    if (!snapshotHud(sim).flareReady) return;
+    flareAskRef.current = true;
+    setFlareAsk(true);
+    setModeBoth("paused");
+  }
+
+  function answerFlare(yes: boolean) {
+    flareAskRef.current = false;
+    setFlareAsk(false);
+    setModeBoth("play");
+    if (!yes) return;
+    flareDownRef.current = true;
+    flareLiveRef.current = false;
+    ensureAudio().unlock();
+  }
+
+  function askGamma() {
+    const sim = simRef.current;
+    if (!sim || modeRef.current !== "play") return;
+    if (!snapshotHud(sim).gammaReady) return;
+    gammaAskRef.current = true;
+    setGammaAsk(true);
+    setModeBoth("paused");
+  }
+
+  function answerGamma(yes: boolean) {
+    gammaAskRef.current = false;
+    setGammaAsk(false);
+    setModeBoth("play");
+    if (!yes) return;
+    const audio = ensureAudio();
+    audio.unlock();
+    const sim = simRef.current;
+    if (sim && beginGamma(sim)) {
+      armGammaFilm();
+      audio.play("gamma");
+    }
+  }
+
+  function pushBanner(text: string, alpha: number, red: boolean, gold = false) {
+    const key = `${red ? 1 : 0}|${gold ? 1 : 0}|${text}|${alpha < 0.04 ? 0 : alpha.toFixed(2)}`;
+    if (bannerRef.current === key) return;
+    bannerRef.current = key;
+    setBanner(alpha < 0.04 ? null : { text, alpha, red, gold });
+  }
+
+  function startMeditation(years: number, first: boolean) {
+    const land = landRef.current;
+    const sim = simRef.current;
+    const span = Math.max(100, Math.min(2160, years));
+    land.med = 0.01;
+    land.medYears = span;
+    land.medGrant = span;
+    land.medLock = true;
+    land.posing = false;
+    land.intro = first ? "years" : "";
+    land.laterT = 0;
+    grantSanctuaryYears(land, span);
+    if (first) forceScriptFire(land);
+    if (sim) {
+      sim.art = land.art || "push";
+      sim.arts = land.arts || ["push"];
+      sim.sanctMed = land.sanctMed || 0;
+      sim.sanctGifts = sanctGiftSnapshot();
+      if (first) sim.firstMed = true;
+      const stars = Math.floor(land.stars || 0);
+      const war = warFor(sim, land.place);
+      if (!(war && war.active)) {
+        const god = !!first || Math.random() < 0.5;
+        const chance = 0.05 + ((span - 100) / 2060) * 0.28;
+        let invade = Math.random() < chance;
+        if (stars >= 5 && !god) invade = false;
+        if (invade) {
+          const seed = (Math.random() * 1e9) | 0;
+          const plan = planInvasion(land.place, seed, firstWorldName() === land.place, god);
+          beginPlanetWar(sim, land.place, land.planetId || 0, { ...plan, first });
+          resetVant(land.place);
+          land.pendingWar = true;
+        }
+      }
+    }
+    setMedAsk(null);
+    setMedHide(true);
+    pushBanner("", 0, false);
+  }
+
+  function departWorld() {
+    const land = landRef.current;
+    const sim = simRef.current;
+    if (sim && land.place && land.war) {
+      const fleet = raiseInvasionFleet(sim, land.place, invadeGodLives(land));
+      if (fleet === "super") {
+        showHint("You left while a god was invading. A super enemy system is attacking yours.");
+        record("A god's host followed you into the sky.");
+      } else if (fleet) {
+        showHint("You left the invasion unfinished. A Vant star is attacking your system.");
+        record("The Vant followed you into the sky.");
+      }
+    }
+    if (sim && land.place) {
+      const body = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === land.place);
+      const snap = sealDojo(land);
+      if (body && snap) body.dojo = snap;
+    }
+    land.on = false;
+    land.posing = false;
+    land.med = 0;
+    land.intro = "";
+    land.pendingWar = false;
+    setLanded(false);
+    setLandName("");
+    setLeaveAsk(false);
+    setMedAsk(null);
+    setDuelAsk(null);
+    duelAskRef.current = null;
+    setMedHide(false);
+    setMedShade(0);
+    pushBanner("", 0, false);
+  }
+
+  function beginVeil(apply: () => void) {
+    if (veilRef.current.on) return;
+    veilRef.current = { on: true, t: 0, applied: false };
+    veilApply.current = apply;
+    washShown.current = 0;
+    setWash(0);
+    setUiGone(true);
+    setManageOpen(false);
+    setLeaveAsk(false);
+    setMedAsk(null);
+    setDuelAsk(null);
+    duelAskRef.current = null;
+    wheelRef.current = false;
+    setWheelOpen(false);
+    joyRef.current = { ax: 0, ay: 0 };
+    attackDownRef.current = false;
+    chargeDownRef.current = false;
+    absorbDownRef.current = false;
+    releaseDownRef.current = false;
+    flareDownRef.current = false;
+  }
+
+  function requestLand(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+    if (veilRef.current.on) return;
+    if (!(body.life >= 1 || body.accursed)) {
+      showHint(`${body.name} has no life yet.`);
+      return;
+    }
+    beginVeil(() => landBody(body));
+  }
+
+  function pickDuel(pick: string) {
+    const land = landRef.current;
+    answerDuel(land, pick);
+    const next = land.duelPrompt || null;
+    duelAskRef.current = next;
+    setDuelAsk(next);
+    if (next === "who") setDuelMeta(dojoChoices(land));
+  }
+
+  function invasionBrief(prefix = "") {
+    const sim = simRef.current;
+    const land = landRef.current;
+    const war = sim ? warFor(sim, land.place) : null;
+    const god = war?.godTitle;
+    const ally = war?.defendTitle;
+    let line = prefix ? `${prefix} ` : "";
+    line += "The Vant are on every tile. They kill the people and the animals, and they break the buildings.";
+    if (god) line += ` ${god} came with them.`;
+    if (ally) line += ` ${ally} crosses the tiles to fight.`;
+    return line;
+  }
+
+  function showHint(text: string, hold = 14000) {
+    hintText.current = text;
+    hintHold.current = performance.now() + hold;
+    setHint(text);
+  }
+
+  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+    const sim = simRef.current;
+    if (!sim) return;
+    if (!(body.life >= 1 || body.accursed)) {
+      showHint(`${body.name} has no life yet.`);
+      return;
+    }
+    if (body.life >= 4) body.accursed = false;
+    const cursedNow = !!(body.accursed && body.life < 4);
+    beginLand(landRef.current, Math.abs(body.id), body.name || "", Math.floor(body.life), cursedNow);
+    adoptClimate(landRef.current, body.weather, body.folkEra);
+    applyScars(body.name || "", body.ruins);
+    restoreDojo(body.name || "", body.dojo);
+    landRef.current.year = sim.years;
+    grantInnatePush(body.name || "", sim.years, Math.floor(body.life));
+    landRef.current.planetId = body.id;
+    bindWar(landRef.current, warFor(sim, body.name || ""));
+    armLandArt();
+    setLandName(body.name || "Planet");
+    setLanded(true);
+    setManageOpen(false);
+    showHint(`Landed on ${body.name || "a world"}.`);
+    if (modeRef.current !== "play") setModeBoth("play");
+    if (cursedNow) showHint("This world names you The Accursed One. They attack on sight, and the seat will not open before four stars.");
+  }
+
+  function teach(level: number) {
+    if (level <= lessonRef.current) return;
+    lessonRef.current = level;
+    const text = HINTS[level] ?? HINTS[0]!;
+    showHint(text);
+  }
+
+  function openMint() {
+    setOreOpen(null);
+    mintHeld.current = modeRef.current === "play";
+    if (mintHeld.current) setModeBoth("paused");
+    setMintOpen(true);
+  }
+
+  function closeMint() {
+    setMintOpen(false);
+    if (mintHeld.current) {
+      mintHeld.current = false;
+      setModeBoth("play");
+    }
+  }
+
+  function record(text: string, one = false) {
+    const sim = simRef.current;
+    if (!sim || sim.preview) return;
+    if (!sim.chronicle) sim.chronicle = [];
+    const last = sim.chronicle[sim.chronicle.length - 1];
+    if (last && last.text === text && Math.abs(last.sol - (sim.years || 0)) < 0.05) return;
+    sim.chronicle.push({ sol: sim.years || 0, text, ...(one ? { one: true } : {}) });
+    if (sim.chronicle.length > 100) sim.chronicle.shift();
+    setNotes(sim.chronicle.slice());
+  }
+
+  function openLog() {
+    logHeld.current = modeRef.current === "play";
+    if (logHeld.current) setModeBoth("paused");
+    setLogOpen(true);
+  }
+
+  function closeLog() {
+    setLogOpen(false);
+    if (logHeld.current) {
+      logHeld.current = false;
+      setModeBoth("play");
+    }
+  }
+
+  function onEvents(events: SimEvent[]) {
+    const audio = audioRef.current;
+    let punch: string | null = null;
+    for (const e of events) {
+      if (e.type === "capture" && (e.kind === "planet" || e.kind === "sun")) record(`${e.name || (e.kind === "sun" ? "A star" : "A planet")} entered orbit.`);
+      else if (e.type === "ascend") record(`${e.name || "A star"} was absorbed.`);
+      else if (e.type === "absorb" && (e.kind === "planet" || e.kind === "sun")) record(`${e.name || "A world"} was absorbed.`);
+      else if (e.type === "absorb" && e.line) record("Thanastra was absorbed.");
+      else if (e.type === "mass") {
+        record(`Your star became a ${e.name}.`);
+        audio?.play("level");
+      }
+      else if (e.type === "life") {
+        record(`${e.name} reached ${e.stage} stars.`);
+        if (e.stage === 3 && e.name) {
+          const simNow = simRef.current;
+          grantInnatePush(e.name, simNow?.years || 0, 3);
+          const world = simNow?.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === e.name);
+          const snap = dojoSnapshot(e.name);
+          if (world && snap) world.dojo = snap;
+        }
+      }
+      else if (e.type === "fate" && e.kind === "war") record(`${e.name} invaded another world.`);
+      else if (e.type === "fate" && e.kind === "raid") record("Nibiru invaded Earth.");
+      else if (e.type === "fate" && e.kind === "boom") record(`${e.name} shattered.`);
+      else if (e.type === "fate" && e.kind === "leave") record(`${e.name} left orbit.`);
+      else if (e.type === "fate" && e.kind === "rogue") record(`${e.name} turned hostile.`);
+      else if (e.type === "fate" && e.kind === "curse") record(`${e.name} calls you The Accursed One and invades.`);
+      else if (e.type === "fate" && e.kind === "pardon") record(`${e.name} no longer calls you The Accursed One.`);
+      else if (e.type === "flare") record("Solar flare.");
+      else if (e.type === "siege") record(e.lost ? "Thanastra was destroyed." : e.ready ? "Thanastra is ready." : "Thanastra is under construction.");
+      else if (e.type === "rival") record("A foreign star arrived.");
+      else if (e.type === "armada") record("Enemy ships arrived.");
+      else if (e.type === "warp") record(e.place ? `Warped to ${e.place}.` : "Warped.");
+      else if (e.type === "guest") record("A friendly world arrived.");
+      else if (e.type === "betray") record("A captive changed sides.");
+      else if (e.type === "quiet") record(`${e.name} went dark.`);
+      else if (e.type === "rogue") record("A world went rogue.");
+      else if (e.type === "ships") record(`${e.name} launched ships.`);
+      else if (e.type === "ending") record(e.how === "hole" ? "The star collapsed." : e.how === "burn" ? "The star burned out." : "The star was swallowed.");
+      else if (e.type === "collapse") record("The star collapsed.");
+      else if (e.type === "voice") record(e.line.toUpperCase(), true);
+      else if (e.type === "reborn") {
+        record("A new brown dwarf.");
+        window.clearTimeout(armTimer.current);
+        setSealPose("");
+        setArmDown(true);
+        armTimer.current = window.setTimeout(() => {
+          setArmDown(false);
+          reachForStar();
+        }, 2000);
+      } else if (e.type === "sealed") record("The black hole closed.");
+      else if (e.type === "alert") record(e.name.includes("maw") ? "Warships are circling a black hole." : e.name.includes("black hole") ? "A black hole is ahead." : `Scout report: ${e.name}.`);
+      else if (e.type === "theft") record("A moon is being taken.");
+      if (e.type === "capture") {
+        audio?.play("capture");
+        teach(e.kind === "sun" ? 10 : e.kind === "planet" ? 2 : 1);
+        if (e.kind === "sun") {
+          setArmDown(false);
+          reachForStar();
+        }
+      } else if (e.type === "fling") {
+        audio?.play("fling");
+        if (e.kind !== "star") teach(3);
+      } else if (e.type === "absorb") {
+        audio?.play("absorb");
+        if (e.line) punch = "Thanastra was absorbed. You gained a planet's worth of gold and helium-3.";
+      } else if (e.type === "lore") {
+        audio?.play("empty");
+        punch = e.line;
+      }
+      else if (e.type === "ascend") {
+        audio?.play("absorb");
+        audio?.play("life");
+        const text = "That star was absorbed. Your worlds gained consciousness.";
+        showHint(text);
+      }
+      else if (e.type === "betray") {
+        audio?.play("betray");
+        const text = "A captive changed sides and is now hostile.";
+        showHint(text);
+      } else if (e.type === "collide") {
+        audio?.play("collide");
+        if (e.heavy) teach(4);
+      } else if (e.type === "shot") audio?.play(e.heavy ? "beam" : "shot");
+      else if (e.type === "zap") audio?.play("zap");
+      else if (e.type === "flare") {
+        audio?.play("boom");
+        const text = "Solar flare. Worlds lost two stars. Ships caught in the wave are gone.";
+        showHint(text);
+      }
+      else if (e.type === "life") {
+        audio?.play("life");
+        if (e.stage === 1) teach(7);
+        else if (e.stage === 2) teach(8);
+        else if (e.stage === 3) teach(9);
+        else if (e.stage === 4) {
+          const text = "Earth reached 4 stars. It can keep climbing.";
+          showHint(text);
+        } else if (e.stage === 5) {
+          const text = "A world reached 5 stars. The sky gets more dangerous.";
+          showHint(text);
+        } else if (e.stage === 7) {
+          const text = "A world reached 7 stars. Empathy is on. Growth doubles. Wars and raids stop.";
+          showHint(text);
+        }
+      } else if (e.type === "ships") {
+        audio?.play("ships");
+        teach(6);
+      } else if (e.type === "rogue") {
+        audio?.play("raider");
+        const text = "A world went rogue. Its ships may turn on you.";
+        showHint(text);
+      } else if (e.type === "rival") {
+        audio?.play("rival");
+        const text = "A foreign star arrived. It keeps its own worlds and sends ships.";
+        showHint(text);
+      } else if (e.type === "armada") {
+        audio?.play("raider");
+        const text = "Enemy ships arrived.";
+        showHint(text);
+      } else if (e.type === "guest") {
+        const text = "A friendly world arrived. It can raise consciousness and share resources.";
+        showHint(text);
+      } else if (e.type === "field") {
+        const text = "An asteroid field is ahead. Catch the rocks to mine or absorb them.";
+        showHint(text);
+      } else if (e.type === "theft") {
+        const text = "A moon is being taken from its planet.";
+        showHint(text);
+      } else if (e.type === "haul") {
+        audio?.play("absorb");
+        const text = "A black hole dropped a gift. Catch it.";
+        showHint(text);
+      } else if (e.type === "alert") {
+        const text = e.name.includes("maw")
+          ? "Warships with shields are circling a black hole."
+          : e.name.includes("black hole")
+          ? "A black hole is ahead. It pulls, and it does not give mass back."
+          : `A scout found ${e.name}.`;
+        showHint(text);
+      } else if (e.type === "siege") {
+        audio?.play(e.ready ? "life" : "rival");
+        const text = e.ready
+          ? "Thanastra is ready. Select it to fire, or absorb it."
+          : "Thanastra is being built. Mining pays half until the cannon is finished.";
+        showHint(text);
+      } else if (e.type === "hurt") audio?.play("hurt");
+      else if (e.type === "raider") audio?.play("raider");
+      else if (e.type === "empty") audio?.play("empty");
+      else if (e.type === "fate") {
+        if (e.kind !== "boom") audio?.play(e.kind === "leave" || e.kind === "pardon" ? "fling" : e.kind === "war" || e.kind === "curse" ? "raider" : "betray");
+        const text =
+          e.kind === "boom"
+            ? `${e.name} shattered.`
+            : e.kind === "leave"
+              ? `${e.name} left orbit.`
+              : e.kind === "war"
+                ? `${e.name} invaded another world.`
+                : e.kind === "raid"
+                  ? "Nibiru invaded Earth and stripped its consciousness."
+                  : e.kind === "curse"
+                    ? `${e.name} calls you The Accursed One. That world is an enemy now.`
+                    : e.kind === "pardon"
+                      ? `${e.name} no longer calls you The Accursed One.`
+                      : `${e.name} changed sides.`;
+        showHint(text);
+      } else if (e.type === "warp") {
+        audio?.play("beam");
+        const text = e.place === "Pleiades"
+          ? "The Pleiades. Blue stars, friendly worlds, and heavy scouts."
+          : e.place
+            ? `${e.place}. New sky.`
+            : "New sky.";
+        showHint(text);
+      } else if (e.type === "quiet") {
+        audio?.play("capture");
+        const text = "That star went quiet. A quiet star can still be a threat.";
+        showHint(text);
+      } else if (e.type === "ending") {
+        audio?.play(e.how === "burn" ? "burn" : "hole");
+        const text = e.how === "void"
+          ? "The dark swallowed the star."
+          : e.how === "hole"
+          ? "The star collapsed. Too much mass."
+          : "The star burned out. Too little mass.";
+        showHint(text);
+      } else if (e.type === "collapse") {
+        audio?.play("hole");
+      } else if (e.type === "voice") {
+        say(e.line);
+      } else if (e.type === "sealed") {
+        const simNow = simRef.current;
+        if (simNow?.sealPlayed) simNow.sealPlayed = false;
+        else audio?.play("seal");
+        window.clearTimeout(sealTimer.current);
+        setSealPose("after");
+        sealTimer.current = window.setTimeout(() => setSealPose(""), 2000);
+      } else if (e.type === "ore") {
+        const board = boardRef.current?.getBoundingClientRect();
+        const view = canvasRef.current?.getBoundingClientRect();
+        const sim = simRef.current;
+        if (board && view && sim) {
+          const zoom = viewZoom(sim, view.width, view.height);
+          const sx = view.left + view.width / 2 + (e.x - sim.camX) * zoom - board.left;
+          const sy = view.top + view.height / 2 - (e.y - sim.camY) * zoom - board.top;
+          const icon = oreRefs.current[e.kind]?.getBoundingClientRect();
+          const tx = icon ? icon.left + icon.width / 2 - board.left : board.width - 22;
+          const ty = icon ? icon.top + icon.height / 2 - board.top : 88;
+          const id = moteSeq.current++;
+          setMotes((list) => [...list.slice(-16), { id, kind: e.kind, amount: e.amount, x: sx, y: sy, tx, ty }]);
+        }
+      } else if (e.type === "dead") {
+        if (e.how === "hole") setEpitaph("Black hole");
+        else if (e.how === "void") setEpitaph("Swallowed");
+        else if (e.how === "burn") setEpitaph("The star burns out");
+        else {
+          audio?.play("dead");
+          setEpitaph("The star breaks");
+        }
+        setModeBoth("dead");
+      }
+    }
+    if (punch) {
+      showHint(punch);
+    }
+  }
+
+  const evolveHeld = useRef(false);
+  function openEvolve(id: number) {
+    setEvolveId(id);
+    evolveHeld.current = modeRef.current === "play";
+    if (evolveHeld.current) setModeBoth("paused");
+    setEvolveOpen(true);
+  }
+  function closeEvolve() {
+    setEvolveOpen(false);
+    if (evolveHeld.current) {
+      evolveHeld.current = false;
+      setModeBoth("play");
+    }
+  }
+  function packedSim() {
+    const sim = simRef.current;
+    if (!sim) return "";
+    const clone = JSON.parse(JSON.stringify(sim)) as Sim;
+    clone.preview = false;
+    clone.particles = [];
+    clone.rings = [];
+    const land = landRef.current;
+    if (land.on && land.place) {
+      const body = clone.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === land.place);
+      if (body) {
+        body.ruins = planetScars(land.place);
+        body.weather = land.weather || body.weather || "fair";
+        body.folkEra = land.folkEra || body.folkEra || 0;
+        const snap = dojoSnapshot(land.place);
+        if (snap) body.dojo = snap;
+      }
+      clone.land = {
+        on: true,
+        x: land.x,
+        y: land.y,
+        face: land.face,
+        side: land.side,
+        zone: land.zone,
+        door: land.door,
+        kit: land.kit,
+        place: land.place,
+        stars: land.stars,
+        accursed: !!land.accursed,
+        clock: land.clock,
+        zoom: land.zoom || 1,
+        hp: land.hp,
+        art: land.art || "push",
+        arts: land.arts || ["push"],
+        sanctMed: land.sanctMed || 0,
+        firstWorld: firstWorldName(),
+        weather: land.weather || "fair",
+        folkEra: land.folkEra || 0,
+      };
+    } else {
+      clone.land = null;
+    }
+    clone.art = land.art || "push";
+    clone.arts = land.arts || ["push"];
+    clone.sanctMed = land.sanctMed || 0;
+    clone.sanctGifts = sanctGiftSnapshot();
+    clone.firstWorld = firstWorldName();
+    return JSON.stringify(clone);
+  }
+
+  function reachForStar() {
+    const sim = simRef.current;
+    if (!sim || sim.selectedId >= 0) return;
+    const star = starOf(sim);
+    sim.selectedId = star.id;
+    setSelectedId(star.id);
+  }
+
+  function saveLabel() {
+    const sim = simRef.current;
+    const star = sim?.bodies.find((b) => b.kind === "star" && !b.dead);
+    const land = landRef.current;
+    const where = land.on && land.place ? `${land.place} · ` : "";
+    return `${where}${star?.name || "Star"} · ${yearLabel(sim?.years ?? 0)} years`;
+  }
+
+  function savePayload() {
+    return packedSim();
+  }
+
+  function ignite(silent = false) {
+    const audio = ensureAudio();
+    audio.setMuted(muted);
+    if (!silent) audio.beginPlayScore();
+    simRef.current = freshSim();
+    accRef.current = 0;
+    landRef.current.art = "push";
+    landRef.current.arts = ["push"];
+    landRef.current.sanctMed = 0;
+    restoreSanctGifts(null);
+    rememberArts(landRef.current);
+    lessonRef.current = 0;
+    showHint(HINTS[0]!);
+    setNotes([]);
+    setHud({
+      score: 0,
+      integrity: 100,
+      maxIntegrity: 100,
+      captives: 0,
+      release: "—",
+      releaseKind: null,
+      absorb: "—",
+      lifeLine: "No minds yet",
+      siegeLine: "",
+      siegeFill: -1,
+      massLayer: 0,
+      massFill: 42 / 80,
+      massWarn: false,
+      massName: "Brown Dwarf",
+      mindFill: 0,
+      mindStars: 0,
+      canWarp: false,
+      warpReady: false,
+    warpCharging: false,
+      flareCool: 0,
+      flareFill: 1,
+      flareReady: false,
+    gammaReady: false,
+    gammaOn: false,
+      focusId: -1,
+      focusKind: "",
+      focusName: "",
+      years: 0,
+      place: "",
+      holeNear: false,
+      sealing: false,
+      enemySeen: false,
+    superNear: false,
+      gold: 0,
+      gems: 0,
+      he3: 0,
+      mana: 0,
+      shieldShow: false,
+      shieldFill: 0,
+      ending: "",
+    });
+    setEpitaph("The star breaks");
+    flareAskRef.current = false;
+    setFlareAsk(false);
+    setOreOpen(null);
+    setMotes([]);
+    setTicks([]);
+    releaseDownRef.current = false;
+    chargeDownRef.current = false;
+    releaseLiveRef.current = false;
+    absorbDownRef.current = false;
+    absorbLiveRef.current = false;
+    absorbAccRef.current = 0;
+    absorbChainRef.current = 0;
+    flareDownRef.current = false;
+    flareLiveRef.current = false;
+    joyRef.current = { ax: 0, ay: 0 };
+    if (!riteRef.current) {
+      setOne("live");
+      say("I SEE A LIGHT…");
+    }
+    setArmDown(true);
+    landRef.current.on = false;
+    landRef.current.posing = false;
+    landRef.current.med = 0;
+    setLanded(false);
+    setLandName("");
+    setLeaveAsk(false);
+    setMedAsk(null);
+    setMedHide(false);
+    setMedShade(0);
+    if (!riteRef.current) {
+      window.clearTimeout(armTimer.current);
+      armTimer.current = window.setTimeout(() => {
+        setArmDown(false);
+        reachForStar();
+      }, 2000);
+    }
+    setModeBoth("play");
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  }
+
+  function beginPlay() {
+    endLandClip();
+    if (riteRef.current) return;
+    const audio = ensureAudio();
+    audio.unlock();
+    audio.stopHum();
+    audio.hush();
+    riteRef.current = true;
+    setOne("off");
+    setBorn(false);
+    setUiIn(false);
+    document.querySelectorAll("audio").forEach((el) => {
+      if (el instanceof HTMLAudioElement) el.pause();
+    });
+    const prime = (src: string, play: boolean, audible = false) => {
+      const film = document.createElement("video");
+      film.src = src;
+      film.playsInline = true;
+      film.preload = "auto";
+      film.muted = !audible;
+      film.volume = 0;
+      film.loop = false;
+      film.setAttribute("playsinline", "true");
+      const kick = film.play();
+      if (kick) {
+        void kick.then(() => {
+          if (play) return;
+          film.pause();
+          try { film.currentTime = 0; } catch { /* not ready */ }
+        }).catch(() => {});
+      }
+      return film;
+    };
+    medRef.current = prime("/ui/one-meditate.mp4", true);
+    filmRef.current = prime("/ui/birth.mp4?v=4", false);
+    setOpening(true);
+  }
+
+  useEffect(() => {
+    if (!oreOpen) return;
+    const timer = window.setTimeout(() => setOreOpen(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [oreOpen]);
+
+  useEffect(() => {
+    const sim = previewSim();
+    simRef.current = sim;
+    previewMark.current = sim.time;
+    const score = ensureAudio();
+    score.startScore(true);
+    const kickScore = () => {
+      if (riteRef.current) return;
+      score.startScore(true);
+    };
+    window.addEventListener("pointerdown", kickScore, { capture: true, passive: true });
+    window.addEventListener("touchstart", kickScore, { capture: true, passive: true });
+    try {
+      const n = Number(localStorage.getItem(BEST_KEY) || 0);
+      if (Number.isFinite(n) && n > 0) {
+        bestRef.current = n;
+        setBest(n);
+      }
+    } catch {
+      /* private mode */
+    }
+
+    const qa =
+      import.meta.env.DEV || new URLSearchParams(window.location.search).has("qa");
+    if (qa) {
+      window.__controlsTest = {
+        getYaw: () => {
+          const sim = simRef.current;
+          if (!sim) return 0;
+          const s = starOf(sim);
+          return Math.atan2(s.vy, s.vx);
+        },
+        getSpeed: () => {
+          const sim = simRef.current;
+          if (!sim) return 0;
+          const s = starOf(sim);
+          return Math.hypot(s.vx, s.vy);
+        },
+        setKeys: (codes: string[]) => {
+          qaRef.current = codes;
+        },
+      };
+    }
+
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return false;
+      if (t.isContentEditable) return true;
+      return t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Escape" && mixOpenRef.current) {
+        setMixOpen(false);
+        return;
+      }
+      if (typing(e) || fieldFocused() || uiLock.current) return;
+      if (modeRef.current === "play") {
+        if (
+          e.code === "Space" ||
+          e.code === "KeyE" ||
+          e.code === "ArrowUp" ||
+          e.code === "ArrowDown" ||
+          e.code === "ArrowLeft" ||
+          e.code === "ArrowRight"
+        ) {
+          e.preventDefault();
+        }
+      }
+      if (e.code === "KeyP" || e.code === "Escape") {
+        if (flareAskRef.current || gammaAskRef.current) {
+          flareAskRef.current = false;
+          gammaAskRef.current = false;
+          setFlareAsk(false);
+          setGammaAsk(false);
+          setModeBoth("play");
+        } else if (modeRef.current === "play") setModeBoth("paused");
+        else if (modeRef.current === "paused") setModeBoth("play");
+      }
+      if (e.code === "KeyM") {
+        setMuted((m) => {
+          const next = !m;
+          audioRef.current?.setMuted(next);
+          return next;
+        });
+      }
+      keysRef.current.add(e.code);
+    };
+    const up = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.code);
+    };
+    const blur = () => keysRef.current.clear();
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    const onVis = () => {
+      if (document.visibilityState === "visible") audioRef.current?.resume();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    const onViewport = () => healRef.current();
+    window.addEventListener("scroll", onViewport, { passive: true });
+    window.visualViewport?.addEventListener("resize", onViewport);
+    window.visualViewport?.addEventListener("scroll", onViewport);
+    window.addEventListener("focus", onViewport);
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    let raf = 0;
+    let last = performance.now();
+
+    const readAxes = () => {
+      const keys = qaRef.current ? new Set(qaRef.current) : keysRef.current;
+      let kx = 0;
+      let ky = 0;
+      if (keys.has("KeyA") || keys.has("ArrowLeft")) kx -= 1;
+      if (keys.has("KeyD") || keys.has("ArrowRight")) kx += 1;
+      if (keys.has("KeyW") || keys.has("ArrowUp")) ky += 1;
+      if (keys.has("KeyS") || keys.has("ArrowDown")) ky -= 1;
+      if (veilRef.current.on) return { ax: 0, ay: 0 };
+      const kl = Math.hypot(kx, ky);
+      if (kl > 1) {
+        kx /= kl;
+        ky /= kl;
+      }
+      if (kl > 0) return { ax: kx, ay: ky };
+      return { ax: joyRef.current.ax, ay: joyRef.current.ay };
+    };
+
+    const frame = (now: number) => {
+      const frameDt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const veil = veilRef.current;
+      if (veil.on) {
+        veil.t += frameDt;
+        const t = veil.t;
+        const rise = 0.9;
+        const fadeIn = 0.55;
+        const hold = 2.16;
+        const fadeOut = 0.85;
+        const peak = rise + fadeIn;
+        let nextWash = 0;
+        if (t < rise) nextWash = (t / rise) * 0.28;
+        else if (t < peak) {
+          const u = (t - rise) / fadeIn;
+          const s = u * u * (3 - 2 * u);
+          nextWash = 0.28 + s * 0.72;
+        } else if (t < peak + hold) nextWash = 1;
+        else {
+          const u = Math.min(1, (t - peak - hold) / fadeOut);
+          const s = u * u * (3 - 2 * u);
+          nextWash = 1 - s;
+        }
+        if (t >= peak && !veil.applied) {
+          veil.applied = true;
+          veilApply.current?.();
+        }
+        if (t >= peak + hold && landRef.current.dropWait) landRef.current.dropWait = false;
+        if (Math.abs(nextWash - washShown.current) > 0.025 || nextWash === 0 || nextWash === 1) {
+          washShown.current = nextWash;
+          setWash(nextWash);
+        }
+        const waiting = veil.applied && landRef.current.on && !!landRef.current.dropping;
+        const whiteDone = t >= peak + hold + fadeOut && nextWash <= 0.02;
+        if ((whiteDone && !waiting) || t > 12) {
+          veil.on = false;
+          washShown.current = 0;
+          setWash(0);
+          setUiGone(false);
+        }
+      }
+      const sim = simRef.current;
+      const view = canvasRef.current;
+      if (!sim || !view || !ctx) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      const rect = view.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const bw = Math.max(1, Math.floor(w * dpr));
+      const bh = Math.max(1, Math.floor(h * dpr));
+      if (view.width !== bw || view.height !== bh) {
+        view.width = bw;
+        view.height = bh;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const modeNow = modeRef.current;
+      if (!(landRef.current.on && modeNow === "play")) {
+        audioRef.current?.setFly(0);
+        audioRef.current?.rumble(0);
+        audioRef.current?.setPower(0);
+        audioRef.current?.setFlame(0);
+      }
+      const near = (modeNow === "play" || modeNow === "paused") && foesClose(sim, w, h);
+      if (near) threatHold.current = 0.7;
+      else threatHold.current = Math.max(0, threatHold.current - frameDt);
+      if (modeNow === "menu" && !riteRef.current) audioRef.current?.startScore();
+      else if (modeNow === "play") audioRef.current?.easeGame();
+      audioRef.current?.tick(frameDt, threatHold.current > 0);
+      if (modeNow !== "paused" && w > 2) {
+        let releaseEdge = false;
+        let absorbEdge = false;
+        let absorbChain = false;
+        let flareEdge = false;
+        if (modeNow === "play") {
+          const keys = qaRef.current ? new Set(qaRef.current) : keysRef.current;
+          const downRelease = releaseDownRef.current || keys.has("Space") || keys.has("KeyF");
+          const downAbsorb = absorbDownRef.current || keys.has("KeyE");
+          const downFlare = flareDownRef.current;
+          if (downRelease) {
+            if (!releaseLiveRef.current) {
+              releaseLiveRef.current = true;
+              releaseAccRef.current = 0;
+            } else {
+              releaseAccRef.current += frameDt;
+            }
+          } else if (releaseLiveRef.current) {
+            releaseEdge = true;
+            releasePowerRef.current = releaseAccRef.current >= 2 ? 2.7 : 1;
+            releaseLiveRef.current = false;
+            releaseAccRef.current = 0;
+          }
+          if (downAbsorb) {
+            if (!absorbLiveRef.current) {
+              absorbEdge = true;
+              absorbLiveRef.current = true;
+              absorbAccRef.current = 0;
+              absorbChainRef.current = 0;
+            } else {
+              absorbAccRef.current += frameDt;
+              if (absorbAccRef.current >= 0.7) {
+                absorbChainRef.current -= frameDt;
+                const waiting = sim.bodies.some((b) => !b.dead && b.bound && b.team === 0 && b.locked && (b.kind === "planet" || b.kind === "sun" || (b.kind === "asteroid" && b.parent < 0)));
+                if (absorbChainRef.current <= 0 && waiting) {
+                  absorbEdge = true;
+                  absorbChain = true;
+                  absorbChainRef.current = 0.08;
+                }
+              }
+            }
+          } else {
+            absorbLiveRef.current = false;
+            absorbAccRef.current = 0;
+            absorbChainRef.current = 0;
+          }
+          if (downFlare) {
+            if (!flareLiveRef.current) flareEdge = true;
+          } else {
+            flareLiveRef.current = false;
+          }
+        }
+
+        if (landRef.current.on && modeNow === "play" && wheelRef.current) {
+          const axes = readAxes();
+          if (Math.hypot(axes.ax, axes.ay) > 0.55) {
+            const ang = Math.atan2(axes.ax, axes.ay);
+            let idx = Math.round(ang / (Math.PI * 2 / 7));
+            idx = ((idx % 7) + 7) % 7;
+            if (idx !== wheelSlotRef.current) {
+              wheelSlotRef.current = idx;
+              const names = ["push", "ki", "fire", "ice", "", "", ""];
+              const id = names[idx];
+              const owned = landRef.current.arts || ["push"];
+              if (id && owned.indexOf(id) >= 0) {
+                chooseArt(landRef.current, id);
+                sim.art = id;
+              }
+              setWheelSlot(idx);
+            }
+          }
+        } else if (landRef.current.on && modeNow === "play") {
+          sim.years += frameDt / 31557600;
+          const landPre = landRef.current;
+          if ((landPre.arts || []).indexOf("ice") >= 0 && (landPre.sanctMed || 0) < ICE_YEARS) rememberArts(landPre);
+          landPre.year = sim.years;
+          const world = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === landPre.place);
+          if (world) {
+            rememberDojo(world.name, world.dojo);
+            if (world.accursed && world.life >= 4) {
+              world.accursed = false;
+              landPre.accursed = false;
+              showHint(`${world.name} has reached four stars. They no longer call you The Accursed One.`);
+            } else if (world.accursed) landPre.accursed = true;
+            const stars = Math.floor(world.life);
+            if (landPre.doom == null && Number.isFinite(stars)) landPre.stars = Math.max(0, Math.min(7, stars));
+            grantInnatePush(landPre.place, landPre.year || sim.years, landPre.stars | 0);
+          }
+          const axes = readAxes();
+          const veiled = veilRef.current.on;
+          const asking = medAskRef.current != null || !!(landPre.duelPrompt);
+          landRef.current.posing = asking || !!landRef.current.downed;
+          if (landRef.current.downed) landRef.current.dropT = (landRef.current.dropT || 0) + frameDt;
+          stepLand(
+            landRef.current,
+            asking || landRef.current.downed || veiled ? 0 : axes.ax,
+            asking || landRef.current.downed || veiled ? 0 : axes.ay,
+            asking || landRef.current.downed || veiled ? false : absorbDownRef.current,
+            asking || landRef.current.downed || veiled ? false : chargeDownRef.current,
+            frameDt,
+            asking || landRef.current.downed || veiled ? false : attackDownRef.current,
+          );
+          const landNow = landRef.current;
+          const audioNow = audioRef.current;
+          if (audioNow) {
+            const onLand = modeNow === "play" && landNow.on;
+            const aloft = onLand && !landNow.dropping && landNow.gear === "fly";
+            audioNow.setFly(aloft ? 1 : 0);
+            audioNow.setPower(onLand && landNow.powering ? 0.35 + (landNow.energy || 0) * 0.65 : 0);
+            const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= 1.15 && landNow.dropT < 4.15;
+            const quake = onLand && (landNow.quake || 0) > 0;
+            const charging = onLand && !!landNow.powering;
+            if (quake) audioNow.rumble(landNow.quake);
+            else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3);
+            else if (charging) audioNow.rumble(1, true);
+            else audioNow.rumble(0);
+            if (onLand && (landNow.shock || 0) > 0 && gaitRef.current.shock === 0) {
+              const art = landNow.art || "push";
+              audioNow.play(art === "fire" ? "shock-fire" : art === "ki" ? "shock-ki" : art === "ice" ? "shock-ice" : "shock-push");
+              gaitRef.current.shock = 1;
+            }
+            if (!landNow.shock) gaitRef.current.shock = 0;
+            const cues = landNow.cues as string[] | undefined;
+            if (cues && cues.length) {
+              for (const name of cues) audioNow.play(name);
+              cues.length = 0;
+            }
+            audioNow.setFlame(onLand && landNow.fireBeam && (landNow.firing || 0) > 0 ? 1 : 0);
+            if (onLand && (landNow.stance || 0) > 0.7 && gaitRef.current.stance === 0) {
+              audioNow.play("surge");
+              gaitRef.current.stance = 1;
+            }
+            if (!(landNow.stance > 0)) gaitRef.current.stance = 0;
+            const energyNow = onLand ? landNow.energy || 0 : 0;
+            const tier = energyNow >= 0.999 ? 3 : energyNow >= 2 / 3 ? 2 : energyNow >= 1 / 3 ? 1 : 0;
+            if (onLand && landNow.powering && tier > gaitRef.current.tier) {
+              audioNow.play(tier === 1 ? "charge1" : tier === 2 ? "charge2" : "charge3");
+            }
+            gaitRef.current.tier = onLand ? (landNow.powering ? Math.max(gaitRef.current.tier, tier) : tier) : 0;
+            if (Math.abs(energyNow - energyFillRef.current) > 0.012) {
+              energyFillRef.current = energyNow;
+              setEnergyFill(energyNow);
+            }
+            const heldNow = onLand ? Math.min(1, (landNow.attackT || 0) / 1.37) : 0;
+            if (Math.abs(heldNow - attackHoldRef.current) > 0.015 || (heldNow === 0 && attackHoldRef.current !== 0)) {
+              attackHoldRef.current = heldNow;
+              setAttackHold(heldNow);
+            }
+            const walking = onLand && !asking && !aloft && !landNow.dropping && landNow.gear === "walk" && Math.hypot(axes.ax, axes.ay) > 0.16;
+            if (walking && landNow.step !== gaitRef.current.step) {
+              audioNow.foot(footGround(landNow.zone, landNow.x, landNow.y, landNow.kit), landNow.step);
+            }
+            gaitRef.current.step = landNow.step;
+          }
+          if (world && landNow.doom != null) {
+            world.life = landNow.doom;
+            world.accursed = true;
+            world.shipsOn = world.life >= 1;
+            landNow.stars = landNow.doom;
+            landNow.accursed = true;
+            if (landNow.doomLine) showHint(landNow.doomLine);
+            landNow.doom = null;
+            landNow.doomLine = "";
+          }
+          if (landNow.godLine) {
+            const line = landNow.godLine;
+            landNow.godLine = "";
+            if (!sim.once) sim.once = [];
+            if (!sim.once.includes("one:god")) {
+              sim.once.push("one:god");
+              say(line);
+            }
+          }
+          if (world) {
+            world.ruins = planetScars(landNow.place);
+            const snap = dojoSnapshot(landNow.place);
+            if (snap) world.dojo = snap;
+          }
+          const prompt = landNow.duelPrompt || "";
+          if ((prompt || null) !== (duelAskRef.current || null)) {
+            duelAskRef.current = prompt || null;
+            setDuelAsk(prompt || null);
+            if (prompt === "who") setDuelMeta(dojoChoices(landNow));
+          }
+          if (landNow.iceSealed) {
+            landNow.iceSealed = false;
+            if (sim) {
+              sim.art = landNow.art || "push";
+              sim.arts = (landNow.arts || ["push"]).slice();
+            }
+            showHint("Ice is sealed until 10,800 years of meditation.");
+          }
+          if (landNow.seat && !landNow.medLock && landNow.med <= 0) {
+            landNow.medLock = true;
+            landNow.posing = true;
+            setMedAsk("ask");
+            setMedCount(100);
+          }
+          if (!landNow.seat && landNow.med <= 0) landNow.medLock = false;
+          const nearLoot = lootNear(landNow);
+          const lootId = nearLoot ? nearLoot.id : "";
+          if (lootId !== lootIdRef.current) {
+            lootIdRef.current = lootId;
+            setLootAsk(nearLoot);
+          }
+          if (landNow.med > 0) {
+            const t = landNow.med;
+            const shade = t < 1.5 ? 0 : t < 2.95 ? (t - 1.5) / 1.45 : t < 3.35 ? 1 : t < 4.95 ? Math.max(0, 1 - (t - 3.35) / 1.6) : 0;
+            if (landNow.medGrant && t >= 2.95) {
+              sim.years += landNow.medGrant;
+              landNow.medGrant = 0;
+              passPlanetYears(landNow);
+              if (world) {
+                world.weather = landNow.weather;
+                world.folkEra = landNow.folkEra;
+              }
+            }
+            if (Math.abs(shade - medShadeRef.current) > 0.03) {
+              medShadeRef.current = shade;
+              setMedShade(shade);
+            }
+            if (t > 5.15 && !landNow.rite) {
+              landNow.med = 0;
+              landNow.hp = 1;
+              landNow.energy = 0;
+              landNow.energyFilled = false;
+              landNow.powering = false;
+              landNow.powerStill = false;
+              landNow.powerHeld = 0;
+              energyFillRef.current = 0;
+              setEnergyFill(0);
+              medShadeRef.current = 0;
+              setMedShade(0);
+              if (landNow.pendingWar) {
+                landNow.intro = "alert";
+                landNow.alertT = 0;
+                landNow.alertPulse = -1;
+                setMedHide(true);
+              } else {
+                setMedHide(false);
+              }
+              if (landNow.sanctHold) {
+                const held = landNow.sanctHold;
+                landNow.sanctHold = "";
+                const name = held === "ice" ? "Ice" : held === "ki" ? "Ki" : "Fire";
+                const line = `${name} is ready, but this sanctuary has already given its power. Another world's seat can grant it.`;
+                const weather = landNow.weatherNote || "";
+                landNow.weatherNote = "";
+                if (landNow.pendingWar) landNow.afterNote = weather ? `${line} ${weather}` : line;
+                else showHint(weather ? `${line} ${weather}` : line);
+              } else if (landNow.weatherNote) {
+                if (landNow.pendingWar) landNow.afterNote = landNow.weatherNote;
+                else showHint(landNow.weatherNote);
+                landNow.weatherNote = "";
+              }
+            }
+          }
+          if (landNow.riteClear) {
+            landNow.riteClear = false;
+            landNow.med = 0;
+            landNow.posing = false;
+            landNow.hp = 1;
+            landNow.energy = 0;
+            landNow.energyFilled = false;
+            landNow.powering = false;
+            landNow.powerStill = false;
+            landNow.powerHeld = 0;
+            energyFillRef.current = 0;
+            setEnergyFill(0);
+            medShadeRef.current = 0;
+            setMedShade(0);
+            const scripted = !!landNow.scriptFire;
+            landNow.scriptFire = false;
+            landNow.intro = "power";
+            landNow.powerT = 0;
+            setMedHide(true);
+            const gained = Array.isArray(landNow.riteList) ? landNow.riteList : [];
+            landNow.riteList = [];
+            const art = landNow.riteArt || landNow.art;
+            if (simRef.current) {
+              simRef.current.art = landNow.art || art;
+              simRef.current.arts = landNow.arts || ["push"];
+              simRef.current.sanctMed = landNow.sanctMed || 0;
+              simRef.current.sanctGifts = sanctGiftSnapshot();
+            }
+            const slot = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+            wheelSlotRef.current = slot;
+            setWheelSlot(slot);
+            if (!scripted && gained.indexOf("ice") >= 0 && gained.indexOf("fire") >= 0) showHint("Fire and Ice are unlocked. Ice took ten thousand eight hundred years. Open Energy to change.");
+            else if (!scripted && gained.indexOf("ki") >= 0) showHint("One hundred thousand years in the sanctuary. Ki is unlocked. Open Energy to change.");
+            else if (!scripted && gained.indexOf("ice") >= 0) showHint("Ten thousand eight hundred years in the sanctuary. Ice is unlocked. Open Energy to change.");
+            else if (!scripted && art === "fire") showHint("Ten thousand years in the sanctuary. Fire is unlocked. Open Energy to change.");
+            else if (scripted) landNow.afterNote = landNow.weatherNote ? `Fire is yours. ${landNow.weatherNote}` : "Fire is yours.";
+            else if (landNow.weatherNote) showHint(landNow.weatherNote);
+            landNow.weatherNote = "";
+            say("At last, a new power");
+          }
+          if (landNow.warEnd) {
+            const kind = landNow.warEnd;
+            landNow.warEnd = "";
+            endPlanetWar(sim, landNow.place, kind === "hero");
+            if (kind === "hero") showHint("The Marshal has fallen. This world names you a hero.");
+            else showHint("The invaders break. This world is too wounded to call you a hero.");
+            record(kind === "hero" ? `${landNow.place} names you a hero.` : `${landNow.place} survives the Vant, but not as your admirers.`);
+          }
+          if (sim) bindWar(landNow, warFor(sim, landNow.place));
+          if (landNow.intro === "years" && landNow.med >= 3) {
+            landNow.laterT = (landNow.laterT || 0) + frameDt;
+            const full = "2160 Years Later";
+            const n = Math.min(full.length, Math.floor(landNow.laterT / 0.075));
+            const alpha = Math.min(1, landNow.laterT / 0.35);
+            pushBanner(full.slice(0, n), alpha, false);
+            if (landNow.laterT > 2.7) {
+              landNow.intro = "rite";
+              landNow.laterT = 0;
+              pushBanner("", 0, false);
+            }
+          } else if (landNow.intro === "power") {
+            landNow.powerT = (landNow.powerT || 0) + frameDt;
+            const full = "New Power Unlocked.";
+            const t = landNow.powerT;
+            const fadeIn = 0.42;
+            const hold = 1.65;
+            const fadeOut = 0.4;
+            const n = Math.min(full.length, Math.max(1, Math.floor(t / 0.042)));
+            let alpha = 1;
+            if (t < fadeIn) alpha = t / fadeIn;
+            else if (t > fadeIn + hold) alpha = Math.max(0, 1 - (t - fadeIn - hold) / fadeOut);
+            pushBanner(full.slice(0, n), alpha, false, true);
+            if (t > fadeIn + hold + fadeOut) {
+              pushBanner("", 0, false, true);
+              if (landNow.pendingWar) {
+                landNow.intro = "alert";
+                landNow.alertT = 0;
+                landNow.alertPulse = -1;
+                setMedHide(true);
+              } else {
+                landNow.intro = "";
+                setMedHide(false);
+              }
+            }
+          } else if (landNow.intro === "alert") {
+            landNow.alertT = (landNow.alertT || 0) + frameDt;
+            const pulse = 1.2;
+            const pulseIndex = Math.floor(landNow.alertT / pulse);
+            if (pulseIndex >= 3) {
+              landNow.intro = "";
+              landNow.alertT = 0;
+              landNow.alertPulse = -1;
+              landNow.pendingWar = false;
+              pushBanner("", 0, false);
+              setMedHide(false);
+              if (landNow.afterLine) {
+                say(landNow.afterLine);
+                landNow.afterLine = "";
+              }
+              if (landNow.afterNote) {
+                showHint(invasionBrief(landNow.afterNote));
+                landNow.afterNote = "";
+              } else {
+                showHint(invasionBrief("Invasion alert."));
+              }
+              const war = sim ? warFor(sim, landNow.place) : null;
+              record(`${landNow.place || "The world"} is invaded by the Vant${war?.godTitle ? `. ${war.godTitle} walks with them` : ""}.`);
+              if (sim) bindWar(landNow, warFor(sim, landNow.place));
+            } else {
+              if ((landNow.alertPulse ?? -1) !== pulseIndex) {
+                landNow.alertPulse = pulseIndex;
+                ensureAudio().play("invasion");
+              }
+              const u = (landNow.alertT % pulse) / pulse;
+              const alpha = (u < 0.32 ? u / 0.32 : u > 0.72 ? (1 - u) / 0.28 : 1) * 0.82;
+              pushBanner("INVASION ALERT", alpha, true);
+            }
+          } else if (bannerRef.current) {
+            pushBanner("", 0, false);
+          }
+          if ((landNow.hp || 0) <= 0 && !wakeRef.current && !(landNow.duel && landNow.duel.on)) {
+            wakeRef.current = true;
+            wakePhase.current = "out";
+            wakeAt.current = performance.now();
+            landNow.downed = true;
+            landNow.dropT = 0;
+            landNow.hp = 0;
+            landNow.posing = false;
+            landNow.med = 0;
+            landNow.powering = false;
+            landNow.powerStill = false;
+            landNow.powerHeld = 0;
+            landNow.charge = 0;
+            landNow.dropping = false;
+            landNow.stance = 0;
+            landNow.strike = false;
+            landNow.charging = false;
+            landNow.attackT = 0;
+            if (landNow.war && landNow.place) {
+              const fleet = raiseInvasionFleet(sim, landNow.place, invadeGodLives(landNow));
+              if (fleet) {
+                landNow.fleetLeft = true;
+                landNow.fleetKind = fleet;
+              }
+            }
+            setUiDrop(true);
+            setWakeShade(0);
+            chargeDownRef.current = false;
+            attackDownRef.current = false;
+            releaseDownRef.current = false;
+            absorbDownRef.current = false;
+            joyRef.current = { ax: 0, ay: 0 };
+          }
+        } else if (modeNow === "menu" && landClipActive()) {
+          if (!stepLandClip(frameDt)) {
+            endLandClip();
+            const next = previewSim();
+            previewMark.current = next.time;
+            simRef.current = next;
+          }
+          accRef.current = 0;
+        } else {
+        accRef.current += frameDt;
+        let steps = 0;
+        let edgeLeft = releaseEdge;
+        let absorbLeft = absorbEdge;
+        let absorbChainLeft = absorbChain;
+        let flareLeft = flareEdge;
+        while (accRef.current >= STEP && steps < 5) {
+          for (const b of sim.bodies) {
+            b.px = b.x;
+            b.py = b.y;
+          }
+          let input: Input;
+          if (modeNow === "menu") {
+            const spin = sim.time * 0.45;
+            input = {
+              ax: Math.cos(spin) * 0.72,
+              ay: Math.sin(spin * 0.8) * 0.62,
+              releaseEdge: false,
+              absorbEdge: Math.random() < 0.008,
+              flareEdge: false,
+              pick: null,
+            };
+          } else if (modeNow === "play" && (riteRef.current || wakeRef.current || veilRef.current.on)) {
+            input = { ax: 0, ay: 0, releaseEdge: false, absorbEdge: false, flareEdge: false, pick: null };
+          } else if (modeNow === "play") {
+            const axes = readAxes();
+            input = {
+              ax: axes.ax,
+              ay: axes.ay,
+              releaseEdge: edgeLeft,
+              releasePower: edgeLeft ? releasePowerRef.current : 1,
+              absorbEdge: absorbLeft,
+              absorbChain: absorbChainLeft,
+              flareEdge: flareLeft,
+              pick: pickRef.current,
+            };
+            pickRef.current = null;
+          } else {
+            input = { ax: 0, ay: 0, releaseEdge: false, absorbEdge: false, flareEdge: false, pick: null };
+          }
+          sim.viewW = w;
+          sim.viewH = h;
+          const events = stepSim(sim, STEP, input);
+          if (modeNow === "play") onEvents(events);
+          if (modeNow === "menu" && (sim.over || sim.ending || sim.time - previewMark.current > 3.4)) {
+            beginLandClip();
+            break;
+          }
+          accRef.current -= STEP;
+          steps++;
+          edgeLeft = false;
+          absorbLeft = false;
+          absorbChainLeft = false;
+          flareLeft = false;
+        }
+        if (flareEdge && steps > 0 && !veilRef.current.on && !riteRef.current && !wakeRef.current) {
+          flareLiveRef.current = true;
+          flareDownRef.current = false;
+        }
+        if (accRef.current > STEP * 2) accRef.current = 0;
+        }
+      } else {
+        accRef.current = 0;
+      }
+
+      if (!(landRef.current.on && modeNow === "play" && landRef.current.fireBeam && (landRef.current.firing || 0) > 0)) {
+        audioRef.current?.setFlame(0);
+      }
+
+      if (wakeRef.current) {
+        const phase = wakePhase.current;
+        const elapsed = performance.now() - wakeAt.current;
+        if (phase === "out") {
+          const u = Math.min(1, elapsed / 2800);
+          setWakeShade(u);
+          if (u >= 1) {
+            const fallen = landRef.current;
+            fallen.on = false;
+            fallen.downed = false;
+            fallen.hp = 1;
+            fallen.posing = false;
+            fallen.med = 0;
+            const live = simRef.current;
+            if (live) {
+              live.selectedId = -1;
+              setSelectedId(-1);
+            }
+            setLanded(false);
+            setLandName("");
+            setLeaveAsk(false);
+            setMedAsk(null);
+            setMedHide(false);
+            setMedShade(0);
+            setLootAsk(null);
+            setWheelOpen(false);
+            wheelRef.current = false;
+            setOne("live");
+            setArmDown(true);
+            setUiIn(false);
+            wakePhase.current = "sky";
+            wakeAt.current = performance.now();
+            setWakeShade(1);
+          }
+        } else if (phase === "sky") {
+          const u = Math.min(1, elapsed / 2800);
+          setWakeShade(1 - u);
+          if (u >= 1) {
+            setWakeShade(0);
+            setUiIn(true);
+            setUiDrop(false);
+            say("What happened…");
+            wakePhase.current = "ui";
+            wakeAt.current = performance.now();
+          }
+        } else if (phase === "ui" && elapsed > 1100) {
+          setArmDown(false);
+          const live = simRef.current;
+          if (live) {
+            const star = starOf(live);
+            live.selectedId = star.id;
+            setSelectedId(star.id);
+          }
+          if (landRef.current.fleetLeft) {
+            const kind = landRef.current.fleetKind;
+            landRef.current.fleetLeft = false;
+            landRef.current.fleetKind = "";
+            showHint(kind === "super"
+              ? "You fell while a god was invading. A super enemy system is attacking yours."
+              : "You fell during an invasion. A Vant star is attacking your system.");
+          }
+          wakePhase.current = "";
+          wakeRef.current = false;
+        }
+      }
+
+      if (w > 2 && h > 2) {
+        try {
+        const live = simRef.current ?? sim;
+        if (modeNow === "menu" && landClipActive()) {
+          renderLandClip(ctx, w, h);
+        } else if (landRef.current.on && modeNow !== "menu") {
+          renderLand(ctx, w, h, landRef.current);
+        } else if (modeNow === "paused") {
+          if ((live.ascend || 0) > 0) live.ascend = Math.max(0, live.ascend - frameDt);
+          const view = dioramaRef.current;
+          view.time += frameDt;
+          view.dock = w > h && h <= 520 ? "side" : "bottom";
+          const sun = live.bodies.find((b) => b.kind === "star" && !b.dead);
+          if (sun) {
+            sun.spin = 0.5 * (1 + massReadout(live.mass).layer);
+            sun.angle += sun.spin * frameDt;
+          }
+          for (const b of live.bodies) {
+            if (b.dead) continue;
+            if (b.kind === "planet") {
+              const dir = b.spin < 0 ? -1 : 1;
+              b.angle += Math.max(0.75, Math.abs(b.spin)) * dir * frameDt;
+            } else if (b.kind === "asteroid") {
+              const dir = b.spin < 0 ? -1 : 1;
+              b.angle += Math.max(0.7, Math.abs(b.spin)) * dir * frameDt;
+            }
+          }
+          hitsRef.current = renderDiorama(ctx, live, w, h, view);
+        } else {
+          const alpha = STEP === 0 ? 1 : Math.min(1, accRef.current / STEP);
+          const shown = simRef.current ?? sim;
+          renderFrame(ctx, shown, w, h, alpha, frameDt);
+        }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      hudClock.current += frameDt;
+      chargeClock.current += frameDt;
+      if (chargeClock.current > 0.05) {
+        chargeClock.current = 0;
+        const held = releaseDownRef.current ? Math.min(1, releaseAccRef.current / 2) : 0;
+        setReleaseHold((prev) => (Math.abs(prev - held) > 0.02 ? held : prev));
+      }
+      if (hudClock.current > 0.12 && simRef.current) {
+        hudClock.current = 0;
+        healRef.current();
+        const snap = snapshotHud(simRef.current);
+        if (modeRef.current === "play" && snap.score > bestRef.current) {
+          bestRef.current = snap.score;
+          setBest(snap.score);
+          try {
+            localStorage.setItem(BEST_KEY, String(snap.score));
+          } catch {
+            /* ignore */
+          }
+        }
+        setHud((prev) =>
+          prev.score === snap.score &&
+          prev.integrity === snap.integrity &&
+          prev.maxIntegrity === snap.maxIntegrity &&
+          prev.captives === snap.captives &&
+          prev.release === snap.release &&
+          prev.absorb === snap.absorb &&
+          prev.lifeLine === snap.lifeLine &&
+          prev.siegeLine === snap.siegeLine &&
+          Math.abs(prev.siegeFill - snap.siegeFill) < 0.02 &&
+          prev.massLayer === snap.massLayer &&
+          prev.massFill === snap.massFill &&
+          prev.massWarn === snap.massWarn &&
+          prev.massName === snap.massName &&
+          Math.abs(prev.mindFill - snap.mindFill) < 0.01 &&
+          prev.mindStars === snap.mindStars &&
+          prev.canWarp === snap.canWarp &&
+          prev.warpReady === snap.warpReady &&
+          prev.warpCharging === snap.warpCharging &&
+          prev.flareReady === snap.flareReady &&
+          prev.gammaReady === snap.gammaReady &&
+          prev.gammaOn === snap.gammaOn &&
+          Math.ceil(prev.flareCool) === Math.ceil(snap.flareCool) &&
+          Math.abs(prev.flareFill - snap.flareFill) < 0.004 &&
+          Math.floor(prev.years * 10) === Math.floor(snap.years * 10) &&
+          prev.place === snap.place &&
+          prev.holeNear === snap.holeNear &&
+          prev.sealing === snap.sealing &&
+          prev.enemySeen === snap.enemySeen &&
+          prev.superNear === snap.superNear &&
+          Math.round(prev.gold * 100) === Math.round(snap.gold * 100) &&
+          Math.round(prev.gems) === Math.round(snap.gems) &&
+          Math.round(prev.he3) === Math.round(snap.he3) &&
+          Math.round(prev.mana * 100) === Math.round(snap.mana * 100) &&
+          prev.focusId === snap.focusId &&
+          prev.shieldShow === snap.shieldShow &&
+          Math.abs(prev.shieldFill - snap.shieldFill) < 0.01 &&
+          prev.ending === snap.ending
+            ? prev
+            : {
+                score: snap.score,
+                integrity: snap.integrity,
+                maxIntegrity: snap.maxIntegrity,
+                captives: snap.captives,
+                release: snap.release,
+                releaseKind: snap.releaseKind,
+                absorb: snap.absorb,
+                lifeLine: snap.lifeLine,
+                siegeLine: snap.siegeLine,
+                siegeFill: snap.siegeFill,
+                massLayer: snap.massLayer,
+                massFill: snap.massFill,
+                massWarn: snap.massWarn,
+                massName: snap.massName,
+                mindFill: snap.mindFill,
+                mindStars: snap.mindStars,
+                canWarp: snap.canWarp,
+                warpReady: snap.warpReady,
+                warpCharging: snap.warpCharging,
+                flareCool: snap.flareCool,
+                flareFill: snap.flareFill,
+                flareReady: snap.flareReady,
+                gammaReady: snap.gammaReady,
+                gammaOn: snap.gammaOn,
+                focusId: snap.focusId,
+                focusKind: snap.focusKind,
+                focusName: snap.focusName,
+                years: snap.years,
+                place: snap.place,
+                holeNear: snap.holeNear,
+                sealing: snap.sealing,
+                enemySeen: snap.enemySeen,
+                superNear: snap.superNear,
+                gold: snap.gold,
+                gems: snap.gems,
+                he3: snap.he3,
+                mana: snap.mana,
+                shieldShow: snap.shieldShow,
+                shieldFill: snap.shieldFill,
+                ending: snap.ending,
+              },
+        );
+      }
+
+      raf = requestAnimationFrame(frame);
+    };
+
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointerdown", kickScore, { capture: true });
+      window.removeEventListener("touchstart", kickScore, { capture: true });
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("scroll", onViewport);
+      window.visualViewport?.removeEventListener("resize", onViewport);
+      window.visualViewport?.removeEventListener("scroll", onViewport);
+      window.removeEventListener("focus", onViewport);
+      if (qa) delete window.__controlsTest;
+    };
+    // The loop closes over stable refs. Mode changes go through modeRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      ref={shellRef}
+      className={
+        "fixed inset-x-0 top-0 h-dvh touch-none overflow-hidden bg-bg text-fg [&>*:not(canvas):not(.med-shade):not(.one-mark)]:transition-opacity [&>*:not(canvas):not(.med-shade):not(.one-mark)]:duration-500 " +
+        (medHide || uiGone
+          ? "[&>*:not(canvas):not(.med-shade):not(.one-mark)]:pointer-events-none [&>*:not(canvas):not(.med-shade):not(.one-mark)]:opacity-0 "
+          : "")
+      }
+    >
+      <style>{`@keyframes loot-tick{from{transform:translate(-50%,0);opacity:1}to{transform:translate(-50%,-16px);opacity:0}}@keyframes mana-wash{0%{opacity:0;transform:scale(1.04)}14%{opacity:1}58%{opacity:.78}100%{opacity:0;transform:scale(1)}}.mana-wash{animation:mana-wash 1.35s ease-out forwards}@keyframes mass-pop{0%{transform:scale(1);text-shadow:0 0 0 transparent}20%{transform:scale(1.16);text-shadow:0 0 12px #ffe7a3,0 0 28px #f0a202}100%{transform:scale(1);text-shadow:0 0 0 transparent}}.mass-pop{display:inline-block;transform-origin:left center;animation:mass-pop 1.15s ease-out}`}</style>
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full"
+        onPointerDown={(e) => {
+          if (veilRef.current.on) return;
+          if (landRef.current.on) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            pointersRef.current.set(e.pointerId, {
+              x: e.clientX - rect.left,
+              y: e.clientY - rect.top,
+            });
+            if (pointersRef.current.size === 1) {
+              landTapRef.current = { id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top };
+            } else {
+              landTapRef.current = null;
+            }
+            if (pointersRef.current.size === 2) {
+              const [a, b] = [...pointersRef.current.values()];
+              const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+              if (dist > 8) pinchRef.current = { dist, zoom: landRef.current.zoom || 1 };
+            }
+            return;
+          }
+          const rect = e.currentTarget.getBoundingClientRect();
+          pointersRef.current.set(e.pointerId, {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+          });
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* capture is optional; the gesture still tracks the pointers */
+          }
+          if (pointersRef.current.size === 2) {
+            const [a, b] = [...pointersRef.current.values()];
+            const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+            const sim = simRef.current;
+            const zoom = modeRef.current === "paused" ? dioramaRef.current.zoom : sim?.zoom ?? 1;
+            if (dist > 8) {
+              pinchRef.current = { dist, zoom };
+              pinchedRef.current = true;
+            }
+          }
+          if (modeRef.current === "paused") {
+            const d = dioramaRef.current;
+            if (pointersRef.current.size >= 2) {
+              if (!pinchRef.current) {
+                const [a, b] = [...pointersRef.current.values()];
+                const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+                pinchRef.current = { dist: Math.max(12, dist), zoom: d.zoom };
+              }
+              if (d.gesture !== "pinch" && d.pose && d.travel < 48) {
+                d.yaw = d.pose.yaw;
+                d.pitch = d.pose.pitch;
+              }
+              d.gesture = "pinch";
+              d.pinched = true;
+              d.moved = true;
+              d.pointer = null;
+              return;
+            }
+            if (d.gesture === "pinch") return;
+            d.gesture = "orbit";
+            d.travel = 0;
+            d.pose = { yaw: d.yaw, pitch: d.pitch };
+            d.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: d.yaw, pitch: d.pitch };
+            d.moved = false;
+            return;
+          }
+          if (modeRef.current !== "play") return;
+        }}
+        onPointerMove={(e) => {
+          if (veilRef.current.on) return;
+          if (landRef.current.on) {
+            if (!pointersRef.current.has(e.pointerId)) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            pointersRef.current.set(e.pointerId, {
+              x: e.clientX - rect.left,
+              y: e.clientY - rect.top,
+            });
+            const pinch = pinchRef.current;
+            if (!pinch || pointersRef.current.size < 2) return;
+            const [a, b] = [...pointersRef.current.values()];
+            const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+            if (dist < 8) return;
+            landRef.current.zoom = Math.min(2.15, Math.max(0.62, pinch.zoom * (dist / pinch.dist)));
+            return;
+          }
+          if (!pointersRef.current.has(e.pointerId)) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          pointersRef.current.set(e.pointerId, {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+          });
+          if (modeRef.current === "paused") {
+            const d = dioramaRef.current;
+            if (d.gesture === "pinch" || pointersRef.current.size >= 2) {
+              d.gesture = "pinch";
+              d.pinched = true;
+              d.pointer = null;
+              if (pointersRef.current.size >= 2 && pinchRef.current) {
+                const [a, b] = [...pointersRef.current.values()];
+                const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+                if (dist > 8) {
+                  d.zoom = Math.min(5.5, Math.max(0.35, pinchRef.current.zoom * (dist / pinchRef.current.dist)));
+                  d.zoomAt = performance.now();
+                }
+              }
+              return;
+            }
+            const drag = d.pointer;
+            if (d.gesture !== "orbit" || !drag || drag.id !== e.pointerId) return;
+            if (performance.now() - d.zoomAt < 360) return;
+            const dx = e.clientX - drag.x;
+            const dy = e.clientY - drag.y;
+            d.travel = Math.hypot(dx, dy);
+            if (dx * dx + dy * dy > 100) d.moved = true;
+            d.yaw = drag.yaw - dx * 0.008;
+            d.pitch = drag.pitch + dy * 0.006;
+            return;
+          }
+          const pinch = pinchRef.current;
+          const sim = simRef.current;
+          if (!pinch || !sim || pointersRef.current.size < 2) return;
+          const [a, b] = [...pointersRef.current.values()];
+          const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+          if (dist < 8) return;
+          sim.zoom = Math.min(2.5, Math.max(0.1, pinch.zoom * (dist / pinch.dist)));
+        }}
+        onPointerUp={(e) => {
+          if (veilRef.current.on) {
+            pointersRef.current.delete(e.pointerId);
+            pinchRef.current = null;
+            landTapRef.current = null;
+            return;
+          }
+          const tap = landTapRef.current;
+          const landOn = landRef.current.on;
+          pointersRef.current.delete(e.pointerId);
+          if (pointersRef.current.size < 2) pinchRef.current = null;
+          if (landOn) {
+            if (tap && tap.id === e.pointerId && pointersRef.current.size === 0) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              if ((x - tap.x) * (x - tap.x) + (y - tap.y) * (y - tap.y) < 18 * 18) {
+                pickLandFolk(landRef.current, rect.width, rect.height, x, y);
+              }
+            }
+            landTapRef.current = null;
+            return;
+          }
+          landTapRef.current = null;
+          if (modeRef.current === "paused") {
+            const d = dioramaRef.current;
+            if (d.gesture === "pinch") {
+              d.pointer = null;
+              if (pointersRef.current.size === 0) {
+                d.gesture = "idle";
+                d.pinched = false;
+                d.pose = null;
+                d.travel = 0;
+              }
+              return;
+            }
+            if (d.gesture === "orbit" && d.pointer?.id === e.pointerId && !d.moved) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              let best: { id: number; d: number; r: number } | null = null;
+              for (const hit of hitsRef.current) {
+                const dd = Math.hypot(hit.x - x, hit.y - y);
+                if (dd > hit.r + 10) continue;
+                if (!best || dd < best.d - 4 || (Math.abs(dd - best.d) <= 4 && hit.r < best.r)) {
+                  best = { id: hit.id, d: dd, r: hit.r };
+                }
+              }
+              const sim = simRef.current;
+              const star = sim ? starOf(sim) : null;
+              const body = best && sim ? sim.bodies.find((b) => b.id === best.id && !b.dead) : null;
+              const next = body && (canZoomBody(body) || isRockIce(body) || isPlayerSiege(body)) ? body : star;
+              if (sim && next) {
+                d.selected = next.id;
+                sim.selectedId = next.id;
+                if (canZoomBody(next)) d.frameId = next.id;
+                setSelectedId(next.id);
+                setDraft(next.name || "");
+              }
+            }
+            if (d.pointer?.id === e.pointerId) d.pointer = null;
+            if (pointersRef.current.size === 0) {
+              d.gesture = "idle";
+              d.pose = null;
+              d.travel = 0;
+            }
+            return;
+          }
+          if (modeRef.current !== "play") return;
+          if (pinchedRef.current) {
+            if (pointersRef.current.size === 0) pinchedRef.current = false;
+            return;
+          }
+          const rect = e.currentTarget.getBoundingClientRect();
+          const sim = simRef.current;
+          if (!sim) return;
+          const spot = worldFromScreen(
+            sim,
+            e.clientX - rect.left,
+            e.clientY - rect.top,
+            rect.width,
+            rect.height,
+          );
+          pickRef.current = spot;
+        }}
+        onPointerCancel={(e) => {
+          pointersRef.current.delete(e.pointerId);
+          if (pointersRef.current.size < 2) pinchRef.current = null;
+          if (pointersRef.current.size === 0) {
+            pinchedRef.current = false;
+            dioramaRef.current.pinched = false;
+            dioramaRef.current.gesture = "idle";
+            dioramaRef.current.pointer = null;
+            dioramaRef.current.pose = null;
+            dioramaRef.current.travel = 0;
+          }
+        }}
+        onWheel={(e) => {
+          if (!landRef.current.on) return;
+          const z = landRef.current.zoom || 1;
+          landRef.current.zoom = Math.min(2.15, Math.max(0.62, z * (e.deltaY < 0 ? 1.08 : 0.92)));
+        }}
+      />
+      <div className={mode !== "menu" && (hud.ending === "hole" || hud.gammaOn) ? "hidden" : "vignette pointer-events-none absolute inset-0"} />
+
+      {born && hud.ending !== "hole" && !hud.gammaOn ? (
+        <div className={"absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex flex-col items-start gap-1.5 transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0")}>
+          <button
+            type="button"
+            className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+            onClick={() => {
+              guideHeld.current = modeRef.current === "play";
+              if (guideHeld.current) setModeBoth("paused");
+              setGuideOpen(true);
+            }}
+          >
+            Guide
+          </button>
+          {landed && mode === "paused" && !flareAsk ? (
+            <button
+              type="button"
+              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              onClick={() => {
+                if (signedIn) setAccount("save");
+                else {
+                  setAccountIntent("save");
+                  setAccount("login");
+                }
+              }}
+            >
+              Save
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {logOpen ? (
+        <div className="side-sheet absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/75 p-3">
+          <div className="side-fit flex max-h-[min(78%,100dvh-1.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 className="font-display text-2xl leading-none text-white">Events</h2>
+              <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={closeLog}>
+                Close
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              {notes.length === 0 ? (
+                <p className="text-sm text-white/70">Nothing has happened yet.</p>
+              ) : (
+                [...notes].reverse().map((note, i) => (
+                  <div key={`${note.sol}-${i}`} className="flex items-baseline justify-between gap-3 border-t border-white/10 py-2">
+                    <p className={"text-sm leading-snug " + (oneSpoke(note) ? "text-[#e8c56a]" : "text-white")}>{note.text}</p>
+                    <p className="shrink-0 tabular-nums text-[11px] text-[#f4e2a8]">{yearLabel(note.sol)} sol</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {guideOpen ? (
+        <GuideBook
+          onClose={() => {
+            setGuideOpen(false);
+            if (guideHeld.current) {
+              guideHeld.current = false;
+              setModeBoth("play");
+            }
+          }}
+        />
+      ) : null}
+
+      {born && mode !== "menu" && hud.ending !== "hole" && !hud.gammaOn && (
+        <div ref={boardRef} className={"safe-pad pointer-events-none absolute inset-0 z-20 flex flex-col transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0 [&_*]:pointer-events-none")}>
+          <header className="pointer-events-auto relative flex items-center justify-between gap-3">
+            {mode === "paused" && !flareAsk && !landed ? (
+              <div
+                className={
+                  "absolute z-40 flex flex-col items-start gap-1.5 " +
+                  (phoneSide ? "top-0 left-[4.6rem]" : "top-0 left-0")
+                }
+              >
+                {phoneSide ? null : <div className="size-10 shrink-0" aria-hidden />}
+                {!phoneSide && offCenter ? (
+                  <div className="invisible px-3 py-1.5 text-[11px]" aria-hidden>Center</div>
+                ) : null}
+                <button
+                  type="button"
+                  className={
+                    "rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                    (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
+                  }
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  onClick={() => setForgeOpen(true)}
+                >
+                  Create Planet
+                </button>
+                <button
+                  type="button"
+                  className={
+                    "rounded-full bg-black/55 font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                    (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs")
+                  }
+                  onClick={() => {
+                    if (signedIn) setAccount("save");
+                    else {
+                      setAccountIntent("save");
+                      setAccount("login");
+                    }
+                  }}
+                >
+                  Save
+                </button>
+              </div>
+            ) : null}
+            <div className={"pointer-events-none absolute inset-x-0 top-11 z-30 flex flex-col items-center px-14 " + (wide && !phoneSide && !landed ? "" : "hidden")}>
+              {mode === "paused" ? (
+                <p className="max-w-full text-center font-display text-xl leading-tight tracking-tight text-fg">
+                  {nameTick >= 0 ? simRef.current?.bodies[0]?.name || "Sol" : "Sol"}
+                </p>
+              ) : phoneSide ? null : (
+              <div className="text-center">
+                <p className="font-display text-lg leading-none tabular-nums text-fg">{yearLabel(hud.years)}</p>
+                <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-muted">Earth years</p>
+              </div>
+              )}
+              {!phoneSide && !landed && hud.place ? (
+                <p className="mt-1 text-center text-[10px] uppercase tracking-[0.28em] text-[#b7dcff]">{hud.place}</p>
+              ) : null}
+            </div>
+            {landed && mode === "play" ? (
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
+                <p className="h-4 leading-none" aria-label="MindXOne">
+                  <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
+                </p>
+                <p className="mt-1 max-w-full truncate rounded-md bg-black/60 px-3 py-1 text-center font-display text-lg leading-none tracking-wide text-white">
+                  {landName || "Planet"}
+                </p>
+                <p className="mt-1 text-[10px] text-white/80">
+                  <span className="tabular-nums">{yearLabel(hud.years)}</span>
+                  <span className="mx-1">·</span>
+                  {hud.score.toLocaleString()}
+                </p>
+              </div>
+            ) : !landed ? (
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
+                <p className="h-4 leading-none" aria-label="MindXOne">
+                  <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
+                </p>
+                <p className="mt-0.5 max-w-full truncate text-center text-[10px] text-muted">
+                  <span className="tabular-nums text-fg">{yearLabel(hud.years)}</span>
+                  <span className="mx-1 text-border">·</span>
+                  {hud.score.toLocaleString()}
+                  {hud.place ? <span className="text-[#b7dcff]"> · {hud.place}</span> : null}
+                </p>
+              </div>
+            ) : null}
+            <div className={"min-w-0 " + (phoneSide && mode === "paused" ? "ml-[12.5rem] max-w-[28%]" : "ml-[4.85rem] max-w-[34%]")}>
+              {mode === "paused" ? (
+                <p className="invisible font-display text-xl leading-none" aria-hidden>Sol</p>
+              ) : (
+                <p className="h-3.5" aria-hidden />
+              )}
+            </div>
+            <div className={phoneSide ? "flex items-center gap-1.5" : "flex flex-col items-end gap-1.5"}>
+            <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                className={
+                  "grid place-items-center rounded-full " +
+                  (phoneSide ? "size-8 " : "size-10 ") +
+                  (landed ? "bg-black/60 text-[#fff6e4] ring-1 ring-[#e8c56a]" : "bg-white/5 text-fg")
+                }
+                aria-label="Volume"
+                onClick={() => {
+                  ensureAudio().unlock();
+                  setMixOpen(true);
+                }}
+              >
+                {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+              </button>
+              {mode !== "dead" && (
+                <button
+                  type="button"
+                  className={"grid place-items-center overflow-hidden rounded-full bg-cover bg-center text-[#fff6e4] ring-1 ring-[#e8c56a]/70 " + (phoneSide ? "size-8" : "size-10")}
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  aria-label={mode === "paused" ? "Resume" : "Pause"}
+                  onClick={() => {
+                    if (flareAsk) return;
+                    if (mode === "paused") setAffinityOpen(false);
+                    setModeBoth(mode === "paused" ? "play" : "paused");
+                  }}
+                >
+                  {mode === "paused" ? <Play className="size-4" /> : <Pause className="size-4" />}
+                </button>
+              )}
+            </div>
+            {landed && mode === "play" ? (
+              <button
+                type="button"
+                className={"rounded-full bg-cover bg-center font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " + (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1 text-xs")}
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => setLeaveAsk(true)}
+              >
+                Leave
+              </button>
+            ) : null}
+            </div>
+            {offCenter && mode !== "dead" ? (
+              <button
+                type="button"
+                className="rounded-full bg-black/75 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                onClick={centerScreen}
+              >
+                Center
+              </button>
+            ) : null}
+            {mode === "paused" && !flareAsk ? (
+              <button
+                type="button"
+                className={
+                  "rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                  (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
+                }
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => setManageOpen(true)}
+              >
+                Manage
+              </button>
+            ) : null}
+            </div>
+          </header>
+          <div
+            className={
+              "pointer-events-auto absolute z-20 " +
+              "flex flex-nowrap items-start " +
+              (phoneSide
+                ? mode === "paused"
+                  ? landed
+                    ? "top-[max(0.35rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 gap-1.5"
+                    : "top-[max(0.35rem,env(safe-area-inset-top))] right-[min(48vw,23rem)] left-[7.5rem] justify-center gap-1.5"
+                  : "top-[calc(env(safe-area-inset-top,0px)+0.45rem)] right-[calc(env(safe-area-inset-right,0px)+6.5rem)] gap-1.5"
+                : mode === "paused"
+                  ? landed
+                    ? "top-[max(0.4rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 gap-2"
+                    : "top-[calc(max(0.75rem,env(safe-area-inset-top))+6.15rem)] left-1/2 -translate-x-1/2 gap-2"
+                  : wide
+                    ? "top-[calc(env(safe-area-inset-top,0px)+6.1rem)] right-[calc(env(safe-area-inset-right,0px)+0.8rem)] gap-2"
+                    : "top-[calc(env(safe-area-inset-top,0px)+7.15rem)] right-[calc(env(safe-area-inset-right,0px)+0.7rem)] flex-col items-end gap-2")
+            }
+          >
+            {(["gold", "gem", "he3"] as const).map((kind) => (
+                <OreDock
+                  key={kind}
+                  kind={kind}
+                  open={oreOpen === kind}
+                  hang={
+                    mode !== "paused" && !wide && !phoneSide
+                      ? "side"
+                      : kind === "gold" || kind === "gem"
+                        ? "down-left"
+                        : "down-right"
+                  }
+                  hud={hud}
+                  onMint={kind === "gold" ? openMint : undefined}
+                  buttonRef={(node) => {
+                    oreRefs.current[kind] = node;
+                  }}
+                  onToggle={() => setOreOpen((cur) => (cur === kind ? null : kind))}
+                />
+            ))}
+            <ManaDock
+              hud={hud}
+              open={oreOpen === "manna"}
+              hang={mode !== "paused" && !wide && !phoneSide ? "side" : "down-right"}
+              onToggle={() => setOreOpen((cur) => (cur === "manna" ? null : "manna"))}
+            />
+          </div>
+          {motes.map((mote) => (
+            <FlyingOre
+              key={mote.id}
+              mote={mote}
+              onArrive={(id) => {
+                if (mote.kind === "gold") ensureAudio().play("coins");
+                else if (mote.kind === "gem") ensureAudio().play("shine");
+                else if (mote.kind === "he3") ensureAudio().play("techno");
+                setMotes((list) => list.filter((item) => item.id !== id));
+                const moteNow = mote;
+                setTicks((list) => [
+                  ...list.slice(-12),
+                  { id, kind: moteNow.kind, amount: moteNow.amount, x: moteNow.tx, y: moteNow.ty },
+                ]);
+              }}
+            />
+          ))}
+          {ticks.map((tick) => (
+            <OreTick
+              key={tick.id}
+              tick={tick}
+              onDone={(id) => setTicks((list) => list.filter((item) => item.id !== id))}
+            />
+          ))}
+          <div className={landed && mode === "play" ? "pointer-events-none absolute top-10 left-0 z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
+          <div className={mode === "play" ? (landed ? "pointer-events-none w-full" : phoneSide ? "pointer-events-none w-full" : "pointer-events-none mt-3 w-36 landscape:mt-1") : "hidden"}>
+            {landed ? null : (
+            <>
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.16em]">
+              <span key={massPop} className={massPop > 0 ? "mass-pop" : "inline-block"} style={{ color: MASS_TINT[hud.massLayer] ?? MASS_TINT[0] }}>{hud.massName}</span>
+              {hud.massWarn ? <TriangleAlert className="size-3 text-danger" aria-label="Singularity" /> : null}
+            </div>
+            <div className="relative mt-1 h-0.5 overflow-hidden rounded-full bg-black/50">
+              {hud.massLayer > 0 ? (
+                <div
+                  className="absolute inset-0 opacity-40"
+                  style={{ background: MASS_TINT[hud.massLayer - 1] }}
+                />
+              ) : null}
+              <div
+                className={hud.massLayer === 4 ? "stephenson-lava relative h-full" : "relative h-full"}
+                style={{
+                  width: `${Math.max(0, Math.min(100, hud.massFill * 100))}%`,
+                  background: hud.massLayer === 4
+                    ? undefined
+                    : hud.massLayer === 3
+                    ? "linear-gradient(90deg, #8a1808, #ff5a18 45%, #ffd36a)"
+                    : MASS_TINT[hud.massLayer] ?? MASS_TINT[0],
+                }}
+              />
+            </div>
+            </>
+            )}
+            {landed || hud.mindStars > 0 ? (
+            <div className="mt-1.5">
+              <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-[0.16em] text-[#f4e2a8]">
+                <span className="flex min-w-0 items-center gap-1">
+                  {landed ? null : <GoldPip />}
+                  <span className="truncate">Consciousness</span>
+                </span>
+                {landed ? null : <span className="shrink-0">{Math.min(42, hud.mindStars)}</span>}
+              </div>
+              <div className="relative mt-1 h-0.5 overflow-hidden rounded-full bg-black/50" aria-label={landed ? "Health" : "Consciousness and attraction"}>
+                <div
+                  className="h-full"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (landed ? landRef.current.hp : hud.mindFill) * 100))}%`,
+                    background: "linear-gradient(90deg, #ff3b3b, #ff9a1f, #ffe14a, #5dff9a, #3ec5ff, #7a5cff, #ff4fd8)",
+                    backgroundSize: "9rem 100%",
+                  }}
+                />
+              </div>
+            </div>
+            ) : null}
+            {landed ? (
+              <div className="mt-1.5" aria-label="Energy charge">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-[#b6ffc9]">Energy</p>
+                <div className="mt-1 flex gap-0.5">
+                  {[0, 1, 2].map((section) => {
+                    const fill = Math.max(0, Math.min(1, energyFill * 3 - section));
+                    return (
+                      <div key={section} className="h-0.5 flex-1 overflow-hidden rounded-full bg-black/50">
+                        <div
+                          className="h-full"
+                          style={{
+                            width: `${fill * 100}%`,
+                            background: "#3dff6a",
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {!landed && hud.shieldShow ? (
+              <div className="mt-1.5">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-white">Shields</p>
+                <div className="relative mt-1 h-0.5 overflow-hidden rounded-full bg-black/50">
+                  <div className="h-full bg-white" style={{ width: `${Math.max(0, Math.min(100, hud.shieldFill * 100))}%` }} />
+                </div>
+              </div>
+            ) : null}
+            {!landed && hud.siegeLine ? <p className="truncate text-xs text-primary">{hud.siegeLine}</p> : null}
+            {!landed && hud.siegeFill >= 0 ? (
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10" aria-label="Thanastra recharge">
+                <div
+                  className="h-full bg-[#ff3b30]"
+                  style={{ width: `${Math.max(0, Math.min(100, hud.siegeFill * 100))}%` }}
+                />
+              </div>
+            ) : null}
+          </div>
+          {mode === "play" && !landed && hud.holeNear ? (
+            <button
+              type="button"
+              disabled={hud.sealing}
+              className={(phoneSide ? "pointer-events-auto w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-auto mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80") + (hud.sealing ? " opacity-70" : "")}
+              onClick={() => {
+                const sim = simRef.current;
+                if (!sim || !sealHole(sim)) return;
+                const audio = ensureAudio();
+                audio.unlock();
+                audio.play("seal-shut");
+                sim.sealPlayed = true;
+                if (sim.sealMaw) {
+                  say("GOOD RIDDANCE");
+                  record("GOOD RIDDANCE", true);
+                }
+                armSealFilm();
+                setSealPose("open");
+                window.clearTimeout(sealTimer.current);
+                sealTimer.current = window.setTimeout(() => setSealPose((pose) => pose === "open" ? "both" : pose), 450);
+              }}
+            >
+              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#ffb089]">
+                <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden="true">
+                  <path d="M12 2.4 22.1 21H1.9L12 2.4Z" fill="#c1121f" stroke="#ffb4b4" strokeWidth="1.15" />
+                  <path d="M12 8.4v6" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle cx="12" cy="17.5" r="1.05" fill="#fff" />
+                </svg>
+                {hud.sealing ? "Closing" : "Black hole"}
+              </span>
+            </button>
+          ) : !landed && mode === "play" && (hud.superNear || hud.enemySeen) ? (
+            <div className={phoneSide ? "pointer-events-none w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-none mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80"}>
+              <p className={"flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] " + (hud.superNear ? "text-[#ff2a2a]" : "text-[#ffb089]")}>
+                <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden="true">
+                  <path d="M12 2.4 22.1 21H1.9L12 2.4Z" fill="#c1121f" stroke="#ffb4b4" strokeWidth="1.15" />
+                  <path d="M12 8.4v6" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle cx="12" cy="17.5" r="1.05" fill="#fff" />
+                </svg>
+                {hud.superNear ? "Super Enemy" : "Enemy detected"}
+              </p>
+            </div>
+          ) : null}
+          {!landed && mode === "play" && hud.focusKind === "star" ? (
+            <button
+              type="button"
+              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              onClick={() => openEvolve(hud.focusId)}
+            >
+              Evolve
+            </button>
+          ) : !landed && mode === "play" && hud.focusKind === "planet" ? (
+            <button
+              type="button"
+              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              onClick={() => {
+                const sim = simRef.current;
+                const body = sim?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
+                if (body) requestLand(body);
+              }}
+            >
+              Land
+            </button>
+          ) : null}
+
+          {!landed && mode === "play" && hud.canWarp ? (
+            <button
+              type="button"
+              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-3 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/70 disabled:opacity-40"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              disabled={!hud.warpReady}
+              aria-label={hud.warpReady ? "Warp to another part of the universe" : "Warp cooling down"}
+              onClick={() => {
+                const sim = simRef.current;
+                if (!sim) return;
+                const audio = ensureAudio();
+                audio.unlock();
+                if (!warpUniverse(sim)) return;
+                armWarpFilm();
+                audio.play("beam");
+                const text = "Warp is charging.";
+                showHint(text);
+              }}
+            >
+              {hud.warpCharging ? "Warping" : "Warp"}
+            </button>
+          ) : null}
+          </div>
+
+          <div className="flex-1" />
+
+          {mode === "play" && !landed ? (
+            <p className={"pointer-events-none absolute inset-x-0 z-30 text-center text-[10px] leading-tight text-muted " + (phoneSide ? "top-[7.5rem] mx-auto max-w-[13rem] px-2" : "top-32 mx-auto max-w-[16rem] px-8")}>
+              {hint}
+            </p>
+          ) : null}
+
+          {mode === "play" && (
+              <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
+                <div className={landed ? "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]" : "ml-2.5 -translate-y-4"}>
+                  <Joystick joy={joyRef} compact={phoneSide || !wide} boost={!landed} />
+                </div>
+                <div className="pointer-events-auto flex min-w-0 flex-col items-center gap-1.5 pb-1">
+                  {landed && lootAsk ? (
+                    <button
+                      type="button"
+                      className="rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => {
+                        const sim = simRef.current;
+                        const found = lootAsk;
+                        const gained = takeLoot(landRef.current, found.id);
+                        if (sim && gained > 0) {
+                          sim.gold += gained;
+                          ensureAudio().play("coins");
+                          showHint(`+${gained} gold from the ${found.name}.`);
+                        }
+                        lootIdRef.current = "";
+                        setLootAsk(null);
+                      }}
+                    >
+                      Loot
+                    </button>
+                  ) : null}
+                  <div className="relative flex w-full max-w-[9rem] justify-center">
+                  {landed ? (
+                    <button
+                      type="button"
+                      aria-label="Energy"
+                      className="relative w-full overflow-hidden rounded-full bg-cover bg-center px-3 py-2 text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/80"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        chargeDownRef.current = true;
+                        chargeAtRef.current = performance.now();
+                        ensureAudio().unlock();
+                      }}
+                      onPointerUp={() => {
+                        const held = performance.now() - chargeAtRef.current;
+                        const land = landRef.current;
+                        const charged = !!(land.powering || (land.charge || 0) >= 0.18);
+                        chargeDownRef.current = false;
+                        if (charged || held >= 280) return;
+                        const next = !wheelRef.current;
+                        wheelRef.current = next;
+                        setWheelOpen(next);
+                        if (next) {
+                          const art = land.art || "push";
+                          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+                          wheelSlotRef.current = idx;
+                          setWheelSlot(idx);
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        chargeDownRef.current = false;
+                      }}
+                    >
+                      <span className="play-sheen pointer-events-none absolute inset-y-0 w-1/2" />
+                      <EnergyGlyph id={landRef.current.art || "push"} className="pointer-events-none absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 opacity-80" />
+                      <span className="relative block text-[11px] font-medium leading-tight">Energy</span>
+                      <span className="relative mt-0.5 block text-[9px] capitalize opacity-80">{artLabel(landRef.current.art)}</span>
+                    </button>
+                  ) : (
+                  <>
+                  {hud.flareReady || hud.gammaReady ? (
+                    <>
+                      <span className="flare-halo pointer-events-none absolute -inset-2 rounded-full" />
+                      <span className="flare-spin pointer-events-none absolute -inset-1.5 rounded-full" />
+                    </>
+                  ) : null}
+                  {press.flare > 0 ? <span key={press.flare} className="gold-act-ring pointer-events-none absolute -inset-1.5 rounded-full" /> : null}
+                  <button
+                    type="button"
+                    aria-label={hud.gammaReady ? "Gamma ray burst. All resources, planets, and consciousness will be erased" : hud.flareReady ? "Turn the star into a black hole and destroy this solar system" : hud.massName === "Brown Dwarf" || hud.massName === "Yellow Star" ? "Black Hole needs a Brilliant Star or hotter" : "Black Hole is not ready"}
+                    className={
+                      "relative w-full overflow-hidden rounded-full bg-cover bg-center px-3 py-2 text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/80 " +
+                      (hud.flareReady || hud.gammaReady ? "" : "opacity-50")
+                    }
+                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onPointerUp={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (hud.gammaReady) {
+                        setPress((p) => ({ ...p, flare: p.flare + 1 }));
+                        ensureAudio().unlock();
+                        askGamma();
+                        return;
+                      }
+                      if (!hud.flareReady) {
+                        showHint(hud.massName === "Brown Dwarf" || hud.massName === "Yellow Star" ? "Black Hole needs a Brilliant Star or hotter." : "Black Hole is not ready yet.");
+                        return;
+                      }
+                      setPress((p) => ({ ...p, flare: p.flare + 1 }));
+                      ensureAudio().unlock();
+                      askFlare();
+                    }}
+                  >
+                    {press.flare > 0 ? <span key={press.flare} className="gold-act pointer-events-none absolute inset-0 rounded-full" /> : null}
+                    {hud.flareReady || hud.gammaReady ? <span className="play-sheen pointer-events-none absolute inset-y-0 w-1/2" /> : null}
+                    {hud.flareCool > 0.05 && !hud.gammaReady && hud.massName !== "Brown Dwarf" && hud.massName !== "Yellow Star" ? (
+                      <span className="flare-load" style={{ width: `${Math.max(0, Math.min(100, hud.flareFill * 100))}%` }} />
+                    ) : null}
+                    <span className={"relative block font-medium leading-tight " + (hud.gammaReady ? "text-[10px]" : "text-[11px]")}>
+                      {hud.gammaReady ? "Gamma Ray Burst" : "Black Hole"}
+                    </span>
+                    <span className="relative mt-0.5 block text-[9px] opacity-80">{hud.gammaReady ? "90% singularity" : flareLabel(hud.flareCool, hud.massName)}</span>
+                  </button>
+                  </>
+                  )}
+                  </div>
+                  <button
+                    type="button"
+                    className={"mx-auto w-full max-w-[11rem] truncate rounded-md bg-black/80 px-2 py-1 text-center text-[10px] leading-tight ring-1 ring-white/30 " + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
+                    onClick={openLog}
+                  >
+                    {notes.length ? notes[notes.length - 1]!.text : "Events"}
+                  </button>
+                </div>
+                <div className={"pointer-events-auto flex items-end " + (phoneSide ? "flex-row gap-2" : "flex-col items-center gap-4 landscape:flex-row landscape:items-end landscape:gap-6")}>
+                  <div className="relative">
+                    {press.absorb > 0 ? <span key={press.absorb} className="gold-act-ring pointer-events-none absolute -inset-1.5 rounded-full" /> : null}
+                    <button
+                      type="button"
+                      aria-label={landed ? "Melee" : hud.absorb === "—" ? "Absorb, nothing captive" : `Absorb ${hud.absorb}`}
+                      className={
+                        "relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/70 " +
+                        (phoneSide ? "size-14 " : "size-16 ") +
+                        (landed || hud.releaseKind ? "" : "opacity-80")
+                      }
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        absorbDownRef.current = true;
+                        setPress((p) => ({ ...p, absorb: p.absorb + 1 }));
+                        const audio = ensureAudio();
+                        audio.unlock();
+                      }}
+                      onPointerUp={() => {
+                        absorbDownRef.current = false;
+                      }}
+                      onPointerCancel={() => {
+                        absorbDownRef.current = false;
+                      }}
+                    >
+                      {press.absorb > 0 ? <span key={press.absorb} className="gold-act pointer-events-none absolute inset-0 rounded-full" /> : null}
+                      <span className="relative text-xs font-medium leading-none">{landed ? "Melee" : "Absorb"}</span>
+                      {landed ? null : <span className="relative mt-1 max-w-14 truncate text-[10px] text-muted">{hud.absorb}</span>}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    {press.release > 0 ? <span key={press.release} className="gold-act-ring pointer-events-none absolute -inset-1.5 rounded-full" /> : null}
+                    <button
+                      type="button"
+                      aria-label="Energy Attack"
+                      className={
+                        "release-btn relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 " +
+                        (phoneSide ? "size-16 " : "size-20 ") +
+                        (!landed && hud.releaseKind === "planet" ? "ring-danger" : "ring-[#e8c56a]/70")
+                      }
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setPress((p) => ({ ...p, release: p.release + 1 }));
+                        const audio = ensureAudio();
+                        audio.unlock();
+                        if (landRef.current.on) {
+                          attackDownRef.current = true;
+                          return;
+                        }
+                        releaseDownRef.current = true;
+                      }}
+                      onPointerUp={() => {
+                        attackDownRef.current = false;
+                        releaseDownRef.current = false;
+                      }}
+                      onPointerCancel={() => {
+                        attackDownRef.current = false;
+                        releaseDownRef.current = false;
+                      }}
+                    >
+                      {press.release > 0 ? <span key={press.release} className="gold-act pointer-events-none absolute inset-0 rounded-full" /> : null}
+                      {!landed && releaseHold > 0.02 ? (
+                        <span
+                          className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#e8c56a]/55"
+                          style={{ height: `${releaseHold * 100}%` }}
+                        />
+                      ) : null}
+                      {landed && attackHold > 0.012 ? (
+                        <span
+                          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#e8c56a]"
+                          style={{
+                            width: `${Math.max(16, attackHold * 100)}%`,
+                            height: `${Math.max(16, attackHold * 100)}%`,
+                            opacity: 0.78,
+                            boxShadow: "0 0 14px rgba(232,197,106,0.85)",
+                          }}
+                        />
+                      ) : null}
+                      {landed ? (
+                        <span className="relative px-0.5 text-center text-[9px] font-medium leading-tight drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">Energy<br />Attack</span>
+                      ) : (
+                        <span className="relative text-sm font-medium leading-none">Release</span>
+                      )}
+                      {landed ? null : <span className="relative mt-1 text-[10px] text-muted">{releaseHold >= 1 ? "Charged" : hud.release}</span>}
+                    </button>
+                  </div>
+                </div>
+              </div>
+          )}
+        </div>
+      )}
+
+      {mode === "menu" && (
+        <div className={"safe-pad absolute inset-x-0 bottom-0 " + (phoneSide ? "" : "max-h-full overflow-y-auto")}>
+          <div className={phoneSide
+            ? "relative mx-2 mb-2 flex w-auto items-center gap-3 rounded-2xl bg-bg/85 px-3 py-2 ring-1 ring-[#e8c56a]/40 backdrop-blur-md"
+            : "relative mx-auto mb-3 w-[min(100%-1.5rem,22rem)] rounded-2xl bg-bg/85 px-4 py-3 text-center ring-1 ring-[#e8c56a]/35 backdrop-blur-md"}>
+            <div className="min-w-0 flex-1">
+              {phoneSide ? (
+                <h1 className="pointer-events-none absolute top-1.5 left-1/2 z-10 h-5 -translate-x-1/2" aria-label="MindXOne">
+                  <img src="/ui/logo.png?v=1" alt="" className="h-full w-auto" />
+                </h1>
+              ) : null}
+              <div className={phoneSide ? "flex items-center gap-2.5" : ""}>
+                <img
+                  src="/ui/launch-crest.png"
+                  alt=""
+                  className={phoneSide ? "size-10 shrink-0" : "mx-auto mb-1 size-11"}
+                />
+                <div className={phoneSide ? "min-w-0 flex-1 text-center" : "min-w-0 text-center"}>
+                  {phoneSide ? null : (
+                  <h1 className="relative mx-auto flex h-6 items-center justify-center leading-none" aria-label="MindXOne">
+                    <img src="/ui/logo.png?v=1" alt="" className="h-full w-auto" />
+                  </h1>
+                  )}
+                  {phoneSide ? (
+                    <p className="relative mt-0.5 text-[10px] leading-snug text-fg">The total Minds in the Universe is One.</p>
+                  ) : null}
+                </div>
+              </div>
+              {phoneSide ? (
+                <>
+                <p className="relative mt-0.5 text-[10px] tracking-[0.18em] text-[#e8c56a]">Game by ACE.</p>
+                </>
+              ) : (
+                <>
+                  <p className="relative mt-1 text-xs leading-snug text-fg">The total Minds in the Universe is One.</p>
+                  <PlayButton onPlay={beginPlay} />
+                  <p className="relative mt-2 text-center text-[10px] tracking-[0.18em] text-[#e8c56a]">Game by ACE.</p>
+                </>
+              )}
+            </div>
+            {phoneSide ? <PlayButton compact onPlay={beginPlay} /> : null}
+          </div>
+        </div>
+      )}
+
+      {mode === "menu" && !authPending ? (
+        <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-2">
+          <button
+            type="button"
+            className="grid size-10 place-items-center rounded-full bg-black/50 text-[#fff6e4] ring-1 ring-[#e8c56a]"
+            aria-label="Volume"
+            onClick={() => {
+              ensureAudio().unlock();
+              setMixOpen(true);
+            }}
+          >
+            {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+          </button>
+          <button
+            type="button"
+            className="rounded-full bg-black/50 px-4 py-2 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a]"
+            onClick={() => {
+              if (signedIn) setAccount("load");
+              else {
+                setAccountIntent("load");
+                setAccount("login");
+              }
+            }}
+          >
+            {signedIn ? "Load Game" : "Login"}
+          </button>
+        </div>
+      ) : null}
+
+      {mixOpen ? (
+        <VolumeMix
+          muted={muted}
+          sfx={sfxVol}
+          music={musicVol}
+          loot={lootVol}
+          onSfx={setSfxVol}
+          onMusic={setMusicVol}
+          onLoot={setLootVol}
+          onMute={() => setMuted((m) => !m)}
+          onClose={() => setMixOpen(false)}
+        />
+      ) : null}
+
+      {mode === "paused" && gammaAsk && (
+        <div className="side-sheet absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-bg/70 p-3">
+          <div className="side-fit w-full max-w-xs rounded-2xl border border-border bg-surface p-5 text-center">
+            <h2 className="font-display text-3xl text-fg side-title">Gamma ray burst</h2>
+            <p className="mt-3 text-sm leading-snug text-muted">The sky is cleared. Your gold, gems, helium-3, and manna stay. The One finds a new brown dwarf.</p>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
+              onClick={() => answerGamma(true)}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              className="mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
+              onClick={() => answerGamma(false)}
+            >
+              No
+            </button>
+          </div>
+        </div>
+      )}
+
+      {voice ? (
+        <OneVoice
+          key={voice.id}
+          line={voice.line}
+          onDone={() => finishVoice(voice.id)}
+        />
+      ) : null}
+
+      {mode === "paused" && flareAsk && (
+        <div className="side-sheet absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-bg/60 p-3">
+          <div className="side-fit w-full max-w-sm rounded-2xl border border-border bg-surface p-5 text-center">
+            <h2 className="font-display text-3xl text-fg side-title">Turn Star into Black Hole?</h2>
+            <p className="mt-3 text-sm leading-snug text-muted">
+              The star squeezes shut. Every world and ship in this system is pulled in and destroyed.
+            </p>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
+              onClick={() => answerFlare(true)}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              className="mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
+              onClick={() => answerFlare(false)}
+            >
+              No
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mode === "paused" && !flareAsk && !landed ? <PauseOne side={phoneSide} /> : null}
+
+      {mode === "paused" && !flareAsk && (
+        <div className={
+          "safe-pad pointer-events-auto absolute z-20 overflow-x-hidden overflow-y-auto bg-black/70 px-4 py-3 " +
+          (phoneSide
+            ? "top-14 right-0 bottom-0 w-[min(46vw,22rem)] max-h-none"
+            : "inset-x-0 bottom-0 max-h-[46%] landscape:max-h-[40%]")
+        }>
+          {(() => {
+            const sim = simRef.current;
+            const body = sim?.bodies.find((b) => b.id === selectedId && !b.dead);
+            const living = body && body.kind === "planet" && body.team === 0 && Math.floor(body.life) >= 1;
+            const canEvolve = Boolean(body && (body.kind === "star" || (body.kind === "planet" && body.team === 0)));
+            return (
+              <>
+                {living || canEvolve ? (
+                  <div className="mb-3 flex items-center gap-2">
+                    {living ? (
+                      <p className="min-w-0 truncate text-[10px] uppercase tracking-[0.22em] text-white">{body.name}</p>
+                    ) : null}
+                    {living ? (
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
+                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                        onClick={() => setAffinityOpen(true)}
+                      >
+                        Affinity
+                      </button>
+                    ) : null}
+                    {canEvolve ? (
+                      <button
+                        type="button"
+                        className="ml-auto shrink-0 rounded-full bg-cover bg-center px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-[#e8c56a]"
+                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                        onClick={() => {
+                          if (body) openEvolve(body.id);
+                        }}
+                      >
+                        Evolve
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {sim && body && body.kind === "planet" ? <PlanetMind sim={sim} body={body} /> : null}
+                {selectedId >= 0 ? (
+                  <label className="block text-[10px] uppercase tracking-[0.22em] text-white">
+                    Name
+                    <input
+                      value={draft}
+                      aria-label="Rename the selected body"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="words"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      className="mt-1 w-full rounded-full bg-black/50 px-4 py-2 text-base text-white ring-1 ring-white outline-none"
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter") e.currentTarget.blur();
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.value.slice(0, 24);
+                        setDraft(next);
+                        const live = simRef.current;
+                        const named = live?.bodies.find((b) => b.id === selectedId);
+                        if (named && next.trim()) named.name = next.trim();
+                        setNameTick((n) => n + 1);
+                      }}
+                    />
+                  </label>
+                ) : null}
+                {sim && body && body.kind === "planet" ? (
+                  <PlanetDossier sim={sim} body={body} tick={nameTick} />
+                ) : (
+                  <PauseStats sim={sim} tick={nameTick} />
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {mode === "paused" && !flareAsk && forgeOpen && simRef.current ? (
+        <WorldForge
+          sim={simRef.current}
+          onClose={() => setForgeOpen(false)}
+          onForged={(id) => {
+            const live = simRef.current;
+            if (live) live.selectedId = id;
+            dioramaRef.current.selected = id;
+            dioramaRef.current.frameId = id;
+            setSelectedId(id);
+            const named = live?.bodies.find((b) => b.id === id);
+            if (named) setDraft(named.name);
+            setNameTick((n) => n + 1);
+            setForgeOpen(false);
+          }}
+        />
+      ) : null}
+
+      {manageOpen && (mode === "paused" || mode === "play") ? (
+        <div className="side-sheet absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3">
+          <div className="side-fit w-full max-w-sm rounded-2xl bg-[#0c0d12] p-5 ring-1 ring-[#e8c56a]/80">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="font-display text-3xl leading-none text-white">Manage</h2>
+              <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={() => setManageOpen(false)}>
+                Close
+              </button>
+            </div>
+            {(() => {
+              const sim = simRef.current;
+              const canLand = (b: { life: number; accursed?: boolean; kind?: string; team?: number; dead?: boolean } | null) => !!b && b.kind === "planet" && b.team === 0 && !b.dead && (b.life >= 1 || !!b.accursed);
+              const ids = [sim?.selectedId, selectedId, dioramaRef.current.frameId];
+              let picked: NonNullable<typeof sim>["bodies"][number] | null = null;
+              if (sim) {
+                for (const id of ids) {
+                  if (typeof id !== "number" || id < 0) continue;
+                  const body = sim.bodies.find((b) => b.id === id && !b.dead && b.kind === "planet" && b.team === 0);
+                  if (body) {
+                    picked = body;
+                    break;
+                  }
+                }
+              }
+              const landOn = canLand(picked) ? picked : null;
+              const cursed = !!(landOn && landOn.accursed && landOn.life < 4);
+              return (
+                <>
+                  <p className="mt-3 text-sm text-white/80">{landOn ? landOn.name : picked ? `${picked.name} has no life yet.` : "Select one of your worlds."}</p>
+                  {cursed ? <p className="mt-1 text-sm text-[#e8c56a]">They call you The Accursed One.</p> : null}
+                  <div className="mt-5 flex gap-3">
+                    <button
+                      type="button"
+                      disabled={!landed && !landOn}
+                      className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => {
+                        if (landed) {
+                          setManageOpen(false);
+                          setLeaveAsk(true);
+                          return;
+                        }
+                        if (!landOn || !sim) return;
+                        requestLand(landOn);
+                      }}
+                    >
+                      {landed ? "Leave" : "Land"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:opacity-40"
+                    >
+                      Destroy
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      ) : null}
+
+      {leaveAsk ? (
+        <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-xs rounded-2xl bg-[#0c0d12] p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-3xl leading-none text-white">Leave Planet?</h2>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => beginVeil(() => departWorld())}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => setLeaveAsk(false)}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {medAsk === "ask" ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[70] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-3xl leading-none text-white">Meditate?</h2>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => {
+                  const sim = simRef.current;
+                  const land = landRef.current;
+                  const seen = !!(sim && (sim.firstMed || (sim.sanctMed || 0) > 0 || (land.sanctMed || 0) > 0));
+                  if (!seen) startMeditation(2160, true);
+                  else setMedAsk("count");
+                }}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => {
+                  landRef.current.posing = false;
+                  setMedAsk(null);
+                }}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {medAsk === "count" ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[70] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-3xl leading-none text-white">Years</h2>
+            <p className="mt-4 font-display text-4xl tabular-nums text-white">{medCount}</p>
+            <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/55">
+              Invasion {Math.round((0.05 + ((Math.max(100, Math.min(2160, medCount)) - 100) / 2060) * 0.28) * 100)}%
+            </p>
+            {(() => {
+              const due = nextSanctArt(landRef.current);
+              if (!due) return null;
+              const label = due.name === "ice" ? "Ice" : due.name === "ki" ? "Ki" : "Fire";
+              if (due.spent) {
+                return (
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#e8c56a]">
+                    This sanctuary has given its power
+                  </p>
+                );
+              }
+              return (
+                <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#b9e6ff]">
+                  {due.ready ? `This sitting unlocks ${label}` : `${label} in ${due.left.toLocaleString("en-US")} years`}
+                </p>
+              );
+            })()}
+            <input
+              type="range"
+              min={100}
+              max={2160}
+              step={10}
+              value={medCount}
+              onChange={(e) => setMedCount(Number(e.target.value))}
+              className="mt-4 h-2 w-full cursor-pointer accent-[#e8c56a]"
+              aria-label="Years"
+            />
+            <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.16em] text-white/45">
+              <span>100</span>
+              <span>2160</span>
+            </div>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              onClick={() => startMeditation(Math.max(100, Math.min(2160, medCount)), false)}
+            >
+              Begin
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {duelAsk ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-2xl leading-tight text-white">
+              {duelAsk === "who" ? "Who would you like to duel?" : duelAsk === "rematch" ? "Rematch?" : "Would you like to duel today?"}
+            </h2>
+            {duelAsk === "who" ? (
+              <>
+                <div className="mt-5 flex gap-3">
+                  <button
+                    type="button"
+                    disabled={duelMeta.masterWait > 0 || !!duelMeta.masterGone}
+                    className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
+                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    onClick={() => pickDuel("master")}
+                  >
+                    Master
+                    {duelMeta.masterGone ? (
+                      <span className="mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-white/70">Gone</span>
+                    ) : duelMeta.masterWait > 0 ? (
+                      <span className="mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-white/70">In {duelMeta.masterWait} years</span>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!duelMeta.student}
+                    className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
+                    onClick={() => pickDuel("student")}
+                  >
+                    Student
+                  </button>
+                </div>
+                <button type="button" className="mt-3 text-xs uppercase tracking-[0.16em] text-white/55" onClick={() => pickDuel("no")}>
+                  Not now
+                </button>
+              </>
+            ) : (
+              <div className="mt-5 flex gap-3">
+                <button
+                  type="button"
+                  className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  onClick={() => pickDuel("yes")}
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                  onClick={() => pickDuel("no")}
+                >
+                  No
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="med-shade pointer-events-none absolute inset-0 z-[90] bg-black" style={{ opacity: medShade }} />
+      <div className="med-shade pointer-events-none absolute inset-0 z-[100] bg-white" style={{ opacity: wash }} />
+      <div className="pointer-events-none absolute inset-0 z-[92] bg-black" style={{ opacity: wakeShade }} />
+      {banner ? (
+        <div className="med-shade pointer-events-none absolute inset-0 z-[96] grid place-items-center px-6">
+          <p
+            className={"text-center font-display leading-none " + (banner.red ? "text-[clamp(2.6rem,11vw,6.4rem)] tracking-[0.14em]" : banner.gold ? "text-[clamp(1.7rem,6.4vw,3.5rem)] tracking-[0.18em]" : "text-[clamp(1.8rem,6vw,3.4rem)] tracking-[0.08em]")}
+            style={{
+              color: banner.red ? `rgba(255, 42, 48, ${banner.alpha})` : banner.gold ? `rgba(232, 197, 106, ${banner.alpha})` : `rgba(255, 246, 228, ${banner.alpha})`,
+              textShadow: banner.red ? "0 0 28px rgba(120, 0, 0, 0.45)" : banner.gold ? "0 0 16px rgba(232, 197, 106, 0.7), 0 0 42px rgba(168, 110, 16, 0.45), 0 2px 12px rgba(0,0,0,0.7)" : "0 2px 18px rgba(0,0,0,0.8)",
+            }}
+          >
+            {banner.text}
+          </p>
+        </div>
+      ) : null}
+
+      {wheelOpen && landed ? (
+        <div className="absolute inset-0 z-[80] flex items-center justify-center bg-black/55" onClick={() => { wheelRef.current = false; setWheelOpen(false); }}>
+          <div className="relative" style={{ width: 300, height: 300 }} onClick={(e) => e.stopPropagation()}>
+            <p className="pointer-events-none absolute inset-x-0 -top-7 text-center text-[10px] uppercase tracking-[0.28em] text-[#e8c56a]">Time holds</p>
+            {["Push", "Ki", "Fire", "Ice", "", "", ""].map((label, i) => {
+              const ids = ["push", "ki", "fire", "ice", "", "", ""];
+              const id = ids[i] || "";
+              const owned = !!(id && (landRef.current.arts || ["push"]).indexOf(id) >= 0);
+              const a = -Math.PI / 2 + i * (Math.PI * 2 / 7);
+              const x = 150 + Math.cos(a) * 108;
+              const y = 150 + Math.sin(a) * 108;
+              const on = wheelSlot === i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={!owned}
+                  className={"absolute grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[11px] font-medium " + (owned ? "bg-black/80 text-[#fff6e4] ring-1 " + (on ? "ring-[#e8c56a]" : "ring-white/25") : "bg-black/40 text-transparent ring-1 ring-white/10")}
+                  style={{ left: x, top: y }}
+                  onClick={() => {
+                    wheelSlotRef.current = i;
+                    setWheelSlot(i);
+                    if (owned && chooseArt(landRef.current, id) && simRef.current) simRef.current.art = id;
+                  }}
+                >
+                  {owned ? (
+                    <>
+                      <EnergyGlyph id={id} className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 opacity-80" />
+                      <span className="relative">{label}</span>
+                    </>
+                  ) : ""}
+                </button>
+              );
+            })}
+            <div className="absolute left-1/2 top-1/2 grid h-24 w-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#0c0d12] text-center ring-1 ring-[#e8c56a]/80">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#e8c56a]">Energy</p>
+                <p className="font-display text-xl leading-none text-white">{artLabel(landRef.current.art)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {account === "login" ? (
+        <LoginDialog
+          onClose={() => setAccount(null)}
+          onReady={() => setAccount(accountIntent)}
+        />
+      ) : null}
+      {account === "save" || account === "load" ? (
+        <SavesDialog
+          mode={account === "save" ? "save" : "load"}
+          label={saveLabel()}
+          payload={savePayload()}
+          onClose={() => setAccount(null)}
+          onLoaded={(raw) => {
+            try {
+              const next = JSON.parse(raw) as Sim;
+              if (!next?.bodies?.length) return;
+              next.preview = false;
+              if (typeof next.skySalt !== "number") {
+                const sky = freshSky();
+                next.skySalt = sky.salt;
+                next.skyOx = sky.ox;
+                next.skyOy = sky.oy;
+              }
+              simRef.current = next;
+              setNotes([...(next.chronicle || [])]);
+              setSelectedId(typeof next.selectedId === "number" ? next.selectedId : -1);
+              clearLandMemory();
+              restoreSanctGifts(next.sanctGifts);
+              for (const body of next.bodies) {
+                if (body.kind === "planet" && body.name && body.dojo) restoreDojo(body.name, body.dojo);
+              }
+              if (next.firstWorld) setFirstWorld(next.firstWorld);
+              else if (next.land?.firstWorld) setFirstWorld(next.land.firstWorld);
+              const spot = next.land;
+              if (spot?.on && spot.place) {
+                resumeLand(landRef.current, spot);
+                const body = next.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === spot.place);
+                applyScars(spot.place, body?.ruins);
+                if (body?.dojo) restoreDojo(spot.place, body.dojo);
+                landRef.current.year = next.years || 0;
+                if (body?.accursed && body.life >= 4) {
+                  body.accursed = false;
+                  landRef.current.accursed = false;
+                } else if (body) {
+                  landRef.current.accursed = !!body.accursed;
+                  landRef.current.stars = Math.max(0, Math.min(7, Math.floor(body.life)));
+                }
+                const keptArt = spot.art || next.art || "push";
+                const keptArts = (spot.arts && spot.arts.length ? spot.arts : next.arts) || ["push"];
+                landRef.current.art = keptArt;
+                landRef.current.arts = keptArts;
+                landRef.current.sanctMed = spot.sanctMed ?? next.sanctMed ?? 0;
+                rememberArts(landRef.current);
+                setLandName(spot.place);
+                setLanded(true);
+                ensureAudio().easeGame();
+              } else {
+                landRef.current.on = false;
+                landRef.current.posing = false;
+                landRef.current.med = 0;
+                landRef.current.art = next.art || "push";
+                landRef.current.arts = next.arts && next.arts.length ? next.arts : ["push"];
+                landRef.current.sanctMed = next.sanctMed || 0;
+                rememberArts(landRef.current);
+                setLanded(false);
+                setLandName("");
+              }
+              setLeaveAsk(false);
+              setMedAsk(null);
+              setMedHide(false);
+              setMedShade(0);
+              setAccount(null);
+              setForgeOpen(false);
+              setOne("live");
+              setModeBoth("play");
+            } catch {
+              /* ignore a broken file */
+            }
+          }}
+          onNewGame={() => {
+            setAccount(null);
+            setForgeOpen(false);
+            setEvolveOpen(false);
+            evolveHeld.current = false;
+            setMintOpen(false);
+            mintHeld.current = false;
+            setLogOpen(false);
+            logHeld.current = false;
+            setGuideOpen(false);
+            setManageOpen(false);
+            guideHeld.current = false;
+            gammaAskRef.current = false;
+            setGammaAsk(false);
+            setSelectedId(-1);
+            setDraft("");
+            ignite();
+          }}
+        />
+      ) : null}
+
+      {evolveOpen && simRef.current ? (
+        <EvolveShop
+          sim={simRef.current}
+          bodyId={evolveId}
+          tick={nameTick}
+          onBought={(label) => {
+            const audio = ensureAudio();
+            audio.unlock();
+            audio.play("upgrade");
+            const live = simRef.current;
+            if (live) flourishBody(live, evolveId);
+            setUpgradeFx({ id: performance.now(), label });
+            setNameTick((n) => n + 1);
+          }}
+          onClose={closeEvolve}
+        />
+      ) : null}
+
+      {affinityOpen && mode === "paused" && simRef.current ? (
+        <AffinityWindow
+          sim={simRef.current}
+          bodyId={selectedId}
+          tick={nameTick}
+          onPick={(index) => {
+            const live = simRef.current;
+            if (!live) return;
+            if (setAffinity(live, selectedId, index)) setNameTick((n) => n + 1);
+          }}
+          onClose={() => setAffinityOpen(false)}
+        />
+      ) : null}
+
+      {upgradeFx ? <UpgradeBloom key={upgradeFx.id} label={upgradeFx.label} /> : null}
+
+      {mintOpen && simRef.current ? (
+        <ManaMint
+          sim={simRef.current}
+          tick={nameTick}
+          blooming={mintBloom}
+          onMade={() => {
+            const audio = ensureAudio();
+            audio.unlock();
+            audio.play("mint");
+            setMintBloom(true);
+            setNameTick((n) => n + 1);
+          }}
+          onClose={closeMint}
+        />
+      ) : null}
+
+      {mode === "dead" && (
+        <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-bg/60 p-3">
+          <div className="side-fit w-full max-w-xs rounded-2xl border border-border bg-surface p-5 text-center">
+            <h2 className="font-display text-3xl text-fg side-title">{epitaph}</h2>
+            <p className="mt-2 text-sm text-muted">
+              {hud.score.toLocaleString()} points
+              {best > 0 ? ` · best ${best.toLocaleString()}` : ""}
+            </p>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-full bg-primary py-3 font-semibold text-primary-fg"
+              onClick={() => ignite()}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+      {one !== "off" && hud.ending !== "hole" && !hud.gammaOn && !landed ? (
+        <TheOneMark arrive={one === "arrive"} depart={!landed && uiGone} rest={armDown} seal={sealPose} absorbRef={absorbDownRef} releaseRef={releaseDownRef} keysRef={keysRef} joyRef={joyRef} simRef={simRef} />
+      ) : null}
+      {opening ? (
+        <Opening
+          med={medRef.current}
+          bang={filmRef.current}
+          onIgnite={() => {
+            if (modeRef.current !== "play") ignite(true);
+            setOne("arrive");
+          }}
+          onHum={() => ensureAudio().startHum()}
+          onRelease={() => ensureAudio().releaseHum()}
+          onQuiet={() => ensureAudio().stopHum()}
+          loud={() => (ensureAudio().muted ? 0 : 1)}
+          onDone={() => {
+            if (!riteRef.current) return;
+            ensureAudio().stopHum();
+            if (modeRef.current !== "play") ignite(true);
+            setOpening(false);
+            ensureAudio().fadeInScore();
+            riteRef.current = false;
+            setBorn(true);
+            setOne("live");
+            say("I SEE A LIGHT…");
+            setUiIn(false);
+            requestAnimationFrame(() => requestAnimationFrame(() => setUiIn(true)));
+            window.clearTimeout(armTimer.current);
+            armTimer.current = window.setTimeout(() => {
+              setArmDown(false);
+              reachForStar();
+            }, 2000);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const MASS_TINT = ["#b13a1c", "#f0c040", "#ffffff", "#c43a0c", "#ffe7a8"];
+
+function compactAmount(n: number, maxChars: number) {
+  if (!Number.isFinite(n)) return "0";
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  const full = abs >= 1000
+    ? Math.round(abs).toLocaleString("en-US")
+    : abs.toLocaleString("en-US", {
+        minimumFractionDigits: abs >= 10 ? 1 : 2,
+        maximumFractionDigits: abs >= 10 ? 1 : 2,
+      });
+  if ((sign + full).length <= maxChars) return sign + full;
+  if (abs === 0) return "0";
+  if (abs < 1) return sign + abs.toFixed(1);
+  const exp = Math.floor(Math.log10(abs));
+  const mant = abs / 10 ** exp;
+  return `${sign}${mant.toFixed(1)} x 10^${exp}`;
+}
+
+function priceLine(cost: { gold: number; gems: number; he3: number }) {
+  const parts: string[] = [];
+  if (cost.gold > 0) parts.push(`${compactAmount(cost.gold, 12)} t gold`);
+  if (cost.he3 > 0) parts.push(`${compactAmount(cost.he3 / 1e6, 10)} M fl oz helium-3`);
+  if (cost.gems > 0) parts.push(`${compactAmount(cost.gems, 12)} t diamonds`);
+  return parts.join(" · ");
+}
+
+function canAfford(sim: Sim, cost: { gold: number; gems: number; he3: number }) {
+  return sim.gold + 1e-6 >= cost.gold && sim.gems + 1e-6 >= cost.gems && sim.he3 + 1e-6 >= cost.he3;
+}
+
+function HueWheel({ hue, onHue, label }: { hue: number; onHue: (n: number) => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const short = useShortLandscape();
+  function pick(clientX: number, clientY: number) {
+    const box = ref.current?.getBoundingClientRect();
+    if (!box) return;
+    const x = clientX - (box.left + box.width / 2);
+    const y = clientY - (box.top + box.height / 2);
+    let deg = (Math.atan2(y, x) * 180) / Math.PI + 90;
+    if (deg < 0) deg += 360;
+    onHue(deg % 360);
+  }
+  return (
+    <div>
+      <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-white">{label}</p>
+      <div
+        ref={ref}
+        className={"relative touch-none rounded-full " + (short ? "size-14" : "size-24 landscape:size-20")}
+        style={{ background: "conic-gradient(#ff3b30, #ffcc00, #34c759, #5ac8fa, #5856d6, #ff2d55, #ff3b30)" }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pick(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons) pick(e.clientX, e.clientY);
+        }}
+      >
+        <div className="pointer-events-none absolute inset-[18%] rounded-full bg-black/80" />
+        <div className="pointer-events-none absolute inset-0" style={{ transform: `rotate(${hue}deg)` }}>
+          <span className="absolute left-1/2 top-0 size-3 -translate-x-1/2 rounded-full bg-white ring-2 ring-black" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Opening({
+  med,
+  bang,
+  onIgnite,
+  onDone,
+  onHum,
+  onRelease,
+  onQuiet,
+  loud,
+}: {
+  med: HTMLVideoElement | null;
+  bang: HTMLVideoElement | null;
+  onIgnite: () => void;
+  onDone: () => void;
+  onHum: () => void;
+  onRelease: () => void;
+  onQuiet: () => void;
+  loud: () => number;
+}) {
+  const shell = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLCanvasElement>(null);
+  const scratch = useRef<HTMLCanvasElement | null>(null);
+  const halt = useRef(false);
+  const bag = useRef({ onIgnite, onDone, onHum, onRelease, onQuiet, loud });
+  bag.current = { onIgnite, onDone, onHum, onRelease, onQuiet, loud };
+  useEffect(() => {
+    const clip = med;
+    const burst = bang;
+    if (!scratch.current) scratch.current = document.createElement("canvas");
+    const key = scratch.current;
+    let raf = 0;
+    let closed = false;
+    let phase: "veil" | "in" | "med" | "hold" | "ring" | "dip" | "gap" | "bang" | "dark" | "words" | "dawn" = "veil";
+    let phaseAt = performance.now();
+    let keyed = false;
+    let lastStamp = -1;
+    let head = { x: 0.5, y: 0.3 };
+    let hummed = false;
+    let lit = false;
+    const enter = (next: typeof phase) => {
+      phase = next;
+      phaseAt = performance.now();
+    };
+    const finish = () => {
+      if (closed || halt.current) return;
+      closed = true;
+      bag.current.onQuiet();
+      if (clip) clip.pause();
+      if (burst) burst.pause();
+      bag.current.onDone();
+    };
+    const keyFrame = () => {
+      if (!clip || !clip.videoWidth) return;
+      const w = clip.videoWidth;
+      const h = clip.videoHeight;
+      if (key.width !== w || key.height !== h) {
+        key.width = w;
+        key.height = h;
+      }
+      const ktx = key.getContext("2d", { willReadFrequently: true });
+      if (!ktx) return;
+      ktx.drawImage(clip, 0, 0, w, h);
+      const img = ktx.getImageData(0, 0, w, h);
+      const d = img.data;
+      let minX = w;
+      let minY = h;
+      let maxX = 0;
+      let maxY = 0;
+      let seen = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] ?? 0;
+        const g = d[i + 1] ?? 0;
+        const b = d[i + 2] ?? 0;
+        const gn = g - Math.max(r, b);
+        if (g > 60 && gn > 24) {
+          d[i + 3] = 0;
+          continue;
+        }
+        if (gn > 8 && g > 36) {
+          const t = Math.min(1, (gn - 8) / 36);
+          d[i + 3] = Math.round(255 * (1 - t));
+          d[i + 1] = Math.min(g, Math.max(r, b));
+        }
+        if ((d[i + 3] ?? 0) > 40) {
+          const p = i >> 2;
+          const x = p % w;
+          const y = (p / w) | 0;
+          if ((x & 1) === 0 && (y & 1) === 0) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            seen += 1;
+          }
+        }
+      }
+      ktx.putImageData(img, 0, 0);
+      keyed = true;
+      if (seen > 20 && maxY > minY) head = { x: (minX + maxX) / 2 / w, y: (minY + (maxY - minY) * 0.055) / h };
+    };
+    if (clip) {
+      clip.muted = true;
+      clip.loop = false;
+      clip.pause();
+      const park = () => {
+        try { clip.currentTime = 0; } catch { /* not seekable yet */ }
+        keyFrame();
+      };
+      if (clip.readyState >= 2) park();
+      else clip.addEventListener("loadeddata", park, { once: true });
+    }
+    if (burst) {
+      burst.muted = true;
+      burst.volume = 0;
+      burst.pause();
+    }
+    if (burst && shell.current && burst.parentElement !== shell.current) {
+      burst.playsInline = true;
+      burst.style.position = "absolute";
+      burst.style.width = "1px";
+      burst.style.height = "1px";
+      burst.style.opacity = "0";
+      burst.style.pointerEvents = "none";
+      shell.current.appendChild(burst);
+    }
+    const smooth = (t: number) => {
+      const u = Math.max(0, Math.min(1, t));
+      return u * u * (3 - 2 * u);
+    };
+    const lines = [
+      { text: "What happened?", type: 1.45, hold: 0.95, out: 0.42 },
+      { text: "What am I?", type: 1.15, hold: 1.05, out: 0.42 },
+    ];
+    const wordAt = (t: number) => {
+      let cursor = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!;
+        const span = line.type + line.hold + line.out;
+        if (t < cursor + span) {
+          const local = t - cursor;
+          let alpha = 1;
+          let shown = line.text;
+          if (local < line.type) {
+            const n = Math.max(1, Math.ceil(line.text.length * (local / line.type)));
+            shown = line.text.slice(0, n);
+          } else if (local > line.type + line.hold) alpha = 1 - (local - line.type - line.hold) / line.out;
+          return { shown, alpha, done: false };
+        }
+        cursor += span + (i < lines.length - 1 ? 0.32 : 0);
+      }
+      return { shown: "", alpha: 0, done: true };
+    };
+    const smoother = (t: number) => {
+      const u = Math.max(0, Math.min(1, t));
+      return u * u * u * (u * (u * 6 - 15) + 10);
+    };
+    const FADE = 2.6;
+    const HOLD = 0.45;
+    const zoomNow = (local: number) => {
+      const vid = clip && Number.isFinite(clip.duration) && clip.duration > 0.5 ? clip.duration : 10;
+      const total = FADE + vid + HOLD;
+      const elapsed = phase === "in"
+        ? local
+        : phase === "med"
+          ? FADE + (clip ? clip.currentTime : 0)
+          : phase === "hold"
+            ? FADE + vid + local
+            : total;
+      return 0.2 + 0.8 * smoother(elapsed / total);
+    };
+    const drawFigure = (ctx: CanvasRenderingContext2D, width: number, height: number, alpha: number, zoom = 1, blur = 0) => {
+      if (!keyed || alpha <= 0) return null;
+      const side = Math.min(width, height) * 0.82 * zoom;
+      const x = (width - side) / 2;
+      const y = (height - side) / 2;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.filter = blur > 0.15 ? `blur(${blur}px)` : "none";
+      ctx.drawImage(key, x, y, side, side);
+      ctx.filter = "none";
+      ctx.restore();
+      return { x, y, side };
+    };
+    const tick = (now: number) => {
+      if (closed || halt.current) return;
+      const local = (now - phaseAt) / 1000;
+      const view = board.current;
+      const root = shell.current;
+      if (view && root) {
+        const rect = view.getBoundingClientRect();
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const bw = Math.max(1, Math.floor(rect.width * dpr));
+        const bh = Math.max(1, Math.floor(rect.height * dpr));
+        if (view.width !== bw || view.height !== bh) {
+          view.width = bw;
+          view.height = bh;
+        }
+        const ctx = view.getContext("2d");
+        if (ctx && rect.width > 2) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, rect.width, rect.height);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          if (phase === "veil") {
+            if (clip && clip.readyState >= 2 && !keyed) keyFrame();
+            const u = smooth(local / 3);
+            drawFigure(ctx, rect.width, rect.height, u, 0.2, (1 - u) * 18);
+            if (local >= 3) enter("in");
+          } else if (phase === "in") {
+            if (clip && clip.readyState >= 2 && !keyed) keyFrame();
+            drawFigure(ctx, rect.width, rect.height, 1, zoomNow(local));
+            if (local >= FADE) {
+              if (clip) void clip.play().catch(() => {});
+              enter("med");
+            }
+          } else if (phase === "med") {
+            const stamp = clip ? clip.currentTime : 0;
+            if (clip && clip.readyState >= 2 && stamp !== lastStamp) {
+              lastStamp = stamp;
+              keyFrame();
+            }
+            drawFigure(ctx, rect.width, rect.height, 1, zoomNow(local));
+            const ended = !clip || clip.ended || (clip.duration > 0 && stamp >= clip.duration - 0.05);
+            if ((ended && keyed) || local > 12.5) enter("hold");
+          } else if (phase === "hold") {
+            drawFigure(ctx, rect.width, rect.height, 1, zoomNow(local));
+            if (local >= HOLD) enter("ring");
+          } else if (phase === "ring") {
+            if (!hummed) {
+              hummed = true;
+              bag.current.onHum();
+            }
+            const place = drawFigure(ctx, rect.width, rect.height, 1);
+            const dur = 2.7;
+            const u = 1 - (1 - Math.min(1, local / dur)) ** 2;
+            const fx = place ? place.x + head.x * place.side : rect.width / 2;
+            const fy = place ? place.y + head.y * place.side : rect.height * 0.38;
+            const far = Math.hypot(Math.max(fx, rect.width - fx), Math.max(fy, rect.height - fy)) + 12;
+            const radius = far * (1 - u);
+            if (radius > 0.6) {
+              ctx.beginPath();
+              ctx.arc(fx, fy, radius, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(255,255,255,0.94)";
+              ctx.lineWidth = 1.35;
+              ctx.stroke();
+            }
+            if (local >= dur) {
+              bag.current.onRelease();
+              enter("dip");
+            }
+          } else if (phase === "dip") {
+            drawFigure(ctx, rect.width, rect.height, 1 - smooth(local / 0.45));
+            if (local >= 0.45) enter("gap");
+          } else if (phase === "gap") {
+            if (local >= 1) {
+              if (burst) {
+                burst.muted = false;
+                burst.volume = bag.current.loud();
+                try { burst.currentTime = 0; } catch { /* not seekable yet */ }
+                void burst.play().catch(() => {});
+              }
+              enter("bang");
+            }
+          } else if (phase === "bang") {
+            const dur = burst && Number.isFinite(burst.duration) && burst.duration > 0 ? burst.duration : 15;
+            const seen = burst ? burst.currentTime : local;
+            const left = dur - seen;
+            const alpha = left < 3.6 ? Math.max(0, left / 3.6) : 1;
+            if (burst) burst.volume = alpha * bag.current.loud();
+            if (burst && burst.videoWidth) {
+              const vw = burst.videoWidth;
+              const vh = burst.videoHeight;
+              const fx = 0.44;
+              const fy = 0.46;
+              const scale = Math.max(
+                rect.width / (2 * fx * vw),
+                rect.width / (2 * (1 - fx) * vw),
+                rect.height / (2 * fy * vh),
+                rect.height / (2 * (1 - fy) * vh),
+              );
+              const dw = vw * scale;
+              const dh = vh * scale;
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.drawImage(burst, rect.width / 2 - fx * dw, rect.height / 2 - fy * dh, dw, dh);
+              ctx.restore();
+            }
+            const ended = !burst || burst.ended || (seen > 0.3 && left <= 0.04) || local > dur + 0.6;
+            if (ended) {
+              if (burst) {
+                burst.volume = 0;
+                burst.pause();
+              }
+              enter("dark");
+            }
+          } else if (phase === "dark") {
+            if (local >= 2) enter("words");
+          } else if (phase === "words") {
+            const word = wordAt(local);
+            if (word.done) enter("dawn");
+            else if (word.shown && word.alpha > 0) {
+              const size = 14;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, word.alpha);
+              ctx.fillStyle = "rgba(255,246,228,1)";
+              ctx.font = `400 ${size}px Outfit, system-ui, sans-serif`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(word.shown, rect.width / 2, rect.height / 2);
+              ctx.restore();
+            }
+          } else {
+            if (!lit) {
+              lit = true;
+              bag.current.onIgnite();
+            }
+            root.style.opacity = String(1 - smooth(local / 2.7));
+            if (local >= 2.7) finish();
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      bag.current.onQuiet();
+      if (clip) clip.pause();
+      if (burst) burst.pause();
+    };
+  }, [bang, med]);
+  return (
+    <div ref={shell} className="absolute inset-0 z-[90] bg-black">
+      <canvas ref={board} className="h-full w-full" />
+      <button
+        type="button"
+        className="absolute right-[max(0.8rem,env(safe-area-inset-right))] bottom-[max(0.8rem,env(safe-area-inset-bottom))] z-10 rounded-full bg-black/45 px-4 py-2 text-xs text-white/80 ring-1 ring-white/30"
+        onClick={() => {
+          if (halt.current) return;
+          halt.current = true;
+          bag.current.onQuiet();
+          if (med) med.pause();
+          if (bang) bang.pause();
+          bag.current.onDone();
+        }}
+      >
+        Skip
+      </button>
+    </div>
+  );
+}
+
+function OneVoice({ line, onDone }: { line: string; onDone: () => void }) {
+  const [shown, setShown] = useState("");
+  const [alpha, setAlpha] = useState(1);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useEffect(() => {
+    const full = line.toUpperCase();
+    const type = Math.min(1.7, Math.max(0.55, full.length * 0.055));
+    const hold = 1.05;
+    const out = 0.42;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = (now - start) / 1000;
+      if (t < type) {
+        setShown(full.slice(0, Math.max(1, Math.ceil(full.length * (t / type)))));
+        setAlpha(1);
+      } else if (t < type + hold) {
+        setShown(full);
+        setAlpha(1);
+      } else if (t < type + hold + out) {
+        setShown(full);
+        setAlpha(1 - (t - type - hold) / out);
+      } else {
+        doneRef.current();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [line]);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[64%] z-30 flex justify-center px-8" style={{ opacity: alpha }}>
+      <p className="one-line max-w-sm text-center font-sans text-sm font-medium uppercase leading-snug tracking-[0.22em] text-[#e8c56a]">{shown}</p>
+    </div>
+  );
+}
+
+function PlayButton({ compact, onPlay }: { compact?: boolean; onPlay: () => void }) {
+  return (
+    <div className={"relative " + (compact ? "w-36 shrink-0" : "mt-2 w-full")}>
+      <div className="play-glow pointer-events-none absolute -inset-x-1 -inset-y-1.5" />
+      <button
+        type="button"
+        className="relative z-10 w-full overflow-hidden rounded-full bg-black py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+        onClick={onPlay}
+      >
+        <video
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          src="/ui/play-gold.mp4?v=2"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden
+        />
+        <span className="relative">Play</span>
+      </button>
+    </div>
+  );
+}
+
+function VolumeMix({
+  muted,
+  sfx,
+  music,
+  loot,
+  onSfx,
+  onMusic,
+  onLoot,
+  onMute,
+  onClose,
+}: {
+  muted: boolean;
+  sfx: number;
+  music: number;
+  loot: number;
+  onSfx: (n: number) => void;
+  onMusic: (n: number) => void;
+  onLoot: (n: number) => void;
+  onMute: () => void;
+  onClose: () => void;
+}) {
+  const row = (label: string, value: number, onChange: (n: number) => void) => (
+    <label className="mt-4 block text-[10px] uppercase tracking-[0.18em] text-white">
+      <span className="flex items-center justify-between">
+        {label}
+        <span className="tabular-nums text-white/70">{Math.round(value * 100)}</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={Math.round(value * 100)}
+        aria-label={label}
+        className="mt-2 h-8 w-full accent-[#e8c56a]"
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+    </label>
+  );
+  return (
+    <div className="side-sheet absolute inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/70 p-3">
+      <div className="side-fit w-full max-w-sm rounded-2xl bg-[#0c0d12] p-5 ring-1 ring-[#e8c56a]/80">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-3xl leading-none text-white side-title">Volume</h2>
+          <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {row("Sound effects", sfx, onSfx)}
+        {row("Music", music, onMusic)}
+        {row("Collectibles", loot, onLoot)}
+        <button
+          type="button"
+          className={
+            "mt-5 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+            (muted ? "opacity-70" : "")
+          }
+          style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+          onClick={onMute}
+        >
+          {muted ? "Muted" : "Mute"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PauseOne({ side }: { side: boolean }) {
+  const board = useRef<HTMLCanvasElement>(null);
+  const vid = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = vid.current;
+    const canvas = board.current;
+    if (!video || !canvas) return;
+    let dead = false;
+    let raf = 0;
+    const tick = () => {
+      if (dead) return;
+      raf = requestAnimationFrame(tick);
+      if (video.readyState < 2 || !video.videoWidth) return;
+      const css = canvas.clientWidth;
+      if (css < 2) return;
+      const bw = Math.max(1, Math.round(css));
+      const bh = bw;
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, bw, bh);
+      const frame = ctx.getImageData(0, 0, bw, bh);
+      const d = frame.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] ?? 0;
+        const g = d[i + 1] ?? 0;
+        const b = d[i + 2] ?? 0;
+        const gn = g - Math.max(r, b);
+        if (g > 70 && gn > 28) d[i + 3] = 0;
+        else if (gn > 8) {
+          d[i + 1] = Math.min(g, Math.max(r, b));
+          d[i + 3] = Math.round(255 * (1 - Math.min(1, (gn - 8) / 28)));
+        }
+      }
+      ctx.putImageData(frame, 0, 0);
+    };
+    const start = () => {
+      video.play().catch(() => {});
+    };
+    video.addEventListener("canplay", start);
+    start();
+    raf = requestAnimationFrame(tick);
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      video.removeEventListener("canplay", start);
+      video.pause();
+    };
+  }, []);
+  return (
+    <div
+      className={
+        "pointer-events-none absolute z-[19] aspect-square h-[26vh] max-h-[180px] " +
+        (side
+          ? "top-16 right-[min(46vw,22rem)] -translate-x-1/2"
+          : "right-3 bottom-[calc(46%-0.5rem)] landscape:bottom-[calc(40%-0.5rem)]")
+      }
+    >
+      <video ref={vid} src="/ui/one-idle.mp4" muted loop playsInline preload="auto" className="hidden" />
+      <canvas ref={board} className="h-full w-full" />
+    </div>
+  );
+}
+
+function TheOneMark({
+  arrive,
+  depart,
+  rest,
+  seal,
+  absorbRef,
+  releaseRef,
+  keysRef,
+  joyRef,
+  simRef,
+}: {
+  arrive: boolean;
+  depart: boolean;
+  rest: boolean;
+  seal: "" | "open" | "both" | "after";
+  absorbRef: { current: boolean };
+  releaseRef: { current: boolean };
+  keysRef: { current: Set<string> };
+  joyRef: { current: { ax: number; ay: number } };
+  simRef: { current: { warpCharge?: number; warpFlash?: number } | null };
+}) {
+  const board = useRef<HTMLCanvasElement>(null);
+  const restRef = useRef(rest);
+  restRef.current = rest;
+  const sealRef = useRef(seal);
+  sealRef.current = seal;
+  const departRef = useRef(depart);
+  departRef.current = depart;
+  const [here, setHere] = useState(!arrive);
+  useEffect(() => {
+    if (!arrive) {
+      setHere(true);
+      return;
+    }
+    setHere(false);
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setHere(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [arrive]);
+  useEffect(() => {
+    const canvas = board.current;
+    if (!canvas) return;
+    const imgs: Record<string, HTMLImageElement> = {};
+    for (const name of ["n", "open", "fist", "throw", "warp-open", "warp-fist", "release", "release-out", "absorb-tap", "rest", "seal-open", "seal-fist", "seal-end", "move-u", "move-d", "move-l", "move-r"]) {
+      const img = new Image();
+      img.src = `/ui/one/${name}.png?v=17`;
+      imgs[name] = img;
+    }
+    let raf = 0;
+    let dead = false;
+    let grip = 0;
+    let last = performance.now();
+    let wasHeld = false;
+    let play = false;
+    let absorbHold = 0;
+    let tapLeft = 0;
+    let wasRelease = false;
+    let holdT = 0;
+    let closeLeft = 0;
+    let side = 0;
+    let wasWarp = false;
+    let warpOpen = 0;
+    let lift = 0;
+    const tick = (now: number) => {
+      if (dead) return;
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const base = imgs.n;
+      if (!base?.complete || !base.naturalWidth) return;
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const pw = parent.clientWidth;
+      const ph = parent.clientHeight;
+      if (pw < 2 || ph < 2) return;
+      const landscape = pw > ph;
+      // Idle figure bounds inside the shared sprite sheet. Every pose uses this frame.
+      const boxL = 0.282;
+      const boxT = 0.07;
+      const boxW = 0.477;
+      const boxH = 0.852;
+      const charW = landscape ? Math.min(pw * 0.22, ph * 0.5) : pw * 0.46;
+      const cssW = charW / boxW;
+      const cssH = cssW * (base.naturalHeight / base.naturalWidth);
+      const charLeft = landscape ? -pw * 0.02 : -pw * 0.04;
+      const charTop = landscape ? ph - boxH * cssH + ph * 0.04 : ph * 0.64;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const bw = Math.max(1, Math.round(cssW * dpr));
+      const bh = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+      canvas.style.left = `${charLeft - boxL * cssW}px`;
+      canvas.style.top = `${charTop - boxT * cssH - lift * (ph + cssH * 0.35)}px`;
+      canvas.style.bottom = "auto";
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const held = absorbRef.current || keysRef.current.has("KeyE");
+      const releasing = releaseRef.current || keysRef.current.has("Space") || keysRef.current.has("KeyF");
+      const justUp = wasHeld && !held;
+      if (held && !wasHeld) play = true;
+      wasHeld = held;
+      if (held) {
+        absorbHold += dt;
+        grip = Math.min(2, grip + dt * 7);
+      } else if (play) grip = Math.min(2, grip + dt * 20);
+      else grip = Math.max(0, grip - dt * 4.5);
+      if (justUp && absorbHold < 0.18) {
+        tapLeft = 0.48;
+        play = false;
+        grip = 0;
+      }
+      if (!held) absorbHold = 0;
+      if (!held && grip >= 2) play = false;
+      if (!held && tapLeft > 0) tapLeft = Math.max(0, tapLeft - dt);
+      if (releasing) {
+        holdT += dt;
+        closeLeft = 0;
+        side = 0;
+      } else if (wasRelease) {
+        closeLeft = Math.max(0, 0.16 - holdT);
+        side = 0.48;
+        holdT = 0;
+      }
+      wasRelease = releasing;
+      if (!releasing) {
+        if (closeLeft > 0) closeLeft = Math.max(0, closeLeft - dt);
+        else if (side > 0) side = Math.max(0, side - dt);
+      }
+      const absorbPose = held || grip > 0.08;
+      const live = simRef.current;
+      const warping = !!live && ((live.warpCharge || 0) > 0 || (live.warpFlash || 0) > 0);
+      if (warping && !wasWarp) warpOpen = 0.35;
+      wasWarp = warping;
+      if (!warping) warpOpen = 0;
+      else if (warpOpen > 0) warpOpen = Math.max(0, warpOpen - dt);
+      const joy = joyRef.current;
+      const keys = keysRef.current;
+      const climbing = departRef.current;
+      if (climbing) lift = Math.min(1, lift + dt / 0.85);
+      else lift = 0;
+      let mx = joy.ax;
+      let my = joy.ay;
+      if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+      if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+      if (keys.has("KeyW") || keys.has("ArrowUp")) my += 1;
+      if (keys.has("KeyS") || keys.has("ArrowDown")) my -= 1;
+      const steer = Math.hypot(mx, my);
+      let moveName = "";
+      if (steer >= 0.18) {
+        const a = Math.atan2(my, mx);
+        moveName = a >= Math.PI / 4 && a < (3 * Math.PI) / 4
+          ? "move-u"
+          : a >= -Math.PI / 4 && a < Math.PI / 4
+            ? "move-r"
+            : a >= (-3 * Math.PI) / 4 && a < -Math.PI / 4
+              ? "move-d"
+              : "move-l";
+      }
+      const posed = sealRef.current === "open" ? "seal-open" : sealRef.current === "both" ? "seal-fist" : sealRef.current === "after" ? "seal-end" : "";
+      const name = climbing
+        ? "move-u"
+        : posed
+        ? posed
+        : warping
+        ? warpOpen > 0 ? "warp-open" : "warp-fist"
+        : tapLeft > 0
+          ? "absorb-tap"
+          : absorbPose
+            ? grip < 0.7 ? "n" : grip < 1.45 ? "open" : "fist"
+            : (releasing || closeLeft > 0) ? "release" : side > 0 ? "release-out" : moveName ? moveName : restRef.current ? "rest" : "n";
+      const sprite = imgs[name]?.complete && imgs[name].naturalWidth ? imgs[name] : base;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, bw, bh);
+      ctx.imageSmoothingEnabled = false;
+      if (posed) {
+        const k = 0.822;
+        ctx.drawImage(sprite, bw * 0.0847, bh * 0.0119, bw * k, bh * k);
+      } else {
+        ctx.drawImage(sprite, 0, 0, bw, bh);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [absorbRef, releaseRef, keysRef, simRef]);
+  return (
+    <canvas
+      ref={board}
+      aria-hidden
+      className="one-mark pointer-events-none absolute z-[18]"
+      style={{
+        transform: here ? "translateX(0)" : "translateX(-120%)",
+        transition: arrive ? "transform 2.7s cubic-bezier(0.45, 0.05, 0.2, 1)" : "none",
+      }}
+    />
+  );
+}
+
+function UpgradeBloom({ label }: { label: string }) {
+  const sparks = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2 + 0.2;
+    const dist = 78 + (i % 4) * 28;
+    return { dx: Math.cos(a) * dist, dy: Math.sin(a) * dist * 0.72, delay: (i % 5) * 0.04 };
+  });
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[80] overflow-hidden">
+      <div className="upgrade-flash absolute inset-0" />
+      <div className="absolute top-[40%] left-1/2">
+        <span className="upgrade-ring" />
+        <span className="upgrade-ring upgrade-ring-late" />
+        <span className="upgrade-ring upgrade-ring-later" />
+        {sparks.map((spark, i) => (
+          <span
+            key={i}
+            className="upgrade-spark"
+            style={{
+              ["--dx" as string]: `${spark.dx}px`,
+              ["--dy" as string]: `${spark.dy}px`,
+              animationDelay: `${spark.delay}s`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="upgrade-title absolute inset-x-6 top-[18%] text-center">
+        <p className="text-[10px] uppercase tracking-[0.32em] text-[#f4e2a8]">Upgraded</p>
+        <p className="font-display text-4xl leading-none text-white">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+const AFFINITY_CARDS = [
+  { name: "Aggressive", line: "Ships and the world hit harder. Scouts hunt enemies, and mines pay more." },
+  { name: "Explorers", line: "The world grows a little faster. Scouts trade with free worlds for gold, diamonds, and helium-3." },
+  { name: "Warden", line: "The world and its ships take less damage. From three stars a ward turns shots aside, and its scouts guard Earth and Nibiru." },
+  { name: "Manna", line: "The world grows twice as fast. Ships come home and stay. It does not fire, and it is easier to hurt." },
+];
+
+function AffinityWindow({
+  sim,
+  bodyId,
+  tick,
+  onPick,
+  onClose,
+}: {
+  sim: Sim;
+  bodyId: number;
+  tick: number;
+  onPick: (index: number) => void;
+  onClose: () => void;
+}) {
+  const body = sim.bodies.find((b) => b.id === bodyId && !b.dead && b.kind === "planet" && b.team === 0);
+  if (!body || Math.floor(body.life) < 1) return null;
+  const locked = !!(body.affinityLock || Math.floor(body.life) >= 4);
+  return (
+    <div className="side-sheet absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3" data-tick={tick}>
+      <div className="side-fit flex max-h-[min(88%,100dvh-1.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+          <div className="min-w-0">
+            <p className="truncate text-[10px] uppercase tracking-[0.22em] text-[#f4e2a8]">{body.name}</p>
+            <h2 className="font-display text-3xl leading-none text-white side-title">Affinity</h2>
+          </div>
+          <button type="button" className="shrink-0 rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-5">
+          <p className="text-[12px] leading-snug text-white/75">
+            {locked ? "This choice is locked. Four stars set a civilization, and it stays." : "Choose how this world lives. The choice locks at four stars."}
+          </p>
+          {AFFINITY_CARDS.map((card, index) => {
+            const on = body.affinity === index;
+            return (
+              <button
+                key={card.name}
+                type="button"
+                disabled={locked}
+                aria-pressed={on}
+                className={
+                  "block w-full rounded-2xl px-3.5 py-3 text-left ring-1 ring-[#e8c56a] disabled:opacity-100 " +
+                  (on ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")
+                }
+                onClick={() => onPick(index)}
+              >
+                <span className="block text-sm font-semibold">{card.name}</span>
+                <span className={"mt-1 block text-[12px] leading-snug " + (on ? "text-[#1a1203]/80" : "text-white/75")}>{card.line}</span>
+              </button>
+            );
+          })}
+          <p className="pt-1 text-[11px] leading-snug text-white/55">At seven stars, empathy turns an Aggressive world into Explorers, and wars go quiet.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuideBook({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="side-sheet absolute inset-0 z-[60] flex items-end justify-center bg-black/75 p-3 sm:items-center">
+      <div className="side-fit flex max-h-[88%] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+          <div>
+            <p className="inline-flex h-3 items-center" aria-label="MindXOne">
+              <img src="/ui/logo.png?v=1" alt="" className="h-full w-auto" />
+            </p>
+            <h2 className="font-display text-3xl leading-none text-white side-title">Guide</h2>
+          </div>
+          <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[15px] leading-snug text-white/90">
+          <GuideBlock title="The One">
+            <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
+            <p>Nothing you own is thrown away when you fall. Gold, diamonds, helium-3, manna, ship and star upgrades, Ki, and the system you already hold all stay.</p>
+          </GuideBlock>
+          <GuideBlock title="Star Lord">
+            <p>The joystick moves the star. It keeps its drift. Tap a body to select it. Drag the sky to turn the view. Pinch, or use the pause view, to look around.</p>
+            <p>Absorb pulls in what you are holding. A short tap grabs the nearest loose body. Hold Absorb to keep pulling the next one in orbit.</p>
+            <p>Release throws the selected body. Hold Release and the throw is harder, and it aims toward an enemy if one is near.</p>
+            <p>Rocks and ice are mines. Gold, diamonds, and helium-3 come off them. Ten tons of gold mint one ton of manna. Manna buys the next star of consciousness on a world. The second and third stars cost twice as much.</p>
+          </GuideBlock>
+          <GuideBlock title="Your star">
+            <p>The tall bar is mass. A brown dwarf is cold and slow. It climbs through yellow, white, and brilliant, then toward a singularity. Empty mass burns the star out. A full bar collapses it.</p>
+            <p>The thin rainbow bar is consciousness: the stars of every world still loyal to you, out of 42. Higher consciousness draws stronger enemies and stronger help.</p>
+            <p>Pause opens the star menu. From there you save, load, create a planet, turn the camera, and read what you hold.</p>
+            <p>Evolve, on your star, buys Hull, Gravity well, Drive, Flare coil, and Appetite. Hull soaks damage. Gravity reaches farther. Drive moves faster. Appetite gets more mass from what you swallow. Flare coil is dark.</p>
+            <p>Black Hole needs a Brilliant Star or hotter. It asks first. Yes turns the star into a black hole. The system is squeezed in and destroyed, then The One wakes on a new brown dwarf. Gold, diamonds, helium-3, and manna stay.</p>
+            <p>At 90% of a singularity the Black Hole button becomes a gamma ray burst. It clears the sky. Your gold, diamonds, helium-3, and manna stay, and The One wakes on a new brown dwarf.</p>
+            <p>Warp jumps to another part of the universe once it is charged. Black holes pull and do not give mass back. A hot enough star can climb out. Stand on the warning and close the hole.</p>
+          </GuideBlock>
+          <GuideBlock title="Worlds">
+            <p>Catch a planet and it takes an orbit. Life grows into stars of consciousness, up to seven. One star wakes the world and launches ships. Three stars can change its fate. Four stars lock an affinity. Five stars ascend the system. Seven stars is empathy: wars go quiet.</p>
+            <p>Create Planet forges a new world from gold, diamonds, and helium-3. Size, color, rings, tilt, a moon, and a near or far orbit are yours. A moon levels the world faster and costs more. Name it Earth or Nibiru and it becomes that world, with that world’s people and sky.</p>
+            <p>Evolve a world for Growth, Crust, Moons, Bounty, and Beacon. Ships from that world can take Armor, Guns, Engines, Hold, and Wings.</p>
+            <p>Affinity sits next to a living world’s name. It opens the four choices: Aggressive, Explorers, Warden, or Manna. Aggressive hits harder, hunts, and mines more. Explorers grow a little faster and their scouts trade. Warden takes less damage and, from three stars, turns shots aside. Manna grows twice as fast, calls its ships home, and does not fire. At four stars the choice locks. Seven stars is empathy: an Aggressive world becomes Explorers, and wars go quiet.</p>
+            <p>Scouts haul ore and can drag moons and far worlds home. At six stars they hunt prizes. Friendly visitors raise consciousness. Nibiru may raid Earth and strip its stars if Earth is still young.</p>
+            <p>Land on a world once it has life. The Land button becomes Leave once you are on the ground.</p>
+          </GuideBlock>
+          <GuideBlock title="Thanastra">
+            <p>A world at four stars starts building Thanastra, a planet-sized weapon in orbit. Forging it in the star’s Evolve menu finishes it with a great deal of gold, helium-3, and diamonds.</p>
+            <p>Select Thanastra and it fires at enemy worlds. Absorb it and the star eats a planet’s worth of gold and helium-3. While it is still under construction, mining pays half.</p>
+          </GuideBlock>
+          <GuideBlock title="Enemies">
+            <p>Foreign stars arrive with their own worlds and ships. Raiders and armadas hunt what you hold. Scouts report them before they close. Your ships fight back. Worlds at war send fleets at each other.</p>
+            <p>A shield bar means a visitor is protected. Super enemies and black-hole warships are announced on the left.</p>
+          </GuideBlock>
+          <GuideBlock title="The Accursed One">
+            <p>On the ground, the hall, the lab, the dojo, and the space station are the heart of a world. Destroy the hall, the lab, and the dojo and the world falls to one star. Destroy the station as well and it goes barren. Either way, that world names you The Accursed One. The keeper in a dojo can start a duel. A student is an ordinary fight. Each world's master is their own. What they learn stays on that world. About one dojo in twenty is kept by a god, who stays for the whole game unless killed outside a duel. The master fights like a god and cannot hover before five stars. The first duel with a planet's master is only punches and kicks. Later duels can use what that master has learned. A duel ends in a tap-out, not a death. Energy The One uses on the master is learned a hundred years later, at a third of The One's power. If The One never uses energy on that master, the master learns Push alone once the world reaches 3 stars. Students cannot use an art until 200 years after their master learned it.</p>
+            <p>An Accursed world leaves your side in Star Lord mode. It keeps its place in the sky, but its ships invade. They attack neighboring worlds, strip what they can, and fire on your star and on Thanastra. Everything in their reach is a target.</p>
+            <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
+          </GuideBlock>
+          <GuideBlock title="On the ground">
+            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. Flight crosses water. Standing still over water hovers in place. Walking does not cross water.</p>
+            <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
+            <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
+            <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
+            <p>A few worlds grow one sky-tree, in the town square or on a quiet tile. Three to five monks kneel to it at all times. Cut it down and those monks stand, fight, and never forget who destroyed it. At the station, rockets stand on painted launch pads. Some are too tall for the screen. Some worlds keep a large exotic ship there instead.</p>
+            <p>Ancient temples open into labyrinths. Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays far more. A Loot button appears when you are close.</p>
+            <p>Paths at the edge of a tile lead to the next place: town, homes, sanctuary, grounds, station, base, or labyrinth.</p>
+          </GuideBlock>
+          <GuideBlock title="Consciousness">
+            <p>On the ground the thin rainbow bar is The One’s consciousness. It empties when he is hit, and every blow lands a fifth lighter than it would have. An unbroken spire slowly restores it while he stands nearby. At zero he does not die for good. The controls drop off the screen and the world fades to black, while the people around him keep fighting and moving. Star Lord mode then fades in. The controls come back, and only then does he take his star again and ask what happened. The system, the inventory, and his abilities are unchanged.</p>
+          </GuideBlock>
+          <GuideBlock title="Energy">
+            <p>Melee is the upper round button. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing and reaches farther.</p>
+            <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is the same open-hand thrust for every art. Push shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Fire throws one ball from the hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
+            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 100,000 years. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice. The seat is in the center of the sanctuary.</p>
+            <p>Hold the center button to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness fills in about ten seconds and is split into three.</p>
+            <p>Below one third, attacks are ordinary. At two thirds they hit twice as hard and reach twice as far. Full, they hit five times as hard and reach three times as far. Release at full and a ring leaves his body, the ground shakes, and the shock follows the equipped art. Push throws everything outward.</p>
+            <p>You can still be hit while charging. Walking or flying breaks the pose, but the bar keeps filling.</p>
+          </GuideBlock>
+          <GuideBlock title="Meditation">
+            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 100,000 years, Ki can, but only at a sanctuary that has not given a power yet, and only one power per sitting. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt.</p>
+          </GuideBlock>
+          <GuideBlock title="Invasions">
+            <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black, soldiers with plasma, hooded mages who push or throw ki, and Marshal Ash Vant at the space station, south of the landing pad. Two soldiers and a mage stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
+            <p>A god walks with the first invasion, in their own colors, not in black. That first pair of gods fight each other. The invader turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy. If this world already has a god, that god leaves the shrine and crosses the tiles to fight the Vant.</p>
+            <p>When the Marshal falls, the Vant on your tile run off the edge and vanish. The world names you a hero. People speak with respect, and on the landing pad and the town square one or two women follow with a fruit basket, thanking you and offering the fruit and themselves. Drop that world to zero or one star and the name can turn. You can still become The Accursed One.</p>
+            <p>Any meditation can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Craters with small black pods mark where they landed. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
+          </GuideBlock>
+          <GuideBlock title="The log">
+            <p>The line under the center button is the latest event. Open it for the history, with the year each thing happened. The Guide button pauses the sky and opens this book.</p>
+          </GuideBlock>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuideBlock({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="font-display text-xl leading-none text-white">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function forgeTitle(raw: string) {
+  const name = raw.trim();
+  if (/^earth$/i.test(name)) return "Earth";
+  if (/^nibiru$/i.test(name)) return "Nibiru";
+  return "";
+}
+
+const forgeShots: Record<string, HTMLImageElement> = {};
+function forgeShot(title: string) {
+  const src = title === "Earth" ? "/planets/earth.jpg" : title === "Nibiru" ? "/planets/nibiru.jpg" : "";
+  if (!src) return null;
+  let img = forgeShots[src];
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    forgeShots[src] = img;
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+function WorldPreview({
+  hue,
+  size,
+  rings,
+  ringHue,
+  tilt,
+  moon,
+  name,
+}: {
+  hue: number;
+  size: number;
+  rings: boolean;
+  ringHue: number;
+  tilt: number;
+  moon: boolean;
+  name: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const view = useRef({ hue, size, rings, ringHue, tilt, moon, name });
+  view.current = { hue, size, rings, ringHue, tilt, moon, name };
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    let frame = 0;
+    let last = performance.now();
+    let spin = 0;
+    const tick = (now: number) => {
+      const parent = canvas.parentElement;
+      const ctx = canvas.getContext("2d");
+      if (parent && ctx) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(1, parent.clientWidth);
+        const h = Math.max(1, parent.clientHeight);
+        const bw = Math.max(1, Math.floor(w * dpr));
+        const bh = Math.max(1, Math.floor(h * dpr));
+        if (canvas.width !== bw || canvas.height !== bh) {
+          canvas.width = bw;
+          canvas.height = bh;
+        }
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        spin += dt * 0.28;
+        const spec = view.current;
+        const title = forgeTitle(spec.name);
+        const fit = Math.min(w, h);
+        const rad = fit * (title ? 0.22 : spec.size === 0 ? 0.16 : spec.size === 2 ? 0.28 : 0.22);
+        const cx = w * 0.5;
+        const cy = h * 0.42;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const ang = spin * 1.7;
+        const mx = cx + Math.cos(ang) * rad * 2.05;
+        const my = cy + Math.sin(ang) * rad * 0.42;
+        const mr = rad * 0.32;
+        const behind = Math.sin(ang) < 0;
+        if (spec.moon && behind) drawForgeMoon(ctx, mx, my, mr);
+        const shot = title ? forgeShot(title) : null;
+        if (shot) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.translate(cx, cy);
+          ctx.rotate(spin);
+          ctx.drawImage(shot, -rad, -rad, rad * 2, rad * 2);
+          ctx.restore();
+        } else {
+          drawForgedGlobe(ctx, cx, cy, rad, spin, title === "Nibiru" ? 172 : title === "Earth" ? 205 : spec.hue, title ? false : spec.rings, spec.ringHue, title === "Earth" ? 23.44 : title === "Nibiru" ? 18.6 : spec.tilt);
+        }
+        if (spec.moon && !behind) drawForgeMoon(ctx, mx, my, mr);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
+}
+
+function WorldForge({
+  sim,
+  onClose,
+  onForged,
+}: {
+  sim: Sim;
+  onClose: () => void;
+  onForged: (id: number) => void;
+}) {
+  const [hue, setHue] = useState(198);
+  const [ringHue, setRingHue] = useState(42);
+  const [size, setSize] = useState(1);
+  const [rings, setRings] = useState(false);
+  const [far, setFar] = useState(false);
+  const [tilt, setTilt] = useState(18);
+  const [moon, setMoon] = useState(false);
+  const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const cost = worldQuote(moon);
+  const full = sim.bodies.filter((b) => !b.dead && b.kind === "planet" && b.locked && b.lane >= 0).length >= LANES.length;
+  const sizes = ["Pluto", "Earth", "Jupiter"];
+  function randomize() {
+    setHue(Math.random() * 360);
+    setRingHue(Math.random() * 360);
+    setSize(Math.floor(Math.random() * 3));
+    setRings(Math.random() < 0.55);
+    setFar(Math.random() < 0.5);
+    setTilt(Math.floor(Math.random() * 91));
+    setMoon(Math.random() < 0.5);
+    setNote("");
+  }
+  function buy() {
+    const result = forgeWorld(sim, { hue, size, rings, ringHue, far, name, tilt, moon });
+    if (typeof result === "number") {
+      onForged(result);
+      return;
+    }
+    setNote(result === "full" ? "Every orbit is already taken." : "Not enough gold, diamonds, and helium-3.");
+  }
+  const wide = useLandscape();
+  const short = useShortLandscape();
+  return (
+    <div className={"absolute inset-0 z-50 flex bg-black " + (wide ? "flex-row" : "flex-col")}>
+      <div
+        className={"relative shrink-0 overflow-hidden bg-cover bg-center " + (wide ? (short ? "h-full w-[34%]" : "h-full w-[42%]") : "h-[30%] max-h-52 w-full")}
+        style={{ backgroundImage: "url(/ui/forge-sky.jpg)" }}
+      >
+        <WorldPreview hue={hue} size={size} rings={rings} ringHue={ringHue} tilt={tilt} moon={moon} name={name} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-b from-transparent to-black" />
+        <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-[10px] uppercase tracking-[0.22em] text-white">
+          {forgeTitle(name) || name.trim() || "Unnamed"} · {forgeTitle(name) ? "Earth-size" : sizes[size]}
+          {far ? " · far" : " · near"} · {Math.round(tilt)}°{moon ? " · moon" : ""}
+        </p>
+      </div>
+      <div
+        className={"flex min-h-0 flex-1 flex-col overflow-hidden bg-cover bg-center " + (wide ? "w-[58%]" : "")}
+        style={{ backgroundImage: "url(/ui/forge-panel.jpg)" }}
+      >
+        <div className={"min-h-0 flex-1 overflow-y-auto " + (short ? "px-3 pt-2 pb-8" : wide ? "px-5 py-5" : "px-6 pb-8 pt-7")}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-white">Create</p>
+            <h2 className="font-display text-2xl leading-none text-white">New planet</h2>
+          </div>
+          <button type="button" className="shrink-0 text-sm text-white" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-white/85">It grows life. Name it Earth or Nibiru and it becomes that world.</p>
+        <label className="mt-3 block text-[10px] uppercase tracking-[0.18em] text-white">
+          Name
+          <input
+            value={name}
+            aria-label="Name the new world"
+            placeholder="Vesper"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="words"
+            spellCheck={false}
+            enterKeyHint="done"
+            className="mt-1 w-full rounded-full bg-black/55 px-3 py-1.5 text-base text-white ring-1 ring-white/30 outline-none"
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            onChange={(e) => setName(e.target.value.slice(0, 24))}
+          />
+        </label>
+        <div className="mt-3 flex gap-3">
+          <HueWheel hue={hue} onHue={setHue} label="Color" />
+          <div className={rings ? "" : "pointer-events-none opacity-35"}>
+            <HueWheel hue={ringHue} onHue={setRingHue} label="Rings" />
+          </div>
+        </div>
+        <p className="mt-3 text-[10px] uppercase tracking-[0.18em] text-white">Size</p>
+        <div className="mt-1 flex gap-1.5">
+          {sizes.map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              className={
+                "rounded-full px-2.5 py-1 text-[11px] ring-1 ring-[#e8c56a] " +
+                (size === index ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")
+              }
+              onClick={() => setSize(index)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-1.5">
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (rings ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setRings(true)}
+          >
+            Rings
+          </button>
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (!rings ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setRings(false)}
+          >
+            No rings
+          </button>
+        </div>
+        <p className="mt-3 text-[10px] uppercase tracking-[0.18em] text-white">Orbit</p>
+        <div className="mt-1 flex gap-1.5">
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (!far ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setFar(false)}
+          >
+            Near
+          </button>
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (far ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setFar(true)}
+          >
+            Far
+          </button>
+        </div>
+        <p className="mt-3 text-[10px] uppercase tracking-[0.18em] text-white">Moon</p>
+        <div className="mt-1 flex gap-1.5">
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (moon ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setMoon(true)}
+          >
+            Moon
+          </button>
+          <button
+            type="button"
+            className={"rounded-full px-3 py-1 text-[11px] ring-1 ring-[#e8c56a] " + (!moon ? "bg-primary text-[#1a1203]" : "bg-black/40 text-white")}
+            onClick={() => setMoon(false)}
+          >
+            No moon
+          </button>
+        </div>
+        <p className="mt-1 text-[10px] text-white/70">A moon levels this world faster and costs 20% more.</p>
+        <label className="mt-3 block text-[10px] uppercase tracking-[0.18em] text-white">
+          Axis tilt {Math.round(tilt)}°
+          <input
+            type="range"
+            min={0}
+            max={90}
+            step={1}
+            value={tilt}
+            aria-label="Rotational axis tilt in degrees"
+            className="mt-1 h-6 w-full accent-[#e8c56a]"
+            onChange={(e) => setTilt(Number(e.target.value))}
+          />
+        </label>
+        <button
+          type="button"
+          className="mt-3 w-fit rounded-full bg-black/40 px-3 py-1 text-[11px] text-white ring-1 ring-white/40"
+          onClick={randomize}
+        >
+          Randomize
+        </button>
+        <p className="mt-3 text-[11px] text-white">{priceLine(cost)}</p>
+        <p className="text-[10px] text-white/75">You hold {compactAmount(sim.gold, 8)} t gold · {compactAmount(sim.gems, 8)} t diamonds · {compactAmount(sim.he3, 8)} fl oz</p>
+        {note || full ? <p className="mt-1 text-[11px] text-[#ffb089]">{note || "Every orbit is already taken."}</p> : null}
+        <button
+          type="button"
+          disabled={full || !canAfford(sim, cost)}
+          className="mt-3 rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+          style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+          onClick={buy}
+        >
+          Create planet
+        </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EvolveShop({
+  sim,
+  bodyId,
+  tick,
+  onBought,
+  onClose,
+}: {
+  sim: Sim;
+  bodyId: number;
+  tick: number;
+  onBought: (label: string) => void;
+  onClose: () => void;
+}) {
+  const body = sim.bodies.find((b) => b.id === bodyId && !b.dead);
+  const [pulse, setPulse] = useState<{ name: string; n: number } | null>(null);
+  if (!body || (body.kind !== "star" && body.kind !== "planet")) return null;
+  const star = body.kind === "star";
+  const owned = sim.forged || sim.bodies.some((b) => !b.dead && b.kind === "siege");
+  const thana = thanastraQuote();
+  function bought(label: string) {
+    setPulse({ name: label, n: performance.now() });
+    onBought(label);
+  }
+  const rows = (list: { name: string; blurb: string }[], track: "star" | "world" | "ship", bag: number[]) =>
+    list.map((item, index) => {
+      const rank = bag[index] ?? 0;
+      const cost = quoteUpgrade(track, rank, index);
+      const maxed = rank >= 5;
+      const lit = pulse?.name === item.name;
+      return (
+        <div key={lit ? `${item.name}-${pulse.n}` : `${track}-${item.name}`} className={"flex items-center gap-3 border-t border-white/10 py-2 " + (lit ? "upgrade-row rounded-lg px-1" : "")}>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-white">
+              {item.name}
+              <span className="ml-2 text-[10px] tracking-widest text-white/70">{"●".repeat(rank)}{"○".repeat(5 - rank)}</span>
+            </p>
+            <p className="text-[11px] text-white/80">{item.blurb}</p>
+            <p className="text-[11px] text-white">{maxed ? "Maxed" : priceLine(cost)}</p>
+          </div>
+          <button
+            type="button"
+            disabled={maxed || !canAfford(sim, cost)}
+            className="shrink-0 rounded-full px-3 py-1.5 text-[11px] text-white ring-1 ring-white disabled:opacity-35"
+            onClick={() => {
+              if (buyUpgrade(sim, body.id, track, index)) bought(item.name);
+            }}
+          >
+            Buy
+          </button>
+        </div>
+      );
+    });
+  return (
+    <div className="side-sheet absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/70 p-3" data-tick={tick}>
+      <div className="side-fit max-h-[78%] w-full max-w-sm overflow-y-auto rounded-2xl bg-black/85 p-5 ring-1 ring-white/20">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-white">Evolve</p>
+            <h2 className="font-display text-3xl text-white side-title">{body.name || "Star"}</h2>
+          </div>
+          <button type="button" className="text-sm text-white" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-white">
+          {compactAmount(sim.gold, 10)} t gold · {compactAmount(sim.he3 / 1e6, 8)} M fl oz helium-3 · {compactAmount(sim.gems, 10)} t diamonds
+        </p>
+        {star ? (
+          <>
+            <p className="mt-4 text-[10px] uppercase tracking-[0.18em] text-white">Star · gold</p>
+            {rows(STAR_UPS, "star", body.ranks)}
+            <div key={pulse?.name === "Thanastra" ? pulse.n : "thana"} className={"mt-3 border-t border-white/10 pt-3 " + (pulse?.name === "Thanastra" ? "upgrade-row rounded-lg px-1" : "")}>
+              <p className="text-sm text-white">Thanastra</p>
+              <p className="text-[11px] text-white/80">Forge the planet-sized weapon. It takes a great deal of gold, helium-3, and diamonds.</p>
+              <p className="text-[11px] text-white">{owned ? "Already forged" : priceLine(thana)}</p>
+              <button
+                type="button"
+                disabled={owned || !canAfford(sim, thana)}
+                className="mt-2 rounded-full px-3 py-1.5 text-[11px] text-white ring-1 ring-white disabled:opacity-35"
+                onClick={() => {
+                  if (buyThanastra(sim)) bought("Thanastra");
+                }}
+              >
+                {owned ? "Forged" : "Forge"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <ConsciousnessOffer key={pulse?.name === "New star" ? pulse.n : "mind"} sim={sim} body={body} lit={pulse?.name === "New star"} onBought={() => bought("New star")} />
+            <p className="mt-4 text-[10px] uppercase tracking-[0.18em] text-white">World · diamonds</p>
+            {rows(WORLD_UPS, "world", body.ranks)}
+            <p className="mt-4 text-[10px] uppercase tracking-[0.18em] text-white">Ships · gold or helium-3</p>
+            {rows(SHIP_UPS, "ship", body.fleet)}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConsciousnessOffer({ sim, body, lit, onBought }: { sim: Sim; body: Body; lit?: boolean; onBought: () => void }) {
+  const stars = Math.min(7, Math.max(0, Math.floor(body.life)));
+  const cost = stars >= 7 ? 0 : starManaCost(stars);
+  const mana = sim.mana || 0;
+  return (
+    <div className={"mt-4 " + (lit ? "upgrade-row rounded-lg px-1" : "")}>
+      <p className="text-[10px] uppercase tracking-[0.18em] text-white">Consciousness</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label={`${stars} of 7 stars filled`}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <img
+            key={i}
+            src="/ui/mana.png?v=3"
+            alt=""
+            className={"size-8 rounded-full object-cover ring-1 ring-[#e8c56a]/50 " + (i < stars ? "" : "opacity-25")}
+          />
+        ))}
+      </div>
+      {stars >= 7 ? (
+        <p className="mt-2 text-[11px] text-white">Seven stars.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-[11px] text-white">Next star · {compactAmount(cost, 12)} t manna</p>
+          <p className="text-[11px] text-white/75">You hold {compactAmount(mana, 12)} t manna</p>
+          <button
+            type="button"
+            disabled={mana + 1e-6 < cost}
+            className="mt-2 rounded-full px-3 py-1.5 text-[11px] text-white ring-1 ring-white disabled:opacity-35"
+            onClick={() => {
+              if (fillConsciousness(sim, body.id)) onBought();
+            }}
+          >
+            Fill
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PlanetMind({ sim, body }: { sim: Sim; body: Body }) {
+  const climb = planetClimb(sim, body);
+  const stars = climb.stars;
+  const pip = stars > 5 ? 8 : 11;
+  return (
+    <div className="mb-3 w-full">
+      <p className="text-[11px] uppercase tracking-[0.12em] text-[#f4e2a8]">Consciousness</p>
+      <div className="mt-1 flex items-center gap-0.5" aria-label={`${stars} ${stars === 1 ? "star" : "stars"}`}>
+        {Array.from({ length: stars }, (_, i) => (
+          <GoldPip key={i} size={pip} />
+        ))}
+      </div>
+      <div className="relative mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-white/15" aria-label="Progress to the next star">
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${Math.max(0, Math.min(100, climb.fill * 100))}%`,
+            background: "linear-gradient(90deg, #ff3b3b, #ff9a1f, #ffe14a, #5dff9a, #3ec5ff, #7a5cff, #ff4fd8)",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const CANON_CLIMATE: Record<string, { au: number; temp: number }> = {
+  Mercury: { au: 0.387, temp: 167 },
+  Venus: { au: 0.723, temp: 464 },
+  Earth: { au: 1, temp: 15 },
+  Mars: { au: 1.524, temp: -63 },
+  Jupiter: { au: 5.204, temp: -110 },
+  Saturn: { au: 9.583, temp: -140 },
+  Uranus: { au: 19.191, temp: -195 },
+  Neptune: { au: 30.07, temp: -201 },
+  Pluto: { au: 39.48, temp: -229 },
+  Nibiru: { au: 1.4, temp: -48 },
+};
+
+const CANON_TILT: Record<string, number> = {
+  Mercury: 0.03,
+  Venus: 177.36,
+  Earth: 23.44,
+  Mars: 25.19,
+  Jupiter: 3.13,
+  Saturn: 26.73,
+  Uranus: 97.77,
+  Neptune: 28.32,
+  Pluto: 122.53,
+  Nibiru: 18.6,
+};
+
+function eqCelsius(au: number) {
+  return 255 / Math.sqrt(Math.max(0.05, au)) - 273.15;
+}
+
+function meanTemp(body: Body, au: number) {
+  const canon = CANON_CLIMATE[body.name];
+  if (canon) return canon.temp + (eqCelsius(au) - eqCelsius(canon.au));
+  let greenhouse = 16;
+  if (body.look === 23 || body.name === "Icicles") greenhouse = 3;
+  else if (body.look === 3 || body.name === "Dunes") greenhouse = 11;
+  if (body.hue < 40 || body.hue > 330) greenhouse += 10;
+  if (body.hue > 160 && body.hue < 230) greenhouse -= 6;
+  return eqCelsius(au) + greenhouse;
+}
+
+function axisTilt(body: Body) {
+  if (CANON_TILT[body.name] != null) return CANON_TILT[body.name];
+  if (body.look === 40 && body.shape && body.shape.length >= 3) return body.shape[2] ?? 0;
+  return ((Math.abs(body.id) * 137) % 1800) / 10;
+}
+
+function daySpan(spin: number) {
+  if (!Number.isFinite(spin) || Math.abs(spin) < 1e-5) return { days: 0, locked: true };
+  return { days: 0.28 / spin, locked: false };
+}
+
+function spanText(days: number) {
+  const abs = Math.abs(days);
+  const retro = days < 0 ? " retrograde" : "";
+  if (abs < 2) return `${(abs * 24).toFixed(abs < 0.5 ? 2 : 1)} h${retro}`;
+  if (abs < 800) return `${abs.toFixed(abs < 10 ? 2 : 1)} d${retro}`;
+  const years = abs / 365.256;
+  if (years < 100) return `${years.toFixed(years < 10 ? 2 : 1)} yr${retro}`;
+  return `${Math.round(years).toLocaleString()} yr${retro}`;
+}
+
+function ageText(years: number) {
+  if (!Number.isFinite(years)) return "—";
+  const y = Math.max(0, years);
+  if (y < 1 / 24) return "Just now";
+  if (y < 1) {
+    const days = y * 365.256;
+    if (days < 2) return `${(days * 24).toFixed(1)} hours`;
+    return `${days.toFixed(1)} days`;
+  }
+  return `${yearLabel(y)} Earth years`;
+}
+
+function crowd(n: number) {
+  if (n <= 0) return "0";
+  if (n < 1e4) return Math.round(n).toLocaleString();
+  if (n < 1e6) return `${(n / 1e3).toFixed(1)} thousand`;
+  if (n < 1e9) return `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} million`;
+  if (n < 1e12) return `${(n / 1e9).toFixed(n >= 1e11 ? 0 : 1)} billion`;
+  return `${(n / 1e12).toFixed(2)} trillion`;
+}
+
+function populationOf(body: Body) {
+  const stars = Math.floor(body.life);
+  if (stars < 1) return 0;
+  const base = [0, 1.8e6, 4.2e8, 2.6e9, 4.8e10, 3.1e12][Math.min(5, stars)] ?? 3.1e12;
+  const frac = body.life - stars;
+  const radius = Math.max(0.2, body.radius / 15);
+  const jitter = 0.84 + ((Math.abs(body.id) * 13) % 33) / 100;
+  return Math.max(1, Math.round(base * (0.62 + frac * 0.7) * radius * radius * jitter));
+}
+
+function airOf(body: Body, temp: number) {
+  if (body.name === "Venus") return "CO2, crushing";
+  if (body.name === "Earth" && temp > -25 && temp < 50 && body.life >= 1) return "N2–O2, breathable";
+  if (body.name === "Jupiter" || body.name === "Saturn") return "H2–He, deep";
+  if (body.name === "Uranus" || body.name === "Neptune") return "H2–He–CH4";
+  if (temp > 280) return "Metal vapor";
+  if (temp > 90) return "Hot CO2";
+  if (temp < -170) return "N2–CH4 haze";
+  if (body.life >= 3) return "Thick, weathered";
+  if (body.life >= 1) return "Working atmosphere";
+  if (body.name === "Icicles" || body.look === 23) return "Thin nitrogen";
+  return "Thin, inert";
+}
+
+function tempLabel(c: number) {
+  if (!Number.isFinite(c)) return "—";
+  if (Math.abs(c) >= 100) return `${Math.round(c)}°C`;
+  return `${(Math.round(c * 10) / 10).toFixed(1)}°C`;
+}
+
+function PlanetDossier({ sim, body }: { sim: Sim; body: Body; tick: number }) {
+  const short = useShortLandscape();
+  const star = sim.bodies.find((b) => b.kind === "star");
+  const orbitR = body.orbitR > 20 ? body.orbitR : star ? Math.hypot(body.x - star.x, body.y - star.y) : body.orbitR;
+  const au = Math.max(0.04, orbitR / 430);
+  const km = au * 149597870.7;
+  const yearDays = 365.256363 * Math.pow(au, 1.5);
+  const orbitSpeed = (2 * Math.PI * km) / (yearDays * 86400);
+  const temp = meanTemp(body, au);
+  const tilt = axisTilt(body);
+  const spin = daySpan(body.spin);
+  const radiusKm = body.radius * (6371 / 15);
+  const hours = spin.locked ? 0 : Math.abs(spin.days) * 24;
+  const equator = hours > 0 ? (2 * Math.PI * radiusKm) / hours : 0;
+  const earthR = Math.max(0.05, body.radius / 15);
+  const earthM = body.mass / 17;
+  const gravity = earthM / (earthR * earthR);
+  const escape = 11.186 * Math.sqrt(Math.max(0, earthM / earthR));
+  const people = populationOf(body);
+  const area = 4 * Math.PI * radiusKm * radiusKm;
+  const density = people > 0 ? people / area : 0;
+  let attack = 0;
+  let scouts = 0;
+  let moons = 0;
+  for (const b of sim.bodies) {
+    if (b.dead) continue;
+    if (b.kind === "asteroid" && b.parent === body.id) moons += 1;
+    if (b.kind === "ship" && b.parent === body.id) {
+      if (b.look === 8) scouts += 1;
+      else attack += 1;
+    }
+  }
+  const settled = body.settled;
+  const awoke = body.awoke;
+  const orbitAge = typeof settled === "number" && settled >= 0 ? sim.years - settled : Number.NaN;
+  const mindAge = body.life >= 1 && typeof awoke === "number" && awoke >= 0 ? sim.years - awoke : Number.NaN;
+  const foe = body.ttl > 0 ? sim.bodies.find((p) => p.id === body.ttl && p.kind === "planet" && !p.dead) : null;
+  const names = ["Aggressive", "Explorers", "Warden", "Manna"];
+  const rows: [string, string][] = [
+    ["People", body.life >= 1 ? crowd(people) : body.life >= 0.08 ? "Pre-sapient" : "None"],
+    ["Density", people > 0 ? `${density >= 100 ? Math.round(density).toLocaleString() : density.toFixed(1)} / km²` : "—"],
+    ["In orbit", ageText(orbitAge)],
+    ["Intelligence", body.life >= 1 ? ageText(mindAge) : "Not yet"],
+    ["Temperature", tempLabel(temp)],
+    ["Air", airOf(body, temp)],
+    ["Day", spin.locked ? "Locked" : spanText(spin.days)],
+    ["Equator", spin.locked ? "—" : `${Math.round(equator).toLocaleString()} km/h`],
+    ["Tilt", `${tilt.toFixed(Math.abs(tilt) >= 10 ? 1 : 2)}°`],
+    ["Year", spanText(yearDays)],
+    ["Orbit speed", `${orbitSpeed.toFixed(orbitSpeed >= 10 ? 1 : 2)} km/s`],
+    ["Distance", `${au.toFixed(3)} AU`],
+    ["Distance, km", `${Math.round(km).toLocaleString()} km`],
+    ["Eccentricity", "0.00"],
+    ["Attack ships", String(attack)],
+    ["Scout ships", String(scouts)],
+    ["Moons", String(moons)],
+    ["Mass", `${earthM.toFixed(2)} Earths`],
+    ["Radius", `${earthR.toFixed(2)} Earths`],
+    ["Radius, km", `${Math.round(radiusKm).toLocaleString()} km`],
+    ["Gravity", `${gravity.toFixed(2)} g`],
+    ["Escape", `${escape.toFixed(2)} km/s`],
+    ["Stage", stageLabel(body.life)],
+    ["Affinity", body.life >= 1 ? names[body.affinity] ?? "Explorers" : "Unset"],
+    ["Crust", `${Math.round((body.hp / Math.max(1, body.maxHp)) * 100)}%`],
+    ["Gold left", `${compactAmount(body.gold, 12)} t`],
+    ["Diamonds left", `${compactAmount(body.gems, 12)} t`],
+    ["Helium-3 left", `${compactAmount(body.he3 / 1e6, 10)} M fl oz`],
+    ["Flux", `${(1 / (au * au)).toFixed(2)}×`],
+  ];
+  if (foe) rows.push(["At war", foe.name]);
+  if (body.accursed && body.life < 4) rows.push(["Menace", "The Accursed One"]);
+  if (body.name === "Earth" && body.life >= 4 && body.team === 0) rows.push(["Sanctum", "Invasions fail"]);
+  return (
+    <div className="mt-3">
+      <p className="text-[10px] uppercase tracking-[0.22em] text-[#f4e2a8]">Survey · {body.name}</p>
+      <dl className={"mt-2 grid gap-x-3 gap-y-1 text-[11px] leading-snug text-white " + (short ? "grid-cols-1" : "grid-cols-2")}>
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex min-w-0 items-baseline justify-between gap-2">
+            <dt className="shrink-0 text-white/70">{label}</dt>
+            <dd className="min-w-0 text-right break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function millionTons(mass: number) {
+  const tons = (mass / 100) * 0.08 * 1.9885e18;
+  return `${Math.round(tons).toLocaleString()} million tons`;
+}
+
+function PauseStats({ sim }: { sim: Sim | null; tick: number }) {
+  const short = useShortLandscape();
+  if (!sim) return null;
+  const star = sim.bodies.find((b) => b.kind === "star");
+  let worlds = 0;
+  let moons = 0;
+  let ships = 0;
+  let scouts = 0;
+  let cultures = 0;
+  let apex = 0;
+  for (const b of sim.bodies) {
+    if (b.dead) continue;
+    if (b.kind === "planet" && b.team === 0 && b.bound && b.locked) {
+      worlds += 1;
+      cultures = Math.max(cultures, Math.floor(b.life));
+      if (b.life >= 4) apex += 1;
+    }
+    if (b.kind === "asteroid" && b.parent > 0) moons += 1;
+    if (b.kind === "ship" && b.team === 0) {
+      ships += 1;
+      if (b.look === 8) scouts += 1;
+    }
+  }
+  const au = sim.travel / 10000;
+  const rows = [
+    ["Distance", `${au.toFixed(2)} AU`],
+    ["Distance, km", `${Math.round(au * 149597870.7).toLocaleString()} km`],
+    ["Star age", `${yearLabel(sim.years)} Earth years`],
+    ["Mass consumed", millionTons(sim.consumed)],
+    ["Current mass", millionTons(sim.mass)],
+    ["Peak mass", millionTons(sim.peak)],
+    ["Mass class", snapshotHud(sim).massName],
+    ["Bodies absorbed", sim.swallows.toLocaleString()],
+    ["Worlds held", String(worlds)],
+    ["Moons", String(moons)],
+    ["Ships", String(ships)],
+    ["Scouts", String(scouts)],
+    ["Highest culture", cultures > 0 ? `${cultures} star` : "Barren"],
+    ["4 star worlds", String(apex)],
+    ["Worlds lost", sim.fallen.toLocaleString()],
+    ["Gold", `${compactAmount(sim.gold, 14)} t`],
+    ["Diamonds", `${compactAmount(sim.gems, 14)} t`],
+    ["Helium-3", `${compactAmount(sim.he3 / 1e6, 12)} million fl oz`],
+    ["Warps", String(sim.realm)],
+    ["Flares", String(sim.flares)],
+    ["Score", sim.score.toLocaleString()],
+    ["Integrity", `${Math.round(sim.integrity)} / ${Math.round(sim.maxIntegrity)}`],
+    ["System", sim.place || star?.name || "Sol"],
+    ["Watch", `${(sim.time / 60).toFixed(1)} min`],
+  ];
+  return (
+    <dl className={"mt-3 grid gap-x-3 gap-y-1 text-[11px] leading-snug text-white " + (short ? "grid-cols-1" : "grid-cols-2")}>
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex min-w-0 items-baseline justify-between gap-2">
+          <dt className="shrink-0">{label}</dt>
+          <dd className="min-w-0 text-right break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function GoldPip({ size = 11 }: { size?: number }) {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + i * (Math.PI / 5);
+    const rr = i % 2 === 0 ? 5.2 : 5.2 * 0.42;
+    return `${6 + Math.cos(a) * rr},${6 + Math.sin(a) * rr}`;
+  }).join(" ");
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" className="shrink-0">
+      <polygon points={points} fill="#f0a202" />
+    </svg>
+  );
+}
+
+function oneSpoke(note: { text: string; one?: boolean }) {
+  if (note.one) return true;
+  const letters = note.text.replace(/[^A-Za-z]/g, "");
+  return letters.length > 2 && note.text === note.text.toUpperCase();
+}
+
+function yearLabel(years: number) {
+  if (years < 100) return years.toFixed(1);
+  return Math.floor(years).toLocaleString();
+}
+
+function flareLabel(cool: number, massName: string) {
+  if (massName === "Brown Dwarf" || massName === "Yellow Star") return "Too dim";
+  if (cool <= 0.05) return "Swallow all";
+  const s = Math.ceil(cool);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function Joystick({ joy, compact = false, boost = false }: { joy: { current: { ax: number; ay: number } }; compact?: boolean; boost?: boolean }) {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const active = useRef<number | null>(null);
+
+  function place(clientX: number, clientY: number) {
+    const base = baseRef.current;
+    const knob = knobRef.current;
+    if (!base || !knob) return;
+    const r = base.getBoundingClientRect();
+    const max = r.width * 0.34;
+    let dx = clientX - (r.left + r.width / 2);
+    let dy = clientY - (r.top + r.height / 2);
+    const mag = Math.hypot(dx, dy);
+    if (mag > max && mag > 0) {
+      dx = (dx / mag) * max;
+      dy = (dy / mag) * max;
+    }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    let ax = max === 0 ? 0 : dx / max;
+    let ay = max === 0 ? 0 : -dy / max;
+    if (Math.hypot(ax, ay) < 0.12) {
+      ax = 0;
+      ay = 0;
+    }
+    joy.current.ax = ax;
+    joy.current.ay = ay;
+  }
+
+  function reset() {
+    active.current = null;
+    joy.current.ax = 0;
+    joy.current.ay = 0;
+    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
+  }
+
+  const baseSize = boost ? (compact ? "size-[6.5rem]" : "size-[7.65rem]") : compact ? "size-20" : "size-28";
+  const knobSize = boost
+    ? compact
+      ? "size-[2.6rem] -mt-[1.3rem] -ml-[1.3rem]"
+      : "size-12 -mt-6 -ml-6"
+    : compact
+      ? "size-8 -mt-4 -ml-4"
+      : "size-11 -mt-5.5 -ml-5.5";
+
+  return (
+    <div className="pointer-events-auto flex flex-col items-center">
+      <div
+        ref={baseRef}
+        className={"relative touch-none rounded-full bg-white/6 ring-1 ring-white/10 backdrop-blur-md " + baseSize}
+        role="slider"
+        aria-label="Move"
+        aria-valuemin={-1}
+        aria-valuemax={1}
+        aria-valuenow={0}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          active.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          place(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (active.current !== e.pointerId) return;
+          place(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          if (active.current !== e.pointerId) return;
+          reset();
+        }}
+        onPointerCancel={reset}
+      >
+        <div
+          ref={knobRef}
+          className={"pointer-events-none absolute top-1/2 left-1/2 rounded-full bg-white " + knobSize}
+        />
+      </div>
+      <span className="mt-1.5 text-[10px] tracking-wide text-muted">Move</span>
+    </div>
+  );
+}
+
+type OreKind = "gold" | "gem" | "he3";
+
+type LootMote = {
+  id: number;
+  kind: OreKind;
+  amount: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+};
+
+type LootTick = {
+  id: number;
+  kind: OreKind;
+  amount: number;
+  x: number;
+  y: number;
+};
+
+function oreCopy(kind: OreKind, hud: Hud) {
+  if (kind === "gold") return { title: "Gold", value: compactAmount(hud.gold, 10), unit: "metric tons" };
+  if (kind === "gem") return { title: "Diamonds", value: compactAmount(hud.gems, 10), unit: "tons" };
+  return { title: "Helium-3", value: compactAmount(hud.he3 / 1e6, 10), unit: "million fl oz" };
+}
+
+function oreDelta(kind: OreKind, amount: number) {
+  if (kind === "gold") return `+${compactAmount(amount, 10)} t`;
+  if (kind === "gem") return `+${compactAmount(amount, 10)} t`;
+  return `+${compactAmount(amount / 1e6, 10)} M fl oz`;
+}
+
+function OreGlyph({ kind }: { kind: OreKind }) {
+  const src = kind === "gold" ? "/ui/gold.jpg" : kind === "gem" ? "/ui/diamond.jpg" : "/ui/fuel.jpg";
+  return <img src={src} alt="" className="size-5 rounded-full object-cover" />;
+}
+
+type Hang = "side" | "down-left" | "down-right";
+
+function lootPlace(hang: Hang) {
+  if (hang === "side") return "right-[calc(100%+0.55rem)] top-1/2 -translate-y-1/2";
+  if (hang === "down-left") return "left-0 top-[calc(100%+0.45rem)]";
+  return "right-0 top-[calc(100%+0.45rem)]";
+}
+
+function OreDock({
+  kind,
+  open,
+  hang,
+  hud,
+  onToggle,
+  onMint,
+  buttonRef,
+}: {
+  kind: OreKind;
+  open: boolean;
+  hang: Hang;
+  hud: Hud;
+  onToggle: () => void;
+  onMint?: () => void;
+  buttonRef: (node: HTMLButtonElement | null) => void;
+}) {
+  const copy = oreCopy(kind, hud);
+  const mint = kind === "gold" && onMint;
+  return (
+    <div className={"relative size-8 shrink-0 " + (open ? "z-30" : "z-10")}>
+      <div
+        className={
+          "absolute w-[9.25rem] rounded-xl bg-black/80 px-2.5 py-2 text-center ring-1 ring-white/30 backdrop-blur-md transition duration-200 " +
+          lootPlace(hang) +
+          (open ? " pointer-events-auto opacity-100" : " pointer-events-none opacity-0")
+        }
+      >
+        <p className="text-[10px] uppercase tracking-[0.16em] text-white/70">{copy.title}</p>
+        <p className="text-sm leading-tight font-medium tabular-nums text-white">{copy.value}</p>
+        <p className="text-[10px] text-white/70">{copy.unit}</p>
+        {mint ? (
+          <button
+            type="button"
+            className="pointer-events-auto mt-1.5 rounded-full bg-cover bg-center px-3 py-1 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+            style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMint();
+            }}
+          >
+            Manna
+          </button>
+        ) : null}
+      </div>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={copy.title}
+        aria-expanded={open}
+        className={
+          "relative z-10 grid size-8 shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-white transition " +
+          (open ? "opacity-100" : "opacity-90")
+        }
+        onClick={onToggle}
+      >
+        <OreGlyph kind={kind} />
+      </button>
+    </div>
+  );
+}
+
+function ManaDock({
+  hud,
+  open,
+  hang,
+  onToggle,
+}: {
+  hud: Hud;
+  open: boolean;
+  hang: Hang;
+  onToggle: () => void;
+}) {
+  return (
+    <div className={"relative size-8 shrink-0 " + (open ? "z-30" : "z-10")}>
+      <div
+        className={
+          "absolute w-[9.25rem] rounded-xl bg-black/80 px-2.5 py-2 text-center ring-1 ring-[#e8c56a]/80 backdrop-blur-md transition duration-200 " +
+          lootPlace(hang) +
+          (open ? " pointer-events-auto opacity-100" : " pointer-events-none opacity-0")
+        }
+      >
+        <p className="text-[10px] uppercase tracking-[0.16em] text-[#f4e2a8]">Manna</p>
+        <p className="text-sm leading-tight font-medium tabular-nums text-white">{compactAmount(hud.mana, 10)}</p>
+        <p className="text-[10px] text-white/70">metric tons</p>
+      </div>
+      <button
+        type="button"
+        aria-label="Manna"
+        aria-expanded={open}
+        className={"relative z-10 grid size-8 shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-[#e8c56a] transition " + (open ? "opacity-100" : "opacity-90")}
+        onClick={onToggle}
+      >
+        <img src="/ui/mana.png?v=3" alt="" className="size-5 rounded-full object-cover" />
+      </button>
+    </div>
+  );
+}
+
+function ManaMint({
+  sim,
+  tick,
+  blooming,
+  onMade,
+  onClose,
+}: {
+  sim: Sim;
+  tick: number;
+  blooming: boolean;
+  onMade: () => void;
+  onClose: () => void;
+}) {
+  const maxGold = Math.floor((sim.gold || 0) / 10) * 10;
+  const [spend, setSpend] = useState(0);
+  const shown = Math.max(0, Math.min(spend, maxGold));
+  const manaOut = shown / 10;
+  const rayRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = rayRef.current;
+    if (!video) return;
+    if (!blooming) {
+      video.pause();
+      return;
+    }
+    video.muted = true;
+    video.currentTime = 0;
+    void video.play().catch(() => {});
+  }, [blooming]);
+  return (
+    <div className="absolute inset-0 z-50" data-tick={tick}>
+      <div className="absolute inset-0 bg-black/45" />
+      <video
+        ref={rayRef}
+        src="/ui/mana-rays.mp4?v=3"
+        playsInline
+        muted
+        preload="auto"
+        className={
+          "pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover mix-blend-screen " +
+          (blooming ? "mana-wash" : "opacity-0")
+        }
+      />
+      <div className="relative z-10 side-sheet flex h-full items-center justify-center overflow-y-auto p-3">
+      <div className="side-fit max-h-[78%] w-full max-w-sm overflow-y-auto rounded-2xl bg-[#0c0d12] p-5 ring-1 ring-[#e8c56a]/70">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img src="/ui/mana.png?v=3" alt="" className="size-12 rounded-full object-cover ring-1 ring-[#e8c56a]" />
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.22em] text-[#f4e2a8]">Manna</p>
+              <h2 className="font-display text-3xl text-white side-title">Create</h2>
+            </div>
+          </div>
+          <button type="button" className="text-sm text-white" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-3 text-[11px] leading-snug text-white/80">10 tons of gold become 1 ton of manna.</p>
+        <p className="mt-2 text-[11px] text-white">You hold {compactAmount(sim.gold, 10)} t gold · {compactAmount(sim.mana || 0, 10)} t manna</p>
+        <label className="mt-4 block text-[10px] uppercase tracking-[0.18em] text-white">
+          Gold to spend · {compactAmount(shown, 10)} t
+          <input
+            type="range"
+            min={0}
+            max={Math.max(10, maxGold)}
+            step={10}
+            value={shown}
+            disabled={maxGold < 10}
+            aria-label="Gold to turn into manna"
+            className="mt-2 h-8 w-full accent-[#e8c56a] disabled:opacity-40"
+            onChange={(e) => setSpend(Number(e.target.value))}
+          />
+        </label>
+        <p className="mt-2 text-sm text-white">{compactAmount(shown, 10)} t gold → {compactAmount(manaOut, 10)} t manna</p>
+        <button
+          type="button"
+          disabled={shown < 10}
+          className="mt-4 rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+          style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+          onClick={() => {
+            if (mintMana(sim, shown) > 0) {
+              setSpend(0);
+              onMade();
+            }
+          }}
+        >
+          Create
+        </button>
+      </div>
+      </div>
+    </div>
+  );
+}
+
+function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) => void }) {
+  const node = useRef<HTMLDivElement>(null);
+  const done = useRef(onArrive);
+  done.current = onArrive;
+  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#6ec8ff" : "#3dff9a";
+  const hot = mote.kind === "gold" ? "#fff6d0" : mote.kind === "gem" ? "#e7f6ff" : "#e9fff3";
+  const width = 28;
+  useEffect(() => {
+    const dx = mote.tx - mote.x;
+    const dy = mote.ty - mote.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const bow = (mote.id % 2 === 0 ? 1 : -1) * Math.min(120, dist * 0.42);
+    const cx = (mote.x + mote.tx) / 2 + (-dy / dist) * bow;
+    const cy = (mote.y + mote.ty) / 2 + (dx / dist) * bow;
+    const travel = 1020;
+    const start = performance.now();
+    let raf = 0;
+    let timer = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / travel);
+      const u = 1 - t;
+      const x = u * u * mote.x + 2 * u * t * cx + t * t * mote.tx;
+      const y = u * u * mote.y + 2 * u * t * cy + t * t * mote.ty;
+      const tx = 2 * u * (cx - mote.x) + 2 * t * (mote.tx - cx);
+      const ty = 2 * u * (cy - mote.y) + 2 * t * (mote.ty - cy);
+      const el = node.current;
+      if (el) {
+        el.style.left = `${x - width}px`;
+        el.style.top = `${y - 0.5}px`;
+        el.style.transform = `rotate(${Math.atan2(ty, tx)}rad)`;
+        el.style.opacity = t > 0.86 ? String(1 - (t - 0.86) / 0.14) : "0.85";
+      }
+      if (t < 1) raf = requestAnimationFrame(step);
+      else timer = window.setTimeout(() => done.current(mote.id), 30);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [mote.id, mote.x, mote.y, mote.tx, mote.ty]);
+  return (
+    <div
+      ref={node}
+      className="pointer-events-none absolute z-30"
+      style={{
+        width,
+        height: 1,
+        borderRadius: 999,
+        background: `linear-gradient(90deg, transparent 0%, ${color} 78%, ${hot} 100%)`,
+        boxShadow: `0 0 3px ${color}`,
+        transformOrigin: "100% 50%",
+        left: mote.x - width,
+        top: mote.y - 0.5,
+      }}
+    />
+  );
+}
+
+function OreTick({ tick, onDone }: { tick: LootTick; onDone: (id: number) => void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const timer = window.setTimeout(() => done.current(tick.id), 900);
+    return () => window.clearTimeout(timer);
+  }, [tick.id]);
+  const color = tick.kind === "gold" ? "#f0c040" : tick.kind === "gem" ? "#d8f6ff" : "#7dffb0";
+  return (
+    <div
+      className="pointer-events-none absolute z-30 text-[11px] font-semibold tabular-nums"
+      style={{ left: tick.x, top: tick.y - 14, color, animation: "loot-tick 0.9s ease-out forwards" }}
+    >
+      {oreDelta(tick.kind, tick.amount)}
+    </div>
+  );
+}

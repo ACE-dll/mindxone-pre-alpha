@@ -1,0 +1,6 @@
+attachments
+artifacts
+screenshots
+**/*.wav
+**/*.zip
+.grok/preview.log

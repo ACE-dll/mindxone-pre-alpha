@@ -1,0 +1,7 @@
+node_modules
+.vercel
+attachments
+artifacts
+screenshots
+**/*.wav
+**/*.zip

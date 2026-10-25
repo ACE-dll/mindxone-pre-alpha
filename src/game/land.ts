@@ -1,0 +1,9062 @@
+// @ts-nocheck
+import { centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, portalAt, portalCells, propBlocks, propsFor, rocketLook, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
+import { hasArt, peopleById, peopleFor } from "./land-peoples";
+import { folkName, vantName } from "./land-names";
+
+export function freshLand() {
+	return {
+		on: false,
+		x: .5,
+		y: .5,
+		face: 2,
+		side: 1,
+		step: 0,
+		anim: 0,
+		rush: 0,
+		gear: "walk",
+		dropping: false,
+		dropT: 0,
+		dropWait: false,
+		punch: 0,
+		jab: 0,
+		jabDur: 0.22,
+		guard: 0,
+		fist: 1,
+		meleeHeld: false,
+		meleeT: 0,
+		winding: false,
+		kick: 0,
+		lungeLeft: 0,
+		flameMul: 1,
+		fireBeam: false,
+		iceBeam: false,
+		cues: [],
+		charging: false,
+		charge: 0,
+		attackT: 0,
+		firing: 0,
+		beamLen: 0,
+		shot: 0,
+		ball: 0,
+		bx: 0,
+		by: 0,
+		bvx: 0,
+		bvy: 0,
+		hp: 1,
+		kit: 0,
+		place: "",
+		door: 1,
+		swing: 0,
+		beamTravel: 0,
+		ouch: 0,
+		ouchT: 0,
+		zone: "pad",
+		clock: 180,
+		med: 0,
+		medYears: 0,
+		medGrant: 0,
+		medLock: false,
+		seat: false,
+		posing: false,
+		stars: 1,
+		veil: 0,
+		veilPhase: "",
+		veilGo: null,
+		veilFast: true,
+		veilHold: 0,
+		zoom: 1,
+		year: 0,
+		accursed: false,
+		doom: null,
+		doomLine: "",
+		art: heroArt,
+		arts: heroArts.slice(),
+		sanctMed: heroSanct,
+		pushTap: false,
+		hitDmg: 0,
+		mark: "",
+		energy: 0,
+		powering: false,
+		powerStill: false,
+		powerHeld: 0,
+		energyFilled: false,
+		stance: 0,
+		shock: 0,
+		shockCd: 0,
+		quake: 0,
+		strike: false,
+		rite: "",
+		riteT: 0,
+		riteArt: "",
+		riteList: [] as string[],
+		iceSealed: false,
+		sanctHold: "",
+		riteClear: false,
+		weather: "fair",
+		folkEra: 0,
+		weatherNote: "",
+		godLine: "",
+		war: false,
+		hero: false,
+		warSeed: 1,
+		warFlee: false,
+		warEnd: "",
+		fleeZone: "",
+		pendingWar: false,
+		intro: "",
+		scriptFire: false,
+		planetId: 0,
+		afterNote: "",
+		afterLine: "",
+		laterT: 0,
+		powerT: 0,
+		alertT: 0,
+		alertPulse: -1,
+		fleetLeft: false,
+		fleetKind: "",
+		invadeGod: "",
+		invadeArt: "",
+		invadeTitle: "",
+		invadeGender: "m",
+		defendGod: "",
+		defendArt: "",
+		defendTitle: "",
+		defendGender: "m",
+		firstWar: false,
+		downed: false,
+		preview: false,
+		duel: null as null | { on: boolean; kind: string; id: string; paused: boolean; used?: Record<string, number> },
+		duelPrompt: "" as string,
+		dojoAsked: false,
+		tapLine: null as null | { id: string; say: string; t: number }
+	};
+}
+var walk = [];
+var punch = [];
+var drop = null;
+var arena = null;
+var chargePose = null;
+var releasePose = null;
+var shotPose = null;
+var beam = null;
+var airPose = null;
+var hitPose = null;
+var settlePose = null;
+var stride = [];
+var sitPose = null;
+var sanctuary = null;
+var jabA = null;
+var jabB = null;
+var meleeDown = null;
+var meleeUp = null;
+var punchSide = [null, null, null];
+var punchDown = null;
+var punchChamber = null;
+var punchUp = null;
+var punchLeft = null;
+var kickSide = null;
+var kickDownImg = null;
+var kickUp = null;
+var kiDown = null;
+var kiUp = null;
+var kiSide = null;
+var chargeDown = null;
+var chargeUp = null;
+var chargeSide = null;
+var chargeLeft = null;
+var releaseDown = null;
+var releaseUp = null;
+var releaseSide = null;
+var hoverSide = null;
+var hoverDown = null;
+var hoverUp = null;
+var runDown = null;
+var runDownB = null;
+var runUp = null;
+var runUpB = null;
+var runSide = null;
+var runSideB = null;
+var flyDown = null;
+var flyUp = null;
+var flySide = null;
+var flyLeft = null;
+var walkDownA = null;
+var walkDownB = null;
+var walkUpA = null;
+var walkUpB = null;
+var walkSideA = null;
+var walkSideB = null;
+var powerDown = null;
+var powerUp = null;
+var powerSide = null;
+var stanceDown = null;
+var stanceUp = null;
+var stanceSide = null;
+var pushChargeDown = null;
+var pushChargeUp = null;
+var pushChargeSide = null;
+var pushChargeLeft = null;
+var pushReleaseDown = null;
+var pushReleaseUp = null;
+var pushReleaseSide = null;
+var pushReleaseLeft = null;
+var pushTapDown = null;
+var pushTapUp = null;
+var pushTapSide = null;
+var pushTapLeft = null;
+var fireChargeDown = null;
+var fireChargeUp = null;
+var fireChargeSide = null;
+var fireChargeLeft = null;
+var fireReleaseDown = null;
+var fireReleaseUp = null;
+var fireReleaseSide = null;
+var fireReleaseLeft = null;
+var iceReleaseDown = null;
+var iceReleaseUp = null;
+var iceReleaseSide = null;
+var iceReleaseLeft = null;
+var iceChargeDown = null;
+var iceChargeUp = null;
+var iceChargeSide = null;
+var iceChargeLeft = null;
+var tapDown = null;
+var tapUp = null;
+var tapSide = null;
+var tapLeft = null;
+var fireballImg = null;
+var flameJet = null;
+var flameFrames = [null, null, null, null];
+var burnFrames = [null, null, null];
+var podImg = null;
+var guardPose = null;
+export const ICE_YEARS = 10800;
+var heroArt = "push";
+var heroArts = ["push"];
+var heroSanct = 0;
+var sanctGifts = new Map();
+const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", 100000]];
+function artDue(years, arts) {
+	const owned = Array.isArray(arts) ? arts : [];
+	for (let i = 0; i < ART_GATES.length; i++) {
+		const name = ART_GATES[i][0];
+		const need = ART_GATES[i][1];
+		if (owned.indexOf(name) >= 0) continue;
+		if (years >= need) return name;
+		return "";
+	}
+	return "";
+}
+export function nextSanctArt(land) {
+	const years = Math.max(0, Number(land && land.sanctMed) || heroSanct || 0);
+	const arts = land && Array.isArray(land.arts) ? land.arts : heroArts;
+	const place = land && land.place || "";
+	for (let i = 0; i < ART_GATES.length; i++) {
+		const name = ART_GATES[i][0];
+		const need = ART_GATES[i][1];
+		if (arts.indexOf(name) >= 0) continue;
+		return { name, need, left: Math.max(0, need - years), ready: years >= need, spent: !!(place && sanctGifts.get(place)) };
+	}
+	return null;
+}
+export function sanctGiftSnapshot() {
+	const out = {};
+	for (const [place, art] of sanctGifts) if (place && art) out[place] = art;
+	return out;
+}
+export function restoreSanctGifts(raw) {
+	sanctGifts.clear();
+	if (!raw || typeof raw !== "object") return;
+	for (const place of Object.keys(raw)) {
+		const art = raw[place];
+		if (art === "fire" || art === "ice" || art === "ki") sanctGifts.set(place, art);
+	}
+}
+function claimFirstGift() {
+	if (sanctGifts.size) return;
+	if (heroArts.indexOf("fire") < 0) return;
+	if (firstWorld) sanctGifts.set(firstWorld, "fire");
+}
+var armed = false;
+var CHAR = .058;
+var TAP = .2;
+var TALL = [
+	1,
+	1,
+	.82,
+	1,
+	1.16,
+	1.2,
+	1.08,
+	1,
+	1
+];
+var folks = [];
+var folkKey = "";
+var dojos = /* @__PURE__ */ new Map();
+var bolts = [];
+var civDown = [];
+var civSide = [];
+var civUp = [];
+var civMelee = [];
+var civPush = [];
+export function armLandArt() {
+	if (typeof Image === "undefined") return;
+	if (!armed) {
+		armed = true;
+		for (let i = 0; i < 16; i++) {
+			const img = new Image();
+			img.src = `/land/walk/${String(i).padStart(2, "0")}.png?v=neo1`;
+			walk.push(img);
+		}
+		for (let i = 0; i < 3; i++) {
+			const img = new Image();
+			img.src = `/land/punch/${String(i).padStart(2, "0")}.png`;
+			punch.push(img);
+		}
+		drop = new Image();
+		drop.src = "/land/drop.png";
+		arena = new Image();
+		arena.src = "/land/arena.jpg";
+	}
+	if (!chargePose) {
+		chargePose = new Image();
+		chargePose.src = "/land/charge.png?v=neo1";
+	}
+	if (!releasePose) {
+		releasePose = new Image();
+		releasePose.src = "/land/release.png?v=neo1";
+	}
+	if (!shotPose) {
+		shotPose = new Image();
+		shotPose.src = "/land/shot.png";
+	}
+	if (!beam) {
+		beam = new Image();
+		beam.src = "/land/beam.png";
+	}
+	if (!airPose) {
+		airPose = new Image();
+		airPose.src = "/land/pose-air.png?v=land3";
+		hitPose = new Image();
+		hitPose.src = "/land/pose-hit.png?v=land3";
+		settlePose = new Image();
+		settlePose.src = "/land/pose-settle.png?v=land3";
+	}
+	if (!sitPose) {
+		sitPose = new Image();
+		sitPose.src = "/land/pose-meditate.png?v=med2";
+		sanctuary = new Image();
+		sanctuary.src = "/land/sanctuary.jpg";
+		jabA = new Image();
+		jabA.src = "/land/jab-a.png?v=neo1";
+		jabB = new Image();
+		jabB.src = "/land/jab-b.png?v=neo1";
+		guardPose = new Image();
+		guardPose.src = "/land/guard.png?v=neo1";
+		meleeDown = new Image();
+		meleeDown.src = "/land/one/melee-down.png?v=neo1";
+		meleeUp = new Image();
+		meleeUp.src = "/land/one/melee-up.png?v=neo1";
+		for (let i = 0; i < 3; i++) {
+			const img = new Image();
+			img.src = `/land/one/punch-side-${i}.png?v=punch5`;
+			punchSide[i] = img;
+		}
+		punchDown = new Image();
+		punchDown.src = "/land/one/punch-down.png?v=punch5";
+		punchChamber = new Image();
+		punchChamber.src = "/land/one/punch-chamber.png?v=punch5";
+		punchUp = new Image();
+		punchUp.src = "/land/one/punch-up.png?v=punch5";
+		punchLeft = new Image();
+		punchLeft.src = "/land/one/punch-left.png?v=punch5";
+		kickSide = new Image();
+		kickSide.src = "/land/one/kick-side.png?v=strike1";
+		kickDownImg = new Image();
+		kickDownImg.src = "/land/one/kick-down.png?v=strike1";
+		kickUp = new Image();
+		kickUp.src = "/land/one/kick-up.png?v=strike1";
+		kiDown = new Image();
+		kiDown.src = "/land/one/ki-down.png?v=neo1";
+		kiUp = new Image();
+		kiUp.src = "/land/one/ki-up.png?v=neo1";
+		kiSide = new Image();
+		kiSide.src = "/land/one/ki-side.png?v=neo1";
+		chargeDown = new Image();
+		chargeDown.src = "/land/one/charge-down.png?v=neo1";
+		chargeUp = new Image();
+		chargeUp.src = "/land/one/charge-up.png?v=neo1";
+		chargeSide = new Image();
+		chargeSide.src = "/land/one/charge-side.png?v=neo1";
+		chargeLeft = new Image();
+		chargeLeft.src = "/land/one/charge-left.png?v=neo1";
+		releaseDown = new Image();
+		releaseDown.src = "/land/one/release-down.png?v=neo1";
+		releaseUp = new Image();
+		releaseUp.src = "/land/one/release-up.png?v=neo1";
+		releaseSide = new Image();
+		releaseSide.src = "/land/one/release-side.png?v=neo1";
+		hoverSide = new Image();
+		hoverSide.src = "/land/one/hover-side.png?v=neo1";
+		hoverDown = new Image();
+		hoverDown.src = "/land/one/hover-down.png?v=neo1";
+		hoverUp = new Image();
+		hoverUp.src = "/land/one/hover-up.png?v=neo1";
+		runDown = new Image();
+		runDown.src = "/land/one/run-down.png?v=neo1";
+		runDownB = new Image();
+		runDownB.src = "/land/one/run-down-b.png?v=neo1";
+		runUp = new Image();
+		runUp.src = "/land/one/run-up.png?v=neo1";
+		runUpB = new Image();
+		runUpB.src = "/land/one/run-up-b.png?v=neo1";
+		runSide = new Image();
+		runSide.src = "/land/one/run-side.png?v=neo1";
+		runSideB = new Image();
+		runSideB.src = "/land/one/run-side-b.png?v=neo1";
+		flyDown = new Image();
+		flyDown.src = "/land/one/fly-down.png?v=fly4";
+		flyUp = new Image();
+		flyUp.src = "/land/one/fly-up.png?v=fly5";
+		flySide = new Image();
+		flySide.src = "/land/one/fly-side.png?v=fly4";
+		flyLeft = new Image();
+		flyLeft.src = "/land/one/fly-left.png?v=fly4";
+		walkDownA = new Image();
+		walkDownA.src = "/land/one/walk-down-a.png?v=walk3";
+		walkDownB = new Image();
+		walkDownB.src = "/land/one/walk-down-b.png?v=walk3";
+		walkUpA = new Image();
+		walkUpA.src = "/land/one/walk-up-a.png?v=walk3";
+		walkUpB = new Image();
+		walkUpB.src = "/land/one/walk-up-b.png?v=walk3";
+		walkSideA = new Image();
+		walkSideA.src = "/land/one/walk-side-a.png?v=walk3";
+		walkSideB = new Image();
+		walkSideB.src = "/land/one/walk-side-b.png?v=walk3";
+		powerDown = new Image();
+		powerDown.src = "/land/one/power-down.png?v=pow2";
+		powerUp = new Image();
+		powerUp.src = "/land/one/power-up.png?v=pow2";
+		powerSide = new Image();
+		powerSide.src = "/land/one/power-side.png?v=pow2";
+		stanceDown = new Image();
+		stanceDown.src = "/land/one/stance-down.png?v=pow2";
+		stanceUp = new Image();
+		stanceUp.src = "/land/one/stance-up.png?v=pow2";
+		stanceSide = new Image();
+		stanceSide.src = "/land/one/stance-side.png?v=pow2";
+		pushChargeDown = new Image();
+		pushChargeDown.src = "/land/one/push-charge-down.png?v=push4";
+		pushChargeUp = new Image();
+		pushChargeUp.src = "/land/one/push-charge-up.png?v=push4";
+		pushChargeSide = new Image();
+		pushChargeSide.src = "/land/one/push-charge-side.png?v=push4";
+		pushChargeLeft = new Image();
+		pushChargeLeft.src = "/land/one/push-charge-left.png?v=push4";
+		pushReleaseDown = new Image();
+		pushReleaseDown.src = "/land/one/push-release-down.png?v=push4";
+		pushReleaseUp = new Image();
+		pushReleaseUp.src = "/land/one/push-release-up.png?v=push4";
+		pushReleaseSide = new Image();
+		pushReleaseSide.src = "/land/one/push-release-side.png?v=push4";
+		pushReleaseLeft = new Image();
+		pushReleaseLeft.src = "/land/one/push-release-left.png?v=push4";
+		pushTapDown = new Image();
+		pushTapDown.src = "/land/one/push-tap-down.png?v=neo1";
+		pushTapUp = new Image();
+		pushTapUp.src = "/land/one/push-tap-up.png?v=neo1";
+		pushTapSide = new Image();
+		pushTapSide.src = "/land/one/push-tap-side.png?v=neo1";
+		pushTapLeft = new Image();
+		pushTapLeft.src = "/land/one/push-tap-left.png?v=neo1";
+		fireChargeDown = new Image();
+		fireChargeDown.src = "/land/one/fire-charge-down.png?v=fire10";
+		fireChargeUp = new Image();
+		fireChargeUp.src = "/land/one/fire-charge-up.png?v=fire10";
+		fireChargeSide = new Image();
+		fireChargeSide.src = "/land/one/fire-charge-side.png?v=fire10";
+		fireChargeLeft = new Image();
+		fireChargeLeft.src = "/land/one/fire-charge-left.png?v=fire10";
+		fireReleaseDown = new Image();
+		fireReleaseDown.src = "/land/one/fire-release-down.png?v=fire9";
+		fireReleaseUp = new Image();
+		fireReleaseUp.src = "/land/one/fire-release-up.png?v=fire9";
+		fireReleaseSide = new Image();
+		fireReleaseSide.src = "/land/one/fire-release-side.png?v=fire9";
+		fireReleaseLeft = new Image();
+		fireReleaseLeft.src = "/land/one/fire-release-left.png?v=fire9";
+		iceReleaseDown = new Image();
+		iceReleaseDown.src = "/land/one/ice-release-down.png?v=ice2";
+		iceReleaseUp = new Image();
+		iceReleaseUp.src = "/land/one/ice-release-up.png?v=ice2";
+		iceReleaseSide = new Image();
+		iceReleaseSide.src = "/land/one/ice-release-side.png?v=ice2";
+		iceReleaseLeft = new Image();
+		iceReleaseLeft.src = "/land/one/ice-release-left.png?v=ice2";
+		iceChargeDown = new Image();
+		iceChargeDown.src = "/land/one/ice-charge-down.png?v=ice1";
+		iceChargeUp = new Image();
+		iceChargeUp.src = "/land/one/ice-charge-up.png?v=ice1";
+		iceChargeSide = new Image();
+		iceChargeSide.src = "/land/one/ice-charge-side.png?v=ice1";
+		iceChargeLeft = new Image();
+		iceChargeLeft.src = "/land/one/ice-charge-left.png?v=ice1";
+		tapDown = new Image();
+		tapDown.src = "/land/one/tap-down.png?v=tap1";
+		tapUp = new Image();
+		tapUp.src = "/land/one/tap-up.png?v=tap1";
+		tapSide = new Image();
+		tapSide.src = "/land/one/tap-side.png?v=tap1";
+		tapLeft = new Image();
+		tapLeft.src = "/land/one/tap-left.png?v=tap1";
+		fireballImg = new Image();
+		fireballImg.src = "/land/fx/fireball.png?v=fire5";
+		flameJet = new Image();
+		flameJet.src = "/land/fx/flame-0.png?v=fire10";
+		for (let i = 0; i < 4; i++) {
+			const img = new Image();
+			img.src = `/land/fx/flame-${i}.png?v=fire10`;
+			flameFrames[i] = img;
+		}
+		for (let i = 0; i < 3; i++) {
+			const img = new Image();
+			img.src = `/land/fx/burn-${i}.png?v=fire10`;
+			burnFrames[i] = img;
+		}
+		podImg = new Image();
+		podImg.src = "/land/fx/pod.png?v=vant1";
+		for (const name of ["00", "01"]) {
+			const img = new Image();
+			img.src = `/land/walk2/${name}.png?v=neo1`;
+			stride.push(img);
+		}
+	}
+	if (civDown.length === 0) {
+		const kinds = [
+			"grass",
+			"path",
+			"water",
+			"floor",
+			"house",
+			"hall",
+			"arena",
+			"lab",
+			"arch",
+			"fence",
+			"spire",
+			"bridge",
+			"bed",
+			"couch",
+			"table",
+			"sign",
+			"tree"
+		];
+		for (let i = 0; i < 9; i++) {
+			for (const name of kinds) pic(`/land/rebuild/${i}/${landTile(name)}${name === "spire" ? "?v=spire4" : ""}`);
+			for (const zoneName of ["town", "homes", "pad", "sanctuary", "grounds"]) pic(`/land/plates/${i}/${zoneName}.jpg?v=pad3`);
+			for (const room of ["hall", "arena", "lab", "house"]) pic(`/land/plates/${i}/${room}.jpg?v=pad3`);
+			for (const name of ["homes", "sanctuary", "arena", "town", "seat"]) pic(`/land/signs/${i}/${name}.png`);
+			for (const name of ["stalk", "bush", "tree"]) pic(`/land/crops/${i}/${name}.png`);
+			for (const dir of ["down", "up", "left", "right"]) pic(`/land/farmers/${i}/${dir}.png`);
+			const beasts = i <= 1 ? ["dog-side", "dog-front", "horse-side", "horse-front"] : ["kind-side", "kind-front", "mean-side", "mean-front"];
+			for (const name of beasts) pic(`/land/beasts/${i}/${name}.png?v=face`);
+			pic(`/land/lamps/${i}.png`);
+			pic(`/land/arches/${i}.png?v=arch2`);
+			for (const name of ["house", "hall", "lab", "arena", "arch", "spire", "sign", "lamp", "station", "rocket", "ufo"]) pic(`/land/props/ruin/${i}/${name}.png`);
+			for (const name of ["dresser", "rug", "shelf", "hearth", "bed", "bed-in", "couch", "couch-in", "table", "table-in"]) pic(`/land/props/furn/${i}/${name}.png?v=home2`);
+			if (i <= 1) {
+				for (const name of ["m-down", "m-side", "m-up", "f-down", "f-side", "f-up", "elder-down", "elder-side", "monk-down", "monk-side", "scientist-down", "scientist-side", "white-down", "white-side", "farmer-down", "farmer-side", "farmer-up", "general-down", "commander-down", "astronaut-down", "bed-in", "couch-in", "table-in"]) pic(`/land/kin/${i}/${name}.png?v=kin1`);
+				pic(`/land/kin/${i}/f-basket.png?v=bask2`);
+				pic(`/land/civ/${i}/basket.png?v=bask2`);
+			}
+			pic("/land/props/fire.png");
+			pic(`/land/roles/${i}/plain/monk-kneel.png?v=head1`);
+			if (i <= 1) pic(`/land/kin/${i}/monk-kneel.png?v=kneel2`);
+			if (i === 0) {
+				for (const name of ["zeus", "hera", "poseidon", "athena", "apollo", "artemis", "ares", "ra", "osiris", "isis", "horus", "anubis", "thoth", "set", "brahma", "vishnu", "shiva", "ganesha", "hanuman", "durga", "lakshmi"]) pic(`/land/gods/${name}.png?v=god1`);
+			}
+			pic("/land/props/picnic.png");
+			pic("/land/props/rubble.png");
+			pic("/land/props/rubble-big.png");
+			pic("/land/props/rocket.png");
+			pic("/land/props/ufo.png");
+			pic("/land/props/rocket.png?v=st2");
+			pic("/land/props/launch.png?v=st2");
+			pic("/land/props/screen.png?v=st2");
+			pic("/land/props/desk.png?v=st2");
+			pic("/land/props/station-0.jpg?v=scale1");
+			pic("/land/props/station-1.jpg?v=scale1");
+			pic("/land/props/station-2.jpg?v=scale1");
+			pic("/land/props/station-3.jpg?v=scale1");
+			pic("/land/props/station-ground.jpg?v=st1");
+			pic("/land/props/fuel.png?v=st1");
+			pic("/land/props/silo.png?v=st1");
+			pic("/land/props/console.png?v=st1");
+			pic("/land/props/station-ground.png");
+			const down = new Image();
+			down.src = `/land/civ/${i}/down.png?v=head1`;
+			civDown.push(down);
+			const side = new Image();
+			side.src = `/land/civ/${i}/side.png?v=head1`;
+			civSide.push(side);
+			const up = new Image();
+			up.src = `/land/civ/${i}/up.png?v=head1`;
+			civUp.push(up);
+			const melee = new Image();
+			if (i !== 2 && i !== 5) melee.src = `/land/civ/${i}/melee.png?v=head1`;
+			civMelee.push(melee);
+			const push = new Image();
+			if (i === 2 || i === 5) push.src = `/land/civ/${i}/push.png?v=head1`;
+			civPush.push(push);
+			for (const era of ["plain", "future"]) {
+				for (const role of ["elder", "monk", "white", "scientist"]) {
+					for (const dir of ["down", "up", "left", "right"]) pic(`/land/roles/${i}/${era}/${role}-${dir}.png?v=head1`);
+				}
+			}
+		}
+		for (let a = 0; a < 64; a++) pic(`/land/arches/${a}.png?v=arch2`);
+		for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 17, 21, 22, 26, 45, 46]) {
+			pic(`/land/peoples/${id}/f-basket.png?v=bask2`);
+			pic(`/land/peoples/${id}/m-kneel.png?v=kneel2`);
+		}
+		for (const name of ["fields", "fieldsx", "meadow", "beach", "cave", "crystal", "stalag", "temple"]) pic(`/land/wild/${name}.jpg?v=pad3`);
+		for (const name of ["snow.jpg", "leaves.png", "maple.png", "oak.png", "mound.png", "roof.png"]) pic(`/land/weather/${name}`);
+	}
+}
+export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false) {
+	armLandArt();
+	const next = freshLand();
+	next.on = true;
+	next.dropping = true;
+	next.dropWait = true;
+	const spot = landingSpot();
+	next.x = spot.x;
+	next.y = spot.y;
+	const who = name.trim().toLowerCase();
+	next.place = name.trim();
+	next.kit = peopleFor(next.place).id;
+	if (who === "earth") next.kit = 0;
+	if (who === "nibiru") next.kit = 1;
+	const n = Math.floor(Number(stars));
+	next.stars = Math.max(0, Math.min(7, Number.isFinite(n) ? n : 1));
+	next.accursed = !!accursed;
+	next.zone = "pad";
+	motes.length = 0;
+	prints.length = 0;
+	sandMark.clear();
+	weatherCache.clear();
+	thawSheets.clear();
+	Object.assign(land, next);
+	if (!firstWorld && next.place) firstWorld = next.place;
+	land.firstWorld = firstWorld;
+	rememberArts(land);
+	if (groundCache) groundCache.clear();
+}
+var LAND_ZONES = {
+	pad: 1,
+	town: 1,
+	homes: 1,
+	sanctuary: 1,
+	grounds: 1,
+	hall: 1,
+	arena: 1,
+	lab: 1,
+	house: 1,
+	fields: 1,
+	meadow: 1,
+	beach: 1,
+	cave: 1,
+	crystal: 1,
+	stalag: 1,
+	temple: 1,
+	maze: 1,
+	station: 1
+};
+export function rememberArts(land) {
+	const ok = (name) => name === "push" || name === "ki" || name === "fire" || name === "ice";
+	const art = ok(land.art) ? land.art : "push";
+	const list = Array.isArray(land.arts) ? land.arts.filter(ok) : [];
+	if (list.indexOf("push") < 0) list.unshift("push");
+	heroSanct = Math.max(0, Number(land.sanctMed) || 0);
+	const iceAt = list.indexOf("ice");
+	if (heroSanct < ICE_YEARS && iceAt >= 0) {
+		list.splice(iceAt, 1);
+		land.iceSealed = true;
+	}
+	let next = list.indexOf(art) >= 0 ? art : "push";
+	if (art === "ice" && next !== "ice") {
+		if (list.indexOf("fire") >= 0) next = "fire";
+		else if (list.indexOf("ki") >= 0) next = "ki";
+	}
+	heroArt = next;
+	heroArts = list;
+	land.art = heroArt;
+	land.arts = heroArts.slice();
+	land.sanctMed = heroSanct;
+	claimFirstGift();
+}
+export function grantSanctuaryYears(land, years) {
+	if (land.zone !== "sanctuary") return "";
+	heroSanct += Math.max(0, Number(years) || 0);
+	land.sanctMed = heroSanct;
+	land.sanctHold = "";
+	const place = land.place || "";
+	const spent = place && sanctGifts.get(place);
+	const due = artDue(heroSanct, heroArts);
+	if (spent) {
+		if (due) land.sanctHold = due;
+		land.arts = heroArts.slice();
+		return "";
+	}
+	if (!due) {
+		land.arts = heroArts.slice();
+		return "";
+	}
+	heroArts = heroArts.concat([due]);
+	if (place) sanctGifts.set(place, due);
+	land.arts = heroArts.slice();
+	land.riteList = [due];
+	land.riteArt = due;
+	land.rite = "wait";
+	land.art = due;
+	heroArt = due;
+	return due;
+}
+export function forceScriptFire(land) {
+	land.scriptFire = true;
+	if (heroArts.indexOf("fire") < 0) heroArts = heroArts.concat(["fire"]);
+	const place = land.place || "";
+	if (place && !sanctGifts.has(place)) sanctGifts.set(place, "fire");
+	land.arts = heroArts.slice();
+	land.riteList = ["fire"];
+	land.riteArt = "fire";
+	land.rite = "wait";
+	land.art = "fire";
+	heroArt = "fire";
+	land.sanctHold = "";
+}
+export function resetVant(place) {
+	const prefix = `${place}:vant`;
+	for (const key of [...gone]) if (String(key).startsWith(prefix)) gone.delete(key);
+	for (const key of [...folkHp.keys()]) if (String(key).startsWith(prefix)) folkHp.delete(key);
+	folkKey = "";
+}
+export function bindWar(land, war) {
+	if (!land) return;
+	if (land.warFlee) return;
+	if (land.pendingWar || land.intro === "years" || land.intro === "rite" || land.intro === "alert" || land.intro === "power") {
+		land.war = false;
+		land.hero = false;
+		return;
+	}
+	const active = !!(war && war.active);
+	const earned = !!(war && war.hero && !war.active);
+	const show = earned && (land.stars | 0) > 1 && !land.accursed;
+	if (!!land.war !== active || !!land.hero !== show) folkKey = "";
+	land.war = active;
+	land.hero = show;
+	if (war && war.seed) land.warSeed = war.seed | 0;
+	if (active && war) {
+		land.invadeGod = war.godId || "";
+		land.invadeArt = war.godArt || "ki";
+		land.invadeTitle = war.godTitle || "";
+		land.invadeGender = war.godGender === "f" ? "f" : "m";
+		land.defendGod = war.defendId || "";
+		land.defendArt = war.defendArt || "push";
+		land.defendTitle = war.defendTitle || "";
+		land.defendGender = war.defendGender === "f" ? "f" : "m";
+		land.firstWar = !!war.first;
+	} else if (!active) {
+		land.invadeGod = "";
+		land.invadeTitle = "";
+		land.defendGod = "";
+		land.defendTitle = "";
+		land.firstWar = false;
+	}
+}
+var climates = /* @__PURE__ */ new Map();
+var weatherCache = /* @__PURE__ */ new Map();
+function climateOf(place) {
+	const name = String(place || "");
+	let row = climates.get(name);
+	if (!row) {
+		row = { weather: "fair", era: 0 };
+		climates.set(name, row);
+	}
+	return row;
+}
+export function adoptClimate(land, weather, era) {
+	const row = climateOf(land && land.place);
+	if (weather === "fair" || weather === "rain" || weather === "snow" || weather === "leaves") row.weather = weather;
+	if (era != null && Number.isFinite(Number(era))) row.era = Math.max(0, Math.floor(Number(era)));
+	if (land) {
+		land.weather = row.weather;
+		land.folkEra = row.era;
+	}
+	return row;
+}
+export function passPlanetYears(land) {
+	const row = climateOf(land.place);
+	row.era += 1;
+	const opts = ["fair", "rain", "snow", "leaves"].filter((kind) => kind !== row.weather);
+	row.weather = opts[(Math.random() * opts.length) | 0];
+	const before = skyName(land.clock || 0);
+	let after = before;
+	if (Math.random() < 0.5) {
+		land.clock = (land.clock || 0) + CYCLE * 0.5;
+		after = skyName(land.clock);
+	}
+	land.weather = row.weather;
+	land.folkEra = row.era;
+	folkKey = "";
+	const sky = row.weather === "snow" ? "Snow has settled over this world." : row.weather === "rain" ? "Rain has come to this world." : row.weather === "leaves" ? "Leaves have fallen across this world." : "The sky has cleared over this world.";
+	const day = after === before ? "" : after === "Night" ? " Night has fallen." : after === "Day" ? " Day has returned." : after === "Dusk" ? " Dusk has settled." : " Dawn is breaking.";
+	land.weatherNote = sky + day;
+	weatherCache.clear();
+	thawSheets.clear();
+	return true;
+}
+export function chooseArt(land, name) {
+	if (heroArts.indexOf(name) < 0) return false;
+	heroArt = name;
+	land.art = name;
+	return true;
+}
+var firstWorld = "";
+export function setFirstWorld(name) {
+	firstWorld = String(name || "").trim();
+}
+export function firstWorldName() {
+	return firstWorld;
+}
+export function clearLandMemory() {
+	firstWorld = "";
+	broken.clear();
+	ruins.clear();
+	gone.clear();
+	folkHp.clear();
+	props = [];
+	folks = [];
+	bolts = [];
+	propKey = "";
+	folkKey = "";
+	looted.clear();
+	climates.clear();
+	weatherCache.clear();
+	thawSheets.clear();
+	dojos.clear();
+	sanctGifts.clear();
+	godGreeted = false;
+}
+export function invadeGodLives(land) {
+	if (!land || !land.invadeGod || !land.war) return false;
+	const key = `${land.place}:god-invade-${land.invadeGod}`;
+	if (gone.has(key)) return false;
+	const hp = folkHp.get(key);
+	if (hp != null && hp <= 0) return false;
+	return true;
+}
+var clipOuter = null;
+var clipRun = null;
+function holdWorld() {
+	return {
+		firstWorld,
+		broken,
+		ruins,
+		gone,
+		folkHp,
+		looted,
+		angered,
+		shrineWrath,
+		props,
+		propKey,
+		folks,
+		folkKey,
+		bolts,
+		godGreeted,
+		dojos,
+		prints,
+		motes,
+		sandMark,
+		climates
+	};
+}
+function blankWorld() {
+	firstWorld = "";
+	broken = /* @__PURE__ */ new Set();
+	ruins = /* @__PURE__ */ new Map();
+	gone = /* @__PURE__ */ new Set();
+	folkHp = /* @__PURE__ */ new Map();
+	looted = /* @__PURE__ */ new Set();
+	angered = /* @__PURE__ */ new Set();
+	shrineWrath = /* @__PURE__ */ new Set();
+	props = [];
+	propKey = "";
+	folks = [];
+	folkKey = "";
+	bolts = [];
+	godGreeted = false;
+	dojos = /* @__PURE__ */ new Map();
+	prints = [];
+	motes = [];
+	sandMark = /* @__PURE__ */ new Map();
+	climates = /* @__PURE__ */ new Map();
+}
+function restoreWorld(snap) {
+	if (!snap) return;
+	firstWorld = snap.firstWorld;
+	broken = snap.broken;
+	ruins = snap.ruins;
+	gone = snap.gone;
+	folkHp = snap.folkHp;
+	looted = snap.looted;
+	angered = snap.angered;
+	shrineWrath = snap.shrineWrath;
+	props = snap.props;
+	propKey = snap.propKey;
+	folks = snap.folks;
+	folkKey = snap.folkKey;
+	bolts = snap.bolts;
+	godGreeted = snap.godGreeted;
+	if (snap.dojos) dojos = snap.dojos;
+	prints = snap.prints;
+	motes = snap.motes;
+	sandMark = snap.sandMark;
+	climates = snap.climates;
+}
+const LAND_CLIPS = [
+	{ zone: "town", kit: 0, place: "Earth", stars: 4, clock: 220, dur: 8.4, art: "ki", god: "ares", godArt: "push", title: "Ares", gender: "m" },
+	{ zone: "town", kit: 2, place: "Lyra", stars: 3, clock: 200, dur: 8.2, art: "fire", god: "", godArt: "ki", title: "", gender: "m" },
+	{ zone: "pad", kit: 4, place: "Vega", stars: 4, clock: 240, dur: 8.6, art: "ki", god: "durga", godArt: "ki", title: "Durga", gender: "f" },
+	{ zone: "grounds", kit: 5, place: "Altair", stars: 2, clock: 180, dur: 8.2, art: "push", god: "", godArt: "push", title: "", gender: "m" }
+];
+let clipPick = 0;
+export function landClipActive() {
+	return !!clipRun;
+}
+function stageClipFight(land) {
+	if (land.clipStaged) return;
+	land.clipStaged = true;
+	const { cols, rows } = metrics(land.zone);
+	const foes = folks.filter((folk) => folk.hp > 0 && (folk.camp === "siege" || folk.camp === "vant"));
+	const god = foes.find((folk) => folk.camp === "siege");
+	const rest = foes.filter((folk) => folk !== god);
+	const spots = god ? [[2.5, 0.15], [-1.7, 1.55], [1.7, -1.7], [2.9, 1.45]] : [[1.7, 0.35], [-1.6, 1.35], [1.15, -1.55], [2.5, 1.2], [-2.1, -0.45]];
+	const list = god ? [god, ...rest] : rest;
+	list.forEach((folk, i) => {
+		const spot = spots[i] || spots[spots.length - 1];
+		const nx = land.x + spot[0] / cols;
+		const ny = land.y + spot[1] / rows;
+		if (openWalk(land, nx, ny, true)) {
+			folk.x = nx;
+			folk.y = ny;
+			folk.tx = nx;
+			folk.ty = ny;
+		}
+		folk.hp = folk.camp === "siege" ? 960 : 520;
+		folk.hostile = true;
+		if (folk.camp === "siege") folk.ai = "fight";
+	});
+	land.face = 2;
+	land.side = 1;
+}
+function clipPilot(land, t) {
+	const { cols, rows } = metrics(land.zone);
+	let best = null;
+	let bestD = 1e9;
+	for (const folk of folks) {
+		if (folk.hp <= 0) continue;
+		if (folk.camp !== "siege" && folk.camp !== "vant") continue;
+		const d = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
+		if (d < bestD) {
+			bestD = d;
+			best = folk;
+		}
+	}
+	let ax = 0;
+	let ay = 0;
+	let melee = false;
+	let attack = false;
+	if (!best) return { ax, ay, melee, attack };
+	const dx = best.x - land.x;
+	const dy = best.y - land.y;
+	const dist = Math.hypot(dx, dy) || 1e-4;
+	const phase = t % 3.6;
+	if (bestD > 1.7 && phase < 1.05) {
+		ax = dx / dist * 0.92;
+		ay = -dy / dist * 0.92;
+	} else if (phase < 0.22 || (phase >= 0.72 && phase < 0.94)) melee = true;
+	else if (phase >= 1.15 && phase < 1.62) melee = true;
+	else if (phase >= 1.85 && phase < 2.08) attack = true;
+	else if (phase >= 2.28 && phase < 3.15) attack = true;
+	else if (bestD > 2.8) {
+		ax = dx / dist * 0.8;
+		ay = -dy / dist * 0.8;
+	}
+	return { ax, ay, melee, attack };
+}
+export function beginLandClip() {
+	if (!clipOuter) clipOuter = holdWorld();
+	blankWorld();
+	armLandArt();
+	const scene = LAND_CLIPS[clipPick % LAND_CLIPS.length];
+	clipPick += 1;
+	const land = freshLand();
+	land.on = true;
+	land.preview = true;
+	land.dropping = false;
+	land.place = scene.place;
+	land.kit = scene.kit;
+	land.zone = scene.zone;
+	land.clock = scene.clock;
+	land.stars = scene.stars;
+	land.zoom = 1.16;
+	land.face = 2;
+	land.side = 1;
+	land.art = scene.art;
+	land.arts = ["push", "ki", "fire"];
+	land.energy = 1;
+	land.hp = 1;
+	land.war = true;
+	land.warSeed = 11 + clipPick;
+	land.firstWar = false;
+	if (scene.god) {
+		land.invadeGod = scene.god;
+		land.invadeArt = scene.godArt;
+		land.invadeTitle = scene.title;
+		land.invadeGender = scene.gender;
+	}
+	const mid = midCell(land);
+	land.x = mid.x;
+	land.y = mid.y;
+	land.firstWorld = scene.place;
+	clipRun = { land, scene, t: 0 };
+	return true;
+}
+export function stepLandClip(dt) {
+	if (!clipRun) return false;
+	const step = Math.min(.05, Math.max(0, dt || 0));
+	clipRun.t += step;
+	const land = clipRun.land;
+	land.energy = 1;
+	land.art = clipRun.scene.art;
+	land.hp = 1;
+	land.downed = false;
+	const move = clipPilot(land, clipRun.t);
+	stepLand(land, move.ax, move.ay, move.melee, false, step, move.attack);
+	stageClipFight(land);
+	land.hp = 1;
+	land.downed = false;
+	land.preview = true;
+	if (land.veilPhase) {
+		land.veilPhase = "";
+		land.veil = 0;
+		land.veilGo = null;
+	}
+	return clipRun.t < clipRun.scene.dur;
+}
+export function renderLandClip(ctx, w, h) {
+	if (!clipRun) return;
+	renderLand(ctx, w, h, clipRun.land);
+}
+export function endLandClip() {
+	clipRun = null;
+	if (!clipOuter) return;
+	const snap = clipOuter;
+	clipOuter = null;
+	restoreWorld(snap);
+}
+export function resumeLand(land, snap) {
+	armLandArt();
+	const next = freshLand();
+	next.on = true;
+	next.dropping = false;
+	next.zone = snap && LAND_ZONES[snap.zone] ? snap.zone : "pad";
+	next.x = Math.min(.98, Math.max(.02, Number(snap?.x) || .5));
+	next.y = Math.min(.98, Math.max(.02, Number(snap?.y) || .5));
+	next.face = snap && (snap.face === 0 || snap.face === 1 || snap.face === 2 || snap.face === 3) ? snap.face : 2;
+	next.side = snap && snap.side < 0 ? -1 : 1;
+	next.door = Number.isFinite(Number(snap?.door)) ? Number(snap.door) : 0;
+	next.place = String(snap?.place || "").trim();
+	next.kit = peopleFor(next.place).id;
+	const stars = Math.floor(Number(snap?.stars));
+	next.stars = Math.max(0, Math.min(7, Number.isFinite(stars) ? stars : 1));
+	next.accursed = !!snap?.accursed;
+	next.clock = Number(snap?.clock) || 180;
+	next.zoom = Math.min(2.15, Math.max(.62, Number(snap?.zoom) || 1));
+	next.hp = Math.max(.15, Math.min(1, Number(snap?.hp) || 1));
+	if (snap && (snap.art === "push" || snap.art === "ki" || snap.art === "fire" || snap.art === "ice")) next.art = snap.art;
+	if (snap && Array.isArray(snap.arts) && snap.arts.length) next.arts = snap.arts.slice();
+	if (snap && Number.isFinite(Number(snap.sanctMed))) next.sanctMed = Math.max(0, Number(snap.sanctMed));
+	Object.assign(land, next);
+	if (snap && snap.firstWorld) firstWorld = String(snap.firstWorld).trim();
+	else if (!firstWorld && next.place) firstWorld = next.place;
+	land.firstWorld = firstWorld;
+	rememberArts(land);
+	adoptClimate(land, snap && snap.weather, snap && snap.folkEra);
+	if (groundCache) groundCache.clear();
+	weatherCache.clear();
+	thawSheets.clear();
+}
+var props = [];
+var propKey = "";
+var broken = /* @__PURE__ */ new Set();
+var ruins = /* @__PURE__ */ new Map();
+function ruinYears(p) {
+	if (p.id === "seat-arch") return 0;
+	if (p.kind === "hall" || p.kind === "lab" || p.kind === "arena" || p.kind === "station" || p.kind === "fuel" || p.kind === "silo" || p.kind === "rocket" || p.kind === "ufo") return 1000;
+	if (p.kind === "titan") return 0;
+	return 100;
+}
+function markRuin(land, p) {
+	const key = saveKey(land, p.id);
+	const years = ruinYears(p);
+	ruins.set(key, { at: land.year || 0, need: years, forever: years <= 0 });
+}
+export function tickRuins(year) {
+	let changed = false;
+	for (const [key, ruin] of ruins) {
+		if (ruin.forever) continue;
+		if (year - ruin.at >= ruin.need) {
+			ruins.delete(key);
+			broken.delete(key);
+			changed = true;
+		}
+	}
+	if (changed) propKey = "";
+}
+export function planetScars(place) {
+	const prefix = `${place}:`;
+	const out = [];
+	for (const [key, ruin] of ruins) {
+		if (!String(key).startsWith(prefix)) continue;
+		out.push({ id: String(key).slice(prefix.length), at: ruin.at, need: ruin.need, forever: !!ruin.forever });
+	}
+	return out;
+}
+export function applyScars(place, list) {
+	const prefix = `${place}:`;
+	for (const key of [...broken]) if (String(key).startsWith(prefix)) broken.delete(key);
+	for (const key of [...ruins.keys()]) if (String(key).startsWith(prefix)) ruins.delete(key);
+	for (const scar of list || []) {
+		if (!scar || !scar.id) continue;
+		const key = prefix + scar.id;
+		const forever = !!scar.forever || !(scar.need > 0);
+		ruins.set(key, { at: Number(scar.at) || 0, need: Number(scar.need) || 0, forever });
+		broken.add(key);
+	}
+	propKey = "";
+}
+function stationDown(land) {
+	return broken.has(`${land.place}:station:station`);
+}
+export function judgeStars(land, p) {
+	const main = p.kind === "hall" || p.kind === "lab" || p.kind === "arena";
+	const station = p.kind === "station";
+	if (!main && !station) return;
+	const hall = broken.has(`${land.place}:town:hall`);
+	const lab = broken.has(`${land.place}:town:lab`);
+	const arena = broken.has(`${land.place}:grounds:arena`);
+	const sky = stationDown(land);
+	const all = hall && lab && arena;
+	const intact = !hall && !lab && !arena;
+	let target = null;
+	if (all && sky) target = 0;
+	else if (all && !sky) target = 1;
+	else if (sky && intact) target = 1;
+	if (target == null) return;
+	if (land.accursed && Math.floor(land.stars) === target) return;
+	land.doom = target;
+	land.accursed = true;
+	land.doomLine = target === 0
+		? "The halls and the station are gone. This world is barren. They name you The Accursed One."
+		: sky && intact
+			? "The station is gone. The world falls to one star. They name you The Accursed One."
+			: "The hall, the lab, and the dojo are gone. One star remains. They name you The Accursed One.";
+}
+var gone = /* @__PURE__ */ new Set();
+var looted = /* @__PURE__ */ new Set();
+var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220 };
+var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest" };
+var folkHp = /* @__PURE__ */ new Map();
+var angered = /* @__PURE__ */ new Set();
+var shrineWrath = /* @__PURE__ */ new Set();
+var pics = /* @__PURE__ */ new Map();
+function pic(src) {
+	let img = pics.get(src);
+	if (!img) {
+		img = new Image();
+		img.src = src;
+		pics.set(src, img);
+	}
+	return img;
+}
+function signFile(label) {
+	const word = String(label || "").toLowerCase().split(/[^a-z]+/).filter(Boolean)[0] || "";
+	if (word === "home" || word === "homes") return "homes";
+	if (word === "sanctuary") return "sanctuary";
+	if (word === "arena" || word === "dojo") return "arena";
+	if (word === "seat") return "seat";
+	return "town";
+}
+function homePiece(kit, name) {
+	if (kit > 8) kit = 0;
+	const img = pic(`/land/props/furn/${kit}/${name}.png?v=home2`);
+	if (ready(img)) return img;
+	if (kit !== 0) {
+		const earth = pic(`/land/props/furn/0/${name}.png?v=home2`);
+		if (ready(earth)) return earth;
+	}
+	return img;
+}
+function houseLived(land, p) {
+	if (!land || land.zone !== "house") return false;
+	const night = nightNow(land.clock || 0);
+	const door = land.door | 0;
+	if (p.id === "bed-w") return night;
+	if (p.id === "bed-e") return night && door !== 3;
+	if (p.id === "couch") return night ? door !== 2 : door === 1 || door === 3;
+	if (p.id === "table") return night ? door === 1 || door === 3 : door === 2 || door === 3;
+	return false;
+}
+function landTile(name) {
+	if (name === "grass" || name === "path" || name === "water" || name === "floor") return `${name}.jpg`;
+	return `${name}.png`;
+}
+function craftOf(kit, kind) {
+	const n = ((kit % 64) + 64) % 64;
+	const own = pic(`/land/craft/${n}/${kind}.png?v=craft1`);
+	if (ready(own) || !own.complete) return own;
+	const alt = pic(`/land/craft/${n % 24}/${kind}.png?v=craft1`);
+	if (ready(alt) || !alt.complete) return alt;
+	return pic(kind === "rocket" ? "/land/props/rocket.png?v=scale1" : "/land/props/station.png?v=scale1");
+}
+function propArt(kit, p) {
+	if (p.kind === "titan") return pic(`/land/titans/${(p.variant | 0) % 4}.png?v=titan2`);
+	if (p.kind === "rocket" && p.ship) return pic(`/land/ships/${p.ship}.png?v=ship2`);
+	if (p.kind === "sign") {
+		const name = signFile(p.label);
+		const own = ((kit % 64) + 64) % 64;
+		const src = archKit(own);
+		const img = firstPic([`/land/signs/${own}/${name}.png`, `/land/signs/${src}/${name}.png`, `/land/signs/0/${name}.png`]);
+		if (ready(img) && own > 8) return tintWorld(img, own);
+		return img;
+	}
+	if (typeof p.kind === "string" && p.kind.indexOf("crop-") === 0) {
+		const which = p.kind.slice(5);
+		const img = pic(`/land/crops/${kit}/${which}.png`);
+		if (ready(img)) return img;
+		if (kit === 1) {
+			const earth = pic(`/land/crops/0/${which}.png`);
+			if (ready(earth)) return earth;
+		}
+		return img;
+	}
+	if (p.kind === "lamp") {
+		const own = ((kit % 64) + 64) % 64;
+		const src = archKit(own);
+		const img = firstPic([`/land/lamps/${own}.png`, `/land/lamps/${src}.png`, `/land/lamps/0.png`]);
+		if (ready(img) && own > 8) return tintWorld(img, own);
+		return img;
+	}
+	if (p.kind === "bed" || p.kind === "couch" || p.kind === "table" || p.kind === "dresser" || p.kind === "rug" || p.kind === "shelf" || p.kind === "hearth") {
+		const occupied = p.lived && (p.kind === "bed" || p.kind === "couch" || p.kind === "table");
+		const name = occupied ? `${p.kind}-in` : p.kind;
+		if (occupied && kinOn(kit, p.id)) {
+			const alt = pic(`/land/kin/${kit <= 1 ? kit : 0}/${name}.png?v=kin1`);
+			if (ready(alt)) return alt;
+		}
+		return homePiece(kit, name);
+	}
+	if (p.kind === "fire") return pic("/land/props/fire.png");
+	if (p.kind === "picnic") return pic("/land/props/picnic.png");
+	if (p.kind === "rocket") return craftOf(kit, "rocket");
+	if (p.kind === "launch") return pic("/land/props/launch.png?v=st2");
+	if (p.kind === "ufo") return pic("/land/props/ufo.png");
+	if (p.kind === "station") return craftOf(kit, "station");
+	if (p.kind === "fuel") return pic("/land/props/fuel.png?v=scale1");
+	if (p.kind === "silo") return pic("/land/props/silo.png?v=scale1");
+	if (p.kind === "console" || p.kind === "screen" || p.kind === "desk") {
+		const file = p.kind === "console" ? "/land/props/console.png?v=st1" : p.kind === "screen" ? "/land/props/screen.png?v=st2" : "/land/props/desk.png?v=st2";
+		const img = pic(file);
+		if (kit > 0 && ready(img)) return tintWorld(img, kit);
+		return img;
+	}
+	if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") return null;
+	return propSprite(kit, p.kind);
+}
+function firstPic(srcs) {
+	let pending = null;
+	for (let i = 0; i < srcs.length; i++) {
+		const img = pic(srcs[i]);
+		if (img.complete && img.naturalWidth > 2) return img;
+		if (!img.complete && !pending) pending = img;
+	}
+	return pending || pic(srcs[0]);
+}
+const DOJO_LOOK = [
+	{ wall: "#efe4d2", beam: "#4a3424", roof: "#3c2c24", base: "#6e6258", cloth: "#8c2e28", trim: "#f4ead8" },
+	{ wall: "#f7f1e6", beam: "#8a1e18", roof: "#a32018", base: "#c4a46a", cloth: "#e8c56a", trim: "#fff8ee" },
+	{ wall: "#d8c09a", beam: "#5c4632", roof: "#8a7048", base: "#b09878", cloth: "#6a4030", trim: "#f0e0c4" },
+	{ wall: "#f0c8a0", beam: "#8a4528", roof: "#c45a32", base: "#d08858", cloth: "#f2d2a4", trim: "#fbe6cc" },
+	{ wall: "#d7e6f4", beam: "#7e98b0", roof: "#b7c8d8", base: "#eef4fa", cloth: "#7fd0ff", trim: "#f7fbff" },
+	{ wall: "#6e543c", beam: "#3a2818", roof: "#4a3018", base: "#8a6844", cloth: "#e0a040", trim: "#c8a070" },
+	{ wall: "#f6f2ea", beam: "#d9d1c4", roof: "#efe8dc", base: "#fbf8f2", cloth: "#e8c56a", trim: "#fffdf8" },
+	{ wall: "#d8f0f2", beam: "#5a98a4", roof: "#9ad4dc", base: "#e7f7f8", cloth: "#e8ffff", trim: "#f6ffff" },
+	{ wall: "#f0d4c8", beam: "#8a3030", roof: "#a84838", base: "#c47868", cloth: "#f0c070", trim: "#f8e4da" }
+];
+function dojoLook(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	const family = archKit(n);
+	const look = DOJO_LOOK[family] || DOJO_LOOK[0];
+	return { ...look, family, n, hue: peopleById(n).hue || 30 };
+}
+function dojoCloth(look) {
+	return `hsl(${look.hue} 62% 42%)`;
+}
+var dojoSprites = /* @__PURE__ */ new Map();
+function dojoSprite(kit) {
+	const look = dojoLook(kit);
+	const hit = dojoSprites.get(look.n);
+	if (hit) return hit;
+	if (typeof document === "undefined") return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = 560;
+	cnv.height = 460;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	drawDojoFace(g, look);
+	dojoSprites.set(look.n, cnv);
+	return cnv;
+}
+function drawDojoFace(g, look) {
+	const w = 560;
+	const h = 460;
+	const wing = look.n % 4 === 0 ? 36 : 0;
+	const tall = 18 + (look.n % 3) * 16;
+	const doorW = 78 + (look.n % 3) * 18;
+	g.save();
+	g.translate(0, 8);
+	g.fillStyle = "rgba(0,0,0,0.28)";
+	g.beginPath();
+	g.ellipse(w / 2, h - 28, 210 + wing, 22, 0, 0, Math.PI * 2);
+	g.fill();
+	const left = 70 - wing;
+	const right = w - 70 + wing;
+	const foot = h - 36;
+	const wallTop = 168 - tall;
+	g.fillStyle = look.base;
+	g.fillRect(left - 8, foot - 28, right - left + 16, 34);
+	g.fillStyle = look.wall;
+	g.fillRect(left, wallTop, right - left, foot - 28 - wallTop);
+	g.fillStyle = look.beam;
+	g.fillRect(left, wallTop, 14, foot - 28 - wallTop);
+	g.fillRect(right - 14, wallTop, 14, foot - 28 - wallTop);
+	g.fillRect(left, foot - 42, right - left, 14);
+	const posts = 2 + (look.n % 3);
+	for (let i = 1; i < posts; i++) {
+		const x = left + ((right - left) * i) / posts;
+		g.fillRect(x - 5, wallTop, 10, foot - 42 - wallTop);
+	}
+	g.fillStyle = "rgba(0,0,0,0.08)";
+	for (let y = wallTop + 18; y < foot - 48; y += 22) g.fillRect(left + 16, y, right - left - 32, 2);
+	drawDojoRoof(g, look, left - 18, right + 18, wallTop + 8, tall);
+	const doorX = w / 2 - doorW / 2;
+	const doorY = foot - 150;
+	g.fillStyle = "#1a120e";
+	g.fillRect(doorX, doorY, doorW, foot - 28 - doorY);
+	g.fillStyle = dojoCloth(look);
+	g.globalAlpha = 0.9;
+	g.fillRect(doorX + 8, doorY + 10, doorW * 0.42, foot - 40 - doorY);
+	g.globalAlpha = 0.55;
+	g.fillRect(doorX + doorW * 0.5, doorY + 10, doorW * 0.42, foot - 40 - doorY);
+	g.globalAlpha = 1;
+	g.fillStyle = look.trim;
+	g.fillRect(w / 2 - 46, doorY + 36, 92, 8);
+	g.fillStyle = look.beam;
+	g.fillRect(doorX - 8, doorY, doorW + 16, 12);
+	const lamps = 2 + (look.n % 2);
+	for (let i = 0; i < lamps; i++) {
+		const x = left + 36 + ((right - left - 72) * i) / Math.max(1, lamps - 1);
+		g.fillStyle = look.beam;
+		g.fillRect(x, wallTop + 24, 4, 28);
+		g.fillStyle = "#f3c56a";
+		g.beginPath();
+		g.arc(x + 2, wallTop + 58, 7, 0, Math.PI * 2);
+		g.fill();
+	}
+	drawDojoCrest(g, look, w / 2, wallTop + 36);
+	g.restore();
+}
+function drawDojoRoof(g, look, left, right, y, tall) {
+	const mid = (left + right) / 2;
+	const rise = 78 + tall;
+	g.fillStyle = look.roof;
+	const family = look.family;
+	if (family === 1) {
+		g.beginPath();
+		g.moveTo(left + 10, y + 8);
+		g.quadraticCurveTo(mid, y - rise, right - 10, y + 8);
+		g.lineTo(right, y + 28);
+		g.quadraticCurveTo(mid, y - rise + 36, left, y + 28);
+		g.closePath();
+		g.fill();
+		g.fillStyle = look.cloth;
+		g.fillRect(mid - 8, y - rise + 18, 16, 28);
+	} else if (family === 2) {
+		g.fillRect(left, y - 18, right - left, 36);
+		g.fillStyle = look.trim;
+		g.fillRect(left + 8, y - 28, right - left - 16, 12);
+	} else if (family === 3) {
+		g.fillRect(left + 16, y - 10, right - left - 32, 28);
+		g.fillRect(left + 36, y - 32, right - left - 72, 24);
+		g.fillRect(mid - 40, y - 52, 80, 22);
+	} else if (family === 4) {
+		g.beginPath();
+		g.ellipse(mid, y + 10, (right - left) * 0.42, rise, 0, Math.PI, 0);
+		g.fill();
+		g.strokeStyle = look.trim;
+		g.lineWidth = 4;
+		g.stroke();
+		g.beginPath();
+		g.moveTo(mid, y + 10 - rise);
+		g.lineTo(mid, y + 8);
+		g.moveTo(mid - 70, y - 10);
+		g.lineTo(mid + 70, y - 10);
+		g.stroke();
+	} else if (family === 6) {
+		g.beginPath();
+		g.moveTo(left + 20, y + 16);
+		g.lineTo(mid, y - rise * 0.55);
+		g.lineTo(right - 20, y + 16);
+		g.closePath();
+		g.fill();
+		g.strokeStyle = look.cloth;
+		g.lineWidth = 5;
+		g.beginPath();
+		g.ellipse(mid, y - 6, (right - left) * 0.46, 16, 0, 0, Math.PI * 2);
+		g.stroke();
+	} else if (family === 7) {
+		g.beginPath();
+		g.moveTo(mid, y - rise);
+		g.lineTo(right - 24, y + 16);
+		g.lineTo(left + 24, y + 16);
+		g.closePath();
+		g.fill();
+		g.fillStyle = "rgba(255,255,255,0.45)";
+		g.beginPath();
+		g.moveTo(mid, y - rise + 16);
+		g.lineTo(mid + 36, y + 8);
+		g.lineTo(mid - 10, y + 8);
+		g.closePath();
+		g.fill();
+	} else {
+		g.beginPath();
+		g.moveTo(left, y + 20);
+		g.lineTo(mid, y - rise);
+		g.lineTo(right, y + 20);
+		g.closePath();
+		g.fill();
+		g.fillStyle = look.beam;
+		g.fillRect(mid - 10, y - rise - 16, 20, 22);
+	}
+	if (family === 5 || family === 0) {
+		g.fillStyle = look.base;
+		g.fillRect(right - 70, y - 8, 26, 34);
+	}
+}
+function drawDojoCrest(g, look, x, y) {
+	g.save();
+	g.translate(x, y);
+	g.fillStyle = dojoCloth(look);
+	const mark = look.n % 5;
+	g.beginPath();
+	if (mark === 0) g.arc(0, 0, 16, 0, Math.PI * 2);
+	else if (mark === 1) {
+		g.moveTo(0, -18);
+		g.lineTo(16, 0);
+		g.lineTo(0, 18);
+		g.lineTo(-16, 0);
+	} else if (mark === 2) {
+		g.arc(0, 0, 8, 0, Math.PI * 2);
+		g.moveTo(18, 0);
+		g.arc(0, 0, 18, 0, Math.PI * 2);
+	} else if (mark === 3) {
+		g.moveTo(0, -16);
+		g.lineTo(14, 12);
+		g.lineTo(-14, 12);
+	} else {
+		g.rect(-14, -14, 28, 28);
+	}
+	g.fill();
+	g.restore();
+}
+function paintDojoRoom(kit, cols, rows, grid) {
+	const look = dojoLook(kit);
+	const key = `dojo-room:${look.n}:${cols}x${rows}`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	if (typeof document === "undefined") return null;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const cloth = dojoCloth(look);
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			const x = c * TILE;
+			const y = r * TILE;
+			const ch = grid[r]?.[c] ?? "#";
+			if (ch === "#" || ch === " ") {
+				g.fillStyle = r === 0 ? look.roof : look.wall;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = look.beam;
+				g.fillRect(x, y, TILE, 4);
+				g.fillRect(x, y, 4, TILE);
+				if ((c + look.n) % 3 === 0) g.fillRect(x + 8, y + 10, TILE - 16, TILE - 18);
+			} else {
+				const board = (r + look.n) % 2 === 0 ? look.trim : look.base;
+				g.fillStyle = board;
+				g.fillRect(x, y, TILE, TILE);
+				g.strokeStyle = "rgba(0,0,0,0.15)";
+				g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+			}
+		}
+	}
+	const mx = w / 2;
+	const my = h * 0.46;
+	g.fillStyle = cloth;
+	g.globalAlpha = 0.9;
+	if (look.family === 1 || look.family === 6 || look.n % 2 === 0) {
+		g.beginPath();
+		g.ellipse(mx, my, TILE * 2.3, TILE * 1.55, 0, 0, Math.PI * 2);
+		g.fill();
+		g.globalAlpha = 1;
+		g.strokeStyle = look.trim;
+		g.lineWidth = 4;
+		g.stroke();
+	} else {
+		g.fillRect(mx - TILE * 2.1, my - TILE * 1.4, TILE * 4.2, TILE * 2.8);
+		g.globalAlpha = 1;
+		g.strokeStyle = look.trim;
+		g.lineWidth = 4;
+		g.strokeRect(mx - TILE * 2.1, my - TILE * 1.4, TILE * 4.2, TILE * 2.8);
+	}
+	g.fillStyle = look.trim;
+	drawDojoCrest(g, look, mx, my);
+	g.fillStyle = cloth;
+	g.fillRect(TILE * 1.2, TILE * 1.3, 10, TILE * 1.6);
+	g.fillRect(w - TILE * 1.4, TILE * 1.3, 10, TILE * 1.6);
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function propSprite(kit, kind) {
+	const own = ((kit % 64) + 64) % 64;
+	if (kind === "arch") return pic(`/land/arches/${own}.png?v=arch2`);
+	if (kind === "arena") {
+		const painted = dojoSprite(own);
+		if (painted) return painted;
+	}
+	const names = [kind];
+	if (kind === "lab") names.push("hall", "house");
+	const src = archKit(own);
+	const paths = [];
+	const spireQ = kind === "spire" ? "?v=spire4" : "";
+	for (const name of names) {
+		const q = name === "spire" ? spireQ : "";
+		if (own <= 8) paths.push(`/land/rebuild/${own}/${landTile(name)}${q}`);
+		paths.push(`/land/rebuild/${src}/${landTile(name)}${q}`);
+		if (src !== 0) paths.push(`/land/rebuild/0/${landTile(name)}${q}`);
+	}
+	const img = firstPic(paths);
+	if (ready(img) && own > 8) return tintWorld(img, own);
+	return img;
+}
+function saveKey(land, id) {
+	return land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" ? `${land.place}:${land.zone}:${land.door}:${id}` : `${land.place}:${land.zone}:${id}`;
+}
+function launchPadFor(zone, rocket) {
+	const { cols, rows } = metrics(zone);
+	const wide = rocket.ship ? 5 : (rocket.rocketScale || 1) > 1.6 ? 6 : 4;
+	const tall = 3;
+	let c = rocket.c - Math.floor((wide - (rocket.cw || 2)) / 2);
+	let r = rocket.r + (rocket.ch || 2) - tall;
+	c = Math.max(0, Math.min(Math.max(0, cols - wide), c));
+	r = Math.max(0, Math.min(Math.max(0, rows - tall), r));
+	return {
+		id: `pad-${rocket.id}`,
+		kind: "launch",
+		c,
+		r,
+		cw: wide,
+		ch: tall,
+		block: "none",
+		hp: 0,
+		tall: 0.45,
+		layer: "ground",
+		hpNow: 0,
+		hurt: 0,
+		hit: -1,
+		num: 0,
+		numT: 0,
+		taken: false
+	};
+}
+function ensureProps(land) {
+	const key = `${land.place}:${land.zone}:${land.kit}:${land.door}`;
+	if (propKey === key) return;
+	propKey = key;
+	props = propsFor(land.zone, land.kit).map((p) => ({
+		...p,
+		hpNow: p.hp === 0 ? 0 : broken.has(saveKey(land, p.id)) ? 0 : p.hp,
+		hurt: 0,
+		hit: -1,
+		num: 0,
+		numT: 0,
+		taken: looted.has(saveKey(land, p.id))
+	}));
+	if (land.zone === "town") {
+		const plant = titanPlant(land.place);
+		if (plant) {
+			const goneTree = broken.has(saveKey(land, "titan"));
+			props.push({
+				id: "titan",
+				kind: "titan",
+				c: plant.c,
+				r: plant.r,
+				cw: 1,
+				ch: 1,
+				block: "all",
+				hp: 160,
+				tall: 14,
+				layer: "sort",
+				variant: plant.variant,
+				hpNow: goneTree ? 0 : 160,
+				hurt: 0,
+				hit: -1,
+				num: 0,
+				numT: 0,
+				taken: false
+			});
+		}
+	}
+	if (land.zone === "station") {
+		const look = rocketLook(land.place);
+		const pads = [];
+		for (const p of props) {
+			if (p.kind !== "rocket") continue;
+			p.rocketScale = look.scale;
+			p.ship = look.ship;
+			pads.push(launchPadFor(land.zone, p));
+		}
+		props.push(...pads);
+	}
+}
+function lootAmount(kind) {
+	return LOOT_GOLD[kind] || 0;
+}
+export function lootNear(land) {
+	if (!land?.on || land.zone !== "maze" || land.veilPhase) return null;
+	ensureProps(land);
+	const { cols, rows } = metrics("maze");
+	let best = null;
+	let bestD = 1.2;
+	for (const p of props) {
+		const amount = lootAmount(p.kind);
+		if (!amount || p.taken) continue;
+		const cx = (p.c + p.cw / 2) / cols;
+		const cy = (p.r + p.ch / 2) / rows;
+		const d = Math.hypot((land.x - cx) * cols, (land.y - cy) * rows);
+		if (d < bestD) {
+			bestD = d;
+			best = p;
+		}
+	}
+	if (!best) return null;
+	return { id: best.id, kind: best.kind, amount: lootAmount(best.kind), name: LOOT_NAME[best.kind] || "relic" };
+}
+export function takeLoot(land, id) {
+	if (!land?.on) return 0;
+	ensureProps(land);
+	const p = props.find((item) => item.id === id);
+	if (!p || p.taken || !lootAmount(p.kind)) return 0;
+	const near = lootNear(land);
+	if (!near || near.id !== id) return 0;
+	p.taken = true;
+	looted.add(saveKey(land, id));
+	return lootAmount(p.kind);
+}
+function propGone(p) {
+	return p.hp > 0 && p.hpNow <= 0;
+}
+function deadIds() {
+	const set = /* @__PURE__ */ new Set();
+	for (const p of props) if (propGone(p)) set.add(p.id);
+	return set;
+}
+function maskSrc(land) {
+	const zone = land.zone;
+	if (zone === "town" || zone === "homes" || zone === "pad" || zone === "sanctuary" || zone === "grounds") return `/land/water/${land.kit}/${zone}.png`;
+	if (zone === "fields") return `/land/water/wild/${land.kit >= 2 ? "fieldsx" : "fields"}.png`;
+	if (zone === "meadow" || zone === "beach") return `/land/water/wild/${zone}.png`;
+	return "";
+}
+var waterBits = /* @__PURE__ */ new Map();
+function ensureWater(land) {
+	const src = maskSrc(land);
+	if (!src) return null;
+	const hit = waterBits.get(src);
+	if (hit) return hit.bits ? hit : null;
+	const img = pic(src);
+	if (!ready(img) || typeof document === "undefined") return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = img.naturalWidth;
+	cnv.height = img.naturalHeight;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return null;
+	g.drawImage(img, 0, 0);
+	const data = g.getImageData(0, 0, cnv.width, cnv.height).data;
+	const bits = new Uint8Array(cnv.width * cnv.height);
+	let drops = 0;
+	for (let i = 0; i < bits.length; i++) {
+		if (data[i * 4] > 128) {
+			bits[i] = 1;
+			drops++;
+		}
+	}
+	const rec = drops > bits.length * 0.004 ? { w: cnv.width, h: cnv.height, bits } : { w: 0, h: 0, bits: null };
+	waterBits.set(src, rec);
+	return rec.bits ? rec : null;
+}
+function wetAt(land, x, y) {
+	const mask = ensureWater(land);
+	if (!mask) return false;
+	if (x < 0 || y < 0 || x >= 1 || y >= 1) return false;
+	const mx = Math.max(0, Math.min(mask.w - 1, x * mask.w | 0));
+	const my = Math.max(0, Math.min(mask.h - 1, y * mask.h | 0));
+	return mask.bits[my * mask.w + mx] === 1;
+}
+function feetWet(land, x, y) {
+	const { cols, rows } = metrics(land.zone);
+	const rx = 0.11 / cols;
+	const ry = 0.08 / rows;
+	return wetAt(land, x, y) || wetAt(land, x - rx, y) || wetAt(land, x + rx, y) || wetAt(land, x, y - ry) || wetAt(land, x, y + ry);
+}
+function overWater(land, x, y) {
+	if (feetWet(land, x, y)) return true;
+	const { cols, rows } = metrics(land.zone);
+	return groundAt(land.zone, Math.floor(x * cols), Math.floor(y * rows), land.kit) === "w";
+}
+function solid(land, x, y, flying) {
+	ensureProps(land);
+	if (x < 0 || y < 0 || x >= 1 || y >= 1) return true;
+	const { cols, rows } = metrics(land.zone);
+	const c = Math.floor(x * cols);
+	const r = Math.floor(y * rows);
+	const ch = groundAt(land.zone, c, r, land.kit);
+	if (ch === "#" || ch === "X") return true;
+	const dead = deadIds();
+	for (const p of props) {
+		if (dead.has(p.id)) continue;
+		if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") continue;
+		if (propBlocks(p, c, r)) return true;
+	}
+	if (flying) return false;
+	const src = maskSrc(land);
+	if (src) {
+		if (!ensureWater(land)) {
+			if (ch === "w") return true;
+		} else if (feetWet(land, x, y)) return true;
+	} else if (ch === "w") return true;
+	return false;
+}
+function pullDry(land, x, y) {
+	if (!wetAt(land, x, y)) return null;
+	const { cols, rows } = metrics(land.zone);
+	for (let rad = 1; rad <= 16; rad++) {
+		for (let i = 0; i < 24; i++) {
+			const ang = i / 24 * Math.PI * 2;
+			const nx = x + Math.cos(ang) * rad / cols;
+			const ny = y + Math.sin(ang) * rad / rows;
+			if (nx > 0.03 && nx < 0.97 && ny > 0.03 && ny < 0.97 && !solid(land, nx, ny)) return { x: nx, y: ny };
+		}
+	}
+	return null;
+}
+function probeSolid(land, x, y, flying) {
+	if (x < 0 || y < 0 || x >= 1 || y >= 1) return false;
+	return solid(land, x, y, flying);
+}
+function openWalk(land, x, y, flying) {
+	const { cols, rows } = metrics(land.zone);
+	const rx = .18 / cols;
+	const ry = .12 / rows;
+	return !solid(land, x, y, flying) && !probeSolid(land, x - rx, y, flying) && !probeSolid(land, x + rx, y, flying) && !probeSolid(land, x, y - ry, flying) && !probeSolid(land, x, y + ry, flying);
+}
+function indoorZone(zone) {
+	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze";
+}
+function enter(land, zone, x, y) {
+	land.zone = zone;
+	land.x = x;
+	land.y = y;
+	land.step = 0;
+	land.seat = false;
+}
+function door(land) {
+	if (land.preview || land.veilPhase) return;
+	const { cols, rows } = metrics(land.zone);
+	const c = Math.min(cols - 1, Math.max(0, Math.floor(land.x * cols)));
+	const r = Math.min(rows - 1, Math.max(0, Math.floor(land.y * rows)));
+	const fx = land.x * cols - c;
+	const fy = land.y * rows - r;
+	const tries = [[c, r]];
+	if (fy < 0.28 && r > 0) tries.push([c, r - 1]);
+	if (fy > 0.72 && r < rows - 1) tries.push([c, r + 1]);
+	if (fx < 0.28 && c > 0) tries.push([c - 1, r]);
+	if (fx > 0.72 && c < cols - 1) tries.push([c + 1, r]);
+	let gate = null;
+	for (let i = 0; i < tries.length; i++) {
+		gate = portalAt(land.zone, tries[i][0], tries[i][1], land.door, land.kit);
+		if (gate) break;
+	}
+	if (!gate) return;
+	if (gate.need && broken.has(saveKey(land, gate.need))) return;
+	const spot = centerOf(gate.zone, gate.c, gate.r);
+	const indoors = indoorZone(land.zone) || indoorZone(gate.zone);
+	land.veilFast = indoors;
+	land.veilHold = 0;
+	land.veilPhase = "out";
+	land.veil = land.veil || 0;
+	land.veilGo = { zone: gate.zone, x: spot.x, y: spot.y, door: gate.door };
+}
+function folkLife(spot) {
+	if (spot.hostile) return 220;
+	if (spot.beast === "prowl") return 140;
+	if (spot.beast === "mount") return 170;
+	if (spot.beast) return 110;
+	if (spot.cast === "twin") return 420;
+	if (spot.role === "monk") return 190;
+	if (spot.role === "god") return 210;
+	return 170;
+}
+function blankFolk(spot) {
+	return {
+		id: spot.id,
+		x: spot.x,
+		y: spot.y,
+		face: spot.face,
+		tx: spot.x,
+		ty: spot.y,
+		wait: .4,
+		step: 0,
+		hurt: 0,
+		ai: "",
+		atk: 0,
+		atkCd: .4,
+		say: "",
+		sayT: 0,
+		sayCd: 0,
+		key: spot.key,
+		hit: -1,
+		num: 0,
+		numT: 0,
+		pose: spot.pose,
+		scale: spot.scale,
+		wander: spot.wander,
+		chat: spot.chat,
+		name: "",
+		role: spot.role || "folk",
+		gender: spot.gender || "m",
+		cast: spot.cast || "",
+		era: spot.era || "plain",
+		beast: spot.beast || "",
+		ride: spot.ride || "",
+		hostile: !!spot.hostile,
+		arm: spot.arm || "",
+		god: spot.god || "",
+		art: spot.art || "",
+		title: spot.title || "",
+		hover: !!spot.hover,
+		vow: !!spot.vow,
+		gear: "walk",
+		rush: 0,
+		kick: 0,
+		beamDmg: 0,
+		jab: 0,
+		fist: 0,
+		guard: 0,
+		firing: 0,
+		beamTravel: 0,
+		beamLen: 0,
+		beamHit: false,
+		shot: 0,
+		ball: 0,
+		ballHit: false,
+		bx: spot.x,
+		by: spot.y,
+		bvx: 0,
+		bvy: 0,
+		side: 1,
+		hp: folkLife(spot),
+		max: folkLife(spot),
+		camp: spot.camp || "",
+		skin: spot.skin || 0,
+		boss: !!spot.boss,
+		ward: spot.ward || "",
+		homeX: spot.x,
+		homeY: spot.y,
+		down: 0,
+		pokeT: 0,
+		pokeId: ""
+	};
+}
+function zoneDead(land) {
+	const dead = /* @__PURE__ */ new Set();
+	const prefix = `${land.place}:${land.zone}:`;
+	for (const key of broken) {
+		if (!String(key).startsWith(prefix)) continue;
+		const rest = String(key).slice(prefix.length);
+		dead.add(rest.includes(":") ? rest.slice(rest.indexOf(":") + 1) : rest);
+	}
+	return dead;
+}
+function openCells(land) {
+	const zone = land.zone;
+	const kit = land.kit | 0;
+	const { cols, rows } = metrics(zone);
+	const dead = zoneDead(land);
+	const cells = [];
+	for (let r = 1; r < rows - 1; r++) {
+		for (let c = 1; c < cols - 1; c++) {
+			if (tileBlocked(zone, c, r, dead, kit)) continue;
+			if (portalAt(zone, c, r, land.door, kit)) continue;
+			const pos = centerOf(zone, c, r);
+			if (Math.hypot(pos.x - land.x, pos.y - land.y) < 1.8 / cols) continue;
+			cells.push({ c, r, x: pos.x, y: pos.y });
+		}
+	}
+	return cells;
+}
+function shiftCrowd(spots, land) {
+	const era = climateOf(land.place).era | 0;
+	if (!era || !spots.length) return;
+	let seed = 2166136261;
+	const salt = `${land.place}|${era}|${land.zone}|${land.door}`;
+	for (let i = 0; i < salt.length; i++) seed = Math.imul(seed ^ salt.charCodeAt(i), 16777619);
+	seed >>>= 0;
+	const rng = () => {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.camp === "vant" || spot.camp === "admire";
+	const cells = openCells(land);
+	if (cells.length) {
+		const used = /* @__PURE__ */ new Set();
+		const take = () => {
+			for (let n = 0; n < 28; n++) {
+				const cell = cells[(rng() * cells.length) | 0];
+				const key = `${cell.c},${cell.r}`;
+				if (used.has(key)) continue;
+				used.add(key);
+				return cell;
+			}
+			return cells[(rng() * cells.length) | 0];
+		};
+		const atCell = /* @__PURE__ */ new Map();
+		for (const spot of spots) {
+			if (rooted(spot) || spot.ride) continue;
+			const cell = take();
+			spot.x = cell.x;
+			spot.y = cell.y;
+			spot.face = (rng() * 4) | 0;
+			atCell.set(spot.id, cell);
+		}
+		for (const spot of spots) {
+			if (!spot.ride) continue;
+			const cell = atCell.get(spot.ride);
+			if (!cell) continue;
+			spot.x = cell.x;
+			spot.y = cell.y;
+		}
+	}
+	const beds = spots.filter((spot) => spot.pose === "sleep");
+	if (beds.length > 1) {
+		const pts = beds.map((spot) => ({ x: spot.x, y: spot.y, face: spot.face }));
+		const turn = era % pts.length;
+		beds.forEach((spot, i) => {
+			const p = pts[(i + turn) % pts.length];
+			spot.x = p.x;
+			spot.y = p.y;
+			spot.face = p.face;
+		});
+	}
+}
+function gatePos(land, salt) {
+	const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
+	if (!cells.length) return midCell(land);
+	const cell = cells[kinHash(`${land.place}|${land.zone}|${salt}`) % cells.length];
+	return centerOf(land.zone, cell.c, cell.r);
+}
+function deitySpot(id, cell, def, camp) {
+	const siege = camp === "siege";
+	return {
+		id,
+		x: cell.x,
+		y: cell.y,
+		face: 0,
+		pose: "stand",
+		scale: siege ? 1.16 : 1.1,
+		key: "",
+		wander: false,
+		chat: siege ? [`${def.title} stands with the invaders.`, "This world was promised."] : [`${def.title} will not let them pass.`, "Stay behind me. I will cross every tile."],
+		role: "god",
+		gender: def.gender === "f" ? "f" : "m",
+		cast: "",
+		era: "plain",
+		beast: "",
+		ride: "",
+		hostile: siege,
+		arm: "",
+		god: def.id,
+		art: def.art || (siege ? "ki" : "push"),
+		title: def.title,
+		hover: true,
+		vow: false,
+		camp,
+		skin: 0,
+		boss: false,
+		ward: ""
+	};
+}
+function ensureFolks(land) {
+	if (land.warFlee) {
+		if (land.fleeZone && land.fleeZone !== land.zone) {
+			land.warFlee = false;
+			folks = folks.filter((folk) => folk.camp !== "vant" && folk.camp !== "siege");
+			folkKey = "";
+		} else {
+			land.fleeZone = land.zone;
+			return;
+		}
+	}
+	const night = nightNow(land.clock);
+	const masterOut = masterAbsent(land) ? 1 : 0;
+	const duelId = land.duel && land.duel.on ? land.duel.id || "" : "";
+	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}`;
+	if (folkKey === key) return;
+	folkKey = key;
+	bolts = [];
+	let spots = folkSpots(land.zone, night, land.door, land.place, land.kit);
+	if (land.accursed) spots = curseSpots(spots, land.zone, land.kit);
+	const party = godVisit(land.place, land.zone, !!(land.firstWorld && land.place === land.firstWorld));
+	if (party.length && !spots.some((spot) => spot.role === "god")) spots = spots.concat(party);
+	spots = dressSpots(spots, land.stars || 1, land.kit);
+	if (land.zone === "town") {
+		const plant = titanPlant(land.place);
+		if (plant) spots = spots.concat(titanMonks(plant, broken.has(`${land.place}:town:titan`)));
+	}
+	if (land.war) spots = spots.concat(vantSpots(land));
+	if (land.war && land.invadeGod) {
+		const cell = gatePos(land, `in-${land.invadeGod}`);
+		spots.push(deitySpot(`god-invade-${land.invadeGod}`, cell, {
+			id: land.invadeGod,
+			art: land.invadeArt || "ki",
+			title: land.invadeTitle || "A god",
+			gender: land.invadeGender || "m"
+		}, "siege"));
+	}
+	if (land.war && land.defendGod) {
+		const home = spots.find((spot) => spot.role === "god" && spot.god === land.defendGod && spot.camp !== "siege");
+		if (home) {
+			home.camp = "defend";
+			home.hover = true;
+			home.art = land.defendArt || home.art;
+			home.title = land.defendTitle || home.title;
+			home.gender = land.defendGender || home.gender;
+		} else {
+			const cell = gatePos(land, `out-${land.defendGod}`);
+			spots.push(deitySpot(`god-${land.defendGod}`, cell, {
+				id: land.defendGod,
+				art: land.defendArt || "push",
+				title: land.defendTitle || "A god",
+				gender: land.defendGender || "m"
+			}, "defend"));
+		}
+	}
+	if (land.hero) spots = spots.concat(admireSpots(land));
+	shiftCrowd(spots, land);
+	if (land.zone === "arena") {
+		const deity = dojoMasterGod(land.place, !!(land.firstWorld && land.place === land.firstWorld));
+		const master = spots.find((spot) => spot.id === "dojo-master");
+		if (deity && master) {
+			master.god = deity.id;
+			master.title = deity.title;
+			master.gender = deity.gender;
+			master.chat = [`I am ${deity.title}. This mat is mine.`, deity.line];
+		}
+	}
+	if (masterOut) spots = spots.filter((spot) => spot.id !== "dojo-master");
+	if (land.zone === "arena" && land.duel && land.duel.on) seatDojo(spots, land);
+	folks = spots.filter((spot) => !gone.has(`${land.place}:${spot.id}`)).map((spot) => {
+		const folk = blankFolk(spot);
+		if (spot.boss) folk.name = "Marshal Ash Vant";
+		else if (spot.camp === "vant") folk.name = vantName(land.place, spot.id, folk.gender);
+		else if (spot.role === "master") folk.name = spot.title || "Master";
+		else folk.name = spot.role === "god" && spot.title ? spot.title : folkName(land.kit, land.place, spot.id, folk.gender, folk.beast);
+		if (spot.boss) {
+			folk.max = 1680;
+			folk.hp = 1680;
+		} else if (spot.camp === "vant") {
+			folk.max = spot.cast ? 210 : 260;
+			folk.hp = folk.max;
+		} else if (spot.camp === "siege") {
+			folk.max = 980;
+			folk.hp = 980;
+		} else if (spot.camp === "defend") {
+			folk.max = 760;
+			folk.hp = 760;
+		}
+		if (spot.role === "master") {
+			folk.max = 380;
+			folk.hp = 380;
+		} else if (String(spot.id).indexOf("dojo-s") === 0) {
+			folk.max = 90;
+			folk.hp = 90;
+			folk.pupil = true;
+		}
+		const saved = folkHp.get(`${land.place}:${spot.id}`);
+		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) folk.hp = saved;
+		return folk;
+	}).filter((folk) => folk.hp > 0);
+	if (land.tapLine) {
+		const one = folks.find((folk) => folk.id === land.tapLine.id);
+		if (one) {
+			one.say = land.tapLine.say;
+			one.sayT = land.tapLine.t || 3.6;
+			one.sayCd = 5;
+			one.pose = "sit";
+			one.ai = "";
+		}
+		land.tapLine = null;
+	}
+	if (land.mark && !folks.some((folk) => folk.id === land.mark && folk.hp > 0)) land.mark = "";
+}
+function folkLine(land, folk) {
+	if (String(folk.id).indexOf("grove-monk") === 0) {
+		const lines = folk.chat && folk.chat.length ? folk.chat : TITAN_GRUDGE;
+		return lines[(Math.random() * lines.length) | 0];
+	}
+	if (land.hero && folk.camp !== "vant") {
+		if (folk.camp === "admire") return ADMIRE_LINES[Math.abs(kinHash(folk.id)) % ADMIRE_LINES.length];
+		return HERO_LINES[Math.abs(kinHash(folk.id)) % HERO_LINES.length];
+	}
+	const lines = folk.chat.length ? folk.chat : [`Welcome to ${land.place || "this world"}.`];
+	return lines[Math.floor(Math.random() * lines.length)];
+}
+function hurtFolk(folk, land, amount) {
+	if (folk.hp <= 0 || folk.hit === land.swing) return;
+	folk.hit = land.swing;
+	folk.hp = Math.max(0, folk.hp - amount);
+	folk.hurt = .36;
+	folk.num = amount;
+	folk.numT = .7;
+	folk.sayT = 0;
+	if (!(folk.camp === "vant" && !folk.boss)) folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	if (folk.role === "god" && !(land.swing >= 4000) && folk.camp !== "siege") angered.add(`${land.place}:${folk.id}`);
+	if (land.fireBeam && folk.hp > 0) igniteFolk(folk, Math.max(3, Math.round((amount || 8) * .4)));
+	const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
+	const official = dueling && !land.duel.paused;
+	if (folk.role === "master" && !(land.swing >= 4000)) noteMasterLesson(land, folk);
+	if (folk.hp <= 0) {
+		if (dueling && !(land.swing >= 4000)) {
+			folk.hp = Math.max(1, folk.max || 1);
+			folk.burn = 0;
+			folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+			if (!land.duel.paused) winDuel(land, folk);
+			return;
+		}
+		if (dueling) {
+			land.duel = null;
+			land.duelPrompt = "";
+		}
+		if (folk.role === "master") noteMasterDeath(land);
+		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
+		else gone.add(`${land.place}:${folk.id}`);
+		if (land.mark === folk.id) land.mark = "";
+		if (folk.boss) crushInvasion(land);
+		return;
+	}
+	if (folk.role === "master" && !official && !(land.swing >= 4000)) {
+		folk.ai = "fight";
+		folk.enraged = true;
+		folk.pose = "stand";
+		return;
+	}
+	if (String(folk.id || "").indexOf("dojo-") === 0 && !(land.swing >= 4000)) {
+		if (!folk.ai) folk.ai = "fight";
+		return;
+	}
+	if (folk.cast === "twin") {
+		folk.ai = "fight";
+		return;
+	}
+	if (folk.beast) {
+		folk.ai = folk.beast === "prowl" || Math.random() < .45 ? "fight" : "flee";
+		return;
+	}
+	if (!folk.ai) {
+		const roll = Math.random();
+		folk.ai = roll < .7 ? "flee" : roll < .9 ? "fight" : "still";
+	}
+}
+function freezeFolk(folk, seconds) {
+	if (!folk || folk.hp <= 0) return;
+	folk.burn = 0;
+	folk.burnAcc = 0;
+	folk.freeze = Math.max(folk.freeze || 0, seconds || 3);
+	folk.kx = 0;
+	folk.ky = 0;
+	folk.gait = false;
+	folk.firing = 0;
+	folk.jab = 0;
+	folk.ball = 0;
+}
+function thawFolk(folk) {
+	if (!folk) return;
+	folk.freeze = 0;
+}
+function igniteFolk(folk, dps) {
+	if (!folk || folk.role === "god" || folk.hp <= 0) return;
+	folk.burn = Math.max(folk.burn || 0, 3);
+	folk.burnDps = Math.max(folk.burnDps || 0, dps || 4);
+}
+function landingSpot() {
+	const { cols, rows, grid } = metrics("pad");
+	let n = 0;
+	let sc = 0;
+	let sr = 0;
+	for (let r = 0; r < rows; r++) {
+		const row = grid[r] || "";
+		for (let c = 0; c < cols; c++) {
+			if (row[c] !== "T") continue;
+			n++;
+			sc += c;
+			sr += r;
+		}
+	}
+	if (!n) return { x: 0.5, y: 0.28 };
+	return { x: (sc / n + 0.5) / cols, y: (sr / n + 0.5) / rows };
+}
+function builtOfStone(p, kit) {
+	if (!p) return false;
+	const kind = p.kind;
+	if (kind === "spire" || kind === "arch") return true;
+	if (kind !== "house" && kind !== "hall" && kind !== "lab" && kind !== "arena") return false;
+	const family = archKit(kit | 0);
+	return family !== 0 && family !== 5;
+}
+function igniteProp(p, kit) {
+	if (!p || p.hp <= 0 || builtOfStone(p, kit)) return;
+	const kind = p.kind;
+	if (kind !== "house" && kind !== "hall" && kind !== "lab" && kind !== "arena" && kind !== "station" && kind !== "fuel" && kind !== "silo" && kind !== "rocket" && kind !== "arch" && kind !== "spire" && kind !== "ufo" && kind !== "titan") return;
+	p.burn = Math.max(p.burn || 0, 10);
+}
+function scorchFolk(folk, land, amount) {
+	if (folk.hp <= 0 || folk.role === "god") return;
+	folk.hp = Math.max(0, folk.hp - amount);
+	folk.hurt = .28;
+	folk.num = amount;
+	folk.numT = .55;
+	if (!(folk.camp === "vant" && !folk.boss)) folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	if (folk.hp <= 0) {
+		folk.burn = 0;
+		const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
+		if (dueling) {
+			folk.hp = Math.max(1, folk.max || 1);
+			folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+			if (!land.duel.paused) winDuel(land, folk);
+			return;
+		}
+		if (folk.role === "master") noteMasterDeath(land);
+		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
+		else gone.add(`${land.place}:${folk.id}`);
+		if (land.mark === folk.id) land.mark = "";
+		if (folk.boss) crushInvasion(land);
+	}
+}
+function covers(p, c, r) {
+	return c >= p.c && r >= p.r && c < p.c + p.cw && r < p.r + p.ch;
+}
+function energyRank(amount) {
+	const e = amount || 0;
+	if (e >= 0.999) return { dmg: 5, range: 3 };
+	if (e >= 2 / 3) return { dmg: 2, range: 2 };
+	return { dmg: 1, range: 1 };
+}
+function dmg() {
+	return 8 + Math.floor(Math.random() * 7);
+}
+function aimTiles(land) {
+	const { cols, rows } = metrics(land.zone);
+	const cells = [];
+	const c0 = Math.floor(land.x * cols);
+	const r0 = Math.floor(land.y * rows);
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
+	if (land.jab > .05) cells.push({
+		c: c0 + dc,
+		r: r0 + dr
+	});
+	if (land.firing > 0) {
+		const reach = land.beamLen * Math.max(.2, land.beamTravel);
+		const span = land.face === 0 || land.face === 3 ? rows : cols;
+		const n = Math.max(1, Math.round(reach * span));
+		for (let i = 1; i <= n; i++) cells.push({
+			c: c0 + dc * i,
+			r: r0 + dr * i
+		});
+	}
+	if (land.ball > 0) cells.push({
+		c: Math.floor(land.bx * cols),
+		r: Math.floor(land.by * rows)
+	});
+	return cells;
+}
+function hurtProp(land, p, amount) {
+	if (p.hp <= 0 || p.hpNow <= 0 || p.hit === land.swing) return;
+	p.hit = land.swing;
+	p.hpNow = Math.max(0, p.hpNow - amount);
+	p.hurt = .18;
+	p.num = amount;
+	p.numT = .7;
+	if (land.fireBeam) igniteProp(p, land.kit);
+	if (land.zone === "sanctuary" || land.zone === "temple") shrineWrath.add(`${land.place}:${land.zone}`);
+	if (p.hpNow <= 0) {
+		broken.add(saveKey(land, p.id));
+		markRuin(land, p);
+		if (p.kind === "titan") fellTitan(land);
+		judgeStars(land, p);
+	}
+}
+const TITAN_GRUDGE = [
+	"You destroyed it. We will say that until the end of this world.",
+	"The sky-tree is gone, and you are the one who felled it.",
+	"We knelt to it. You cut it down. That is not forgotten.",
+	"The town remembers. You destroyed the colossus."
+];
+function fellTitan(land) {
+	for (const folk of folks) {
+		if (String(folk.id).indexOf("grove-monk") !== 0) continue;
+		folk.hostile = true;
+		folk.ai = "fight";
+		folk.pose = "stand";
+		folk.cast = folk.cast || "blue";
+		folk.wander = false;
+		folk.chat = TITAN_GRUDGE;
+		folk.say = TITAN_GRUDGE[Math.abs(kinHash(folk.id)) % TITAN_GRUDGE.length];
+		folk.sayT = 3.4;
+		folk.sayCd = 1.4;
+	}
+	land.godLine = "";
+}
+const INFRA = {
+	house: 1,
+	hall: 1,
+	lab: 1,
+	arena: 1,
+	station: 1,
+	fuel: 1,
+	silo: 1,
+	rocket: 1,
+	ufo: 1,
+	lamp: 1,
+	spire: 1,
+	arch: 1,
+	sign: 1,
+	launch: 1,
+	fence: 1,
+	bridge: 1,
+	console: 1,
+	desk: 1,
+	screen: 1
+};
+function smashProp(land, p, amount) {
+	if (!p || p.hp <= 0 || p.hpNow <= 0 || p.id === "seat-arch") return;
+	if (!INFRA[p.kind]) return;
+	const now = land.clock || 0;
+	if (p.smashAt && now - p.smashAt < 0.45) return;
+	p.smashAt = now;
+	p.hpNow = Math.max(0, p.hpNow - amount);
+	p.hurt = 0.18;
+	p.num = amount;
+	p.numT = 0.7;
+	if (p.hpNow <= 0) {
+		broken.add(saveKey(land, p.id));
+		markRuin(land, p);
+	}
+}
+function nearestInfra(folk, cols, rows) {
+	let best = null;
+	let dist = 1e9;
+	for (const p of props) {
+		if (p.hp <= 0 || p.hpNow <= 0 || p.id === "seat-arch" || !INFRA[p.kind]) continue;
+		const cx = (p.c + p.cw / 2) / cols;
+		const cy = (p.r + p.ch * 0.72) / rows;
+		const d = Math.hypot((cx - folk.x) * cols, (cy - folk.y) * rows);
+		if (d < dist) {
+			dist = d;
+			best = { prop: p, dist, x: cx, y: cy };
+		}
+	}
+	return best;
+}
+function strike(land) {
+	ensureProps(land);
+	const hits = attackBoxes(land);
+	if (!hits.length) return;
+	const { cols, rows } = metrics(land.zone);
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const tall = (TALL[land.kit] ?? 1) * 768 * CHAR;
+	const amount = land.hitDmg > 0 ? land.hitDmg : dmg();
+	for (const p of props) {
+		if (p.hp <= 0 || p.hpNow <= 0) continue;
+		if (hits.some((box) => overlap(box, propHitBox(land.kit, p)))) hurtProp(land, p, amount);
+	}
+	for (const folk of folks) {
+		if (folk.hp <= 0) continue;
+		if (hits.some((box) => overlap(box, folkHitBox(folk, aw, ah, tall)))) {
+			hurtFolk(folk, land, amount);
+			if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
+			else if (land.fireBeam && land.firing > 0 || land.ball > 0 && land.ballKind === "fire" && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
+		}
+	}
+}
+function overlap(a, b) {
+	return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function beamShape(land, aw) {
+	const h = 768 * CHAR;
+	const body = h * 1.26;
+	const art = land.art || "push";
+	const length = (land.beamLen || 0) * aw;
+	if (art === "fire" && land.fireBeam) {
+		const mul = land.flameMul > 0 ? land.flameMul : 1;
+		const thick = h * 0.5;
+		const t = Math.max(0.16, Math.min(1, land.beamTravel || 0));
+		const reach = Math.max(thick * 3.6 * mul, length * t);
+		const girth = Math.max(thick * 1.65 * mul, Math.min(thick * 3.15 * mul, reach * 0.32));
+		return { reach, girth, mul, hand: h * 0.2 };
+	}
+	if (art === "ice" && land.iceBeam) {
+		const t = Math.max(0.85, Math.min(1, land.beamTravel || 0));
+		const reach = Math.max(h * 5.5, length * t);
+		return { reach, girth: Math.max(3, h * 0.07), mul: 1, hand: h * 0.18 };
+	}
+	if (art === "push") {
+		const t = Math.max(0.2, Math.min(1, land.beamTravel || 0));
+		const len = Math.max(body * (land.pushTap ? 0.62 : 0.22), length * t);
+		const rad = body * (land.pushTap ? 0.22 : 0.34);
+		return { reach: len * 0.82 + rad * 0.55, girth: rad * 1.85, mul: 1, hand: land.pushTap ? body * 0.36 : body * 0.06 };
+	}
+	const t = Math.max(0.12, Math.min(1, land.beamTravel || 0));
+	const thick = h * 0.42;
+	const radius = Math.max(3, thick * 0.42);
+	const ball = radius * 2.35;
+	const reach = Math.max(thick * 1.6, length * t) + ball * 0.8;
+	return { reach, girth: Math.max(thick * 1.15, ball * 1.25), mul: 1, hand: h * 0.16 };
+}
+function attackBoxes(land) {
+	const { cols, rows } = metrics(land.zone);
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const feetX = land.x * aw;
+	const feetY = land.y * ah;
+	const h = 768 * CHAR;
+	const boxes = [];
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
+	if (land.jab > 0.04) {
+		const dur = land.jabDur || 0.22;
+		const t = Math.max(0, Math.min(1, 1 - land.jab / dur));
+		const reach = land.kick ? h * (0.48 + 0.68 * Math.min(1, t * 1.2)) : h * (0.18 + 0.74 * t);
+		const thick = h * (land.kick ? 0.52 : 0.58);
+		const chest = land.kick ? h * 0.4 : h * 0.74;
+		if (dc) {
+			const len = reach + h * 0.06;
+			boxes.push({
+				x: dc < 0 ? feetX - len : feetX - h * 0.06,
+				y: feetY - chest,
+				w: len,
+				h: thick
+			});
+		} else if (dr > 0) {
+			boxes.push({ x: feetX - thick * 0.55, y: feetY - h * 0.36, w: thick * 1.1, h: reach });
+		} else {
+			boxes.push({ x: feetX - thick * 0.55, y: feetY - h * 0.4 - reach, w: thick * 1.1, h: reach });
+		}
+	}
+	if (land.firing > 0) {
+		const shaped = beamShape(land, aw);
+		const len = shaped.reach;
+		const thick = Math.max(shaped.girth, h * 0.36);
+		const hand = shaped.hand || h * 0.16;
+		if (dc) {
+			boxes.push({
+				x: dc < 0 ? feetX - hand - len : feetX + hand,
+				y: feetY - h * 0.58 - thick * 0.5,
+				w: len,
+				h: thick
+			});
+		} else if (dr > 0) {
+			boxes.push({ x: feetX - thick * 0.5, y: feetY - h * 0.2, w: thick, h: len });
+		} else {
+			boxes.push({ x: feetX - thick * 0.5, y: feetY - h * 0.62 - len, w: thick, h: len });
+		}
+	}
+	if (land.ball > 0) {
+		const rad = h * 0.3;
+		const dt = land.stepDt || 0.016;
+		const x1 = land.bx * aw;
+		const y1 = land.by * ah;
+		const x0 = (land.bx - (land.bvx || 0) * dt) * aw;
+		const y0 = (land.by - (land.bvy || 0) * dt) * ah;
+		boxes.push({
+			x: Math.min(x0, x1) - rad,
+			y: Math.min(y0, y1) - rad,
+			w: Math.abs(x1 - x0) + rad * 2,
+			h: Math.abs(y1 - y0) + rad * 2
+		});
+	}
+	return boxes;
+}
+function folkHitBox(folk, aw, ah, tall) {
+	const h = folk.cast === "twin" ? 768 * CHAR : tall * (folk.scale || 1);
+	const w = h * .42;
+	return { x: folk.x * aw - w / 2, y: folk.y * ah - h, w, h };
+}
+function aimMark(land) {
+	if (!land.mark) return;
+	const folk = folks.find((one) => one.id === land.mark && one.hp > 0);
+	if (!folk) {
+		land.mark = "";
+		return;
+	}
+	const dx = folk.x - land.x;
+	const dy = folk.y - land.y;
+	if (Math.abs(dx) < .004 && Math.abs(dy) < .004) return;
+	land.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	if (Math.abs(dx) > .001) land.side = dx < 0 ? -1 : 1;
+}
+function landView(land, w, h) {
+	const { cols, rows } = metrics(land.zone);
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const charPx = 768 * CHAR;
+	const zoom = Math.min(2.15, Math.max(0.62, land.zoom || 1));
+	const scale = h * .078 / charPx * zoom;
+	const viewW = w / scale;
+	const viewH = h / scale;
+	const heroY = worldY(land);
+	let camX = land.x * aw - viewW / 2;
+	let camY = heroY * ah - viewH * .46;
+	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
+	camY = ah < viewH ? (ah - viewH) / 2 : Math.min(Math.max(0, ah - viewH), Math.max(0, camY));
+	return { aw, ah, scale, camX, camY, cols, rows };
+}
+export function pickLandFolk(land, w, h, sx, sy) {
+	ensureFolks(land);
+	const view = landView(land, w, h);
+	const wx = sx / view.scale + view.camX;
+	const wy = sy / view.scale + view.camY;
+	const tall = (TALL[land.kit] ?? 1) * 768 * CHAR;
+	let best = null;
+	let bestD = 1e12;
+	for (const folk of folks) {
+		if (folk.hp <= 0) continue;
+		const box = folkHitBox(folk, view.aw, view.ah, tall);
+		const pad = 22;
+		if (wx < box.x - pad || wx > box.x + box.w + pad || wy < box.y - pad || wy > box.y + box.h + pad) continue;
+		const dx = wx - (box.x + box.w / 2);
+		const dy = wy - (box.y + box.h / 2);
+		const d = dx * dx + dy * dy;
+		if (d < bestD) {
+			bestD = d;
+			best = folk;
+		}
+	}
+	land.mark = best ? best.id : "";
+	return best ? best.name : "";
+}
+function lightFire(ctx, land, aw, ah, charPx, heroY) {
+	const clock = land.clock || 0;
+	const ball = land.ball > 0 && land.ballKind === "fire";
+	const jet = (land.art || "") === "fire" && land.firing > 0 && land.fireBeam;
+	if (!ball && !jet) return;
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	if (ball) {
+		const x = land.bx * aw;
+		const y = land.by * ah;
+		const pulse = .82 + .18 * Math.sin(clock * 16);
+		const reach = charPx * (1.05 + pulse * .28);
+		const glow = ctx.createRadialGradient(x, y, charPx * .04, x, y, reach);
+		glow.addColorStop(0, `rgba(255, 248, 220, ${.9 * pulse})`);
+		glow.addColorStop(.22, `rgba(255, 186, 60, ${.5 * pulse})`);
+		glow.addColorStop(.55, `rgba(255, 96, 18, ${.2 * pulse})`);
+		glow.addColorStop(1, "rgba(255, 40, 0, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(x, y, reach, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	if (jet) {
+		const pose = onePose(land);
+		const height = charPx * pose.mul * 1.26;
+		const bob = land.pose === "hover" ? Math.sin(clock * 7) * charPx * .08 : 0;
+		const lift = land.pose === "hover" ? charPx * .34 + bob : bob;
+		const bodyW = spanOf(pose.img, height);
+		if (bodyW > 0) {
+			const ang = heading(land.face);
+			const [bx, by] = fireOrigin(land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
+			const shaped = beamShape(land, aw);
+			const reach = shaped.reach;
+			const pulse = .8 + .2 * Math.sin(clock * 18);
+			const mul = shaped.mul || 1;
+			for (let i = 0; i < 6; i++) {
+				const u = (i + .4) / 6;
+				const dist = reach * u;
+				const x = bx + Math.cos(ang) * dist;
+				const y = by + Math.sin(ang) * dist;
+				const rad = charPx * (.55 + u * .85) * pulse * mul;
+				const glow = ctx.createRadialGradient(x, y, rad * .12, x, y, rad);
+				const hot = .72 - u * .28;
+				glow.addColorStop(0, `rgba(255, 236, 190, ${hot * pulse})`);
+				glow.addColorStop(.4, `rgba(255, 140, 36, ${hot * .45 * pulse})`);
+				glow.addColorStop(1, "rgba(255, 50, 0, 0)");
+				ctx.fillStyle = glow;
+				ctx.beginPath();
+				ctx.arc(x, y, rad, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+	}
+	ctx.restore();
+	if (ball) drawOrb(ctx, land.bx * aw, land.by * ah, charPx * .16, "fire");
+	if (jet) {
+		const pose = onePose(land);
+		const height = charPx * pose.mul * 1.26;
+		const bob = land.pose === "hover" ? Math.sin(clock * 7) * charPx * .08 : 0;
+		const lift = land.pose === "hover" ? charPx * .34 + bob : bob;
+		const bodyW = spanOf(pose.img, height);
+		if (bodyW > 0) {
+			const ang = heading(land.face);
+			const [bx, by] = fireOrigin(land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
+			const shaped = beamShape(land, aw);
+			drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, clock);
+		}
+	}
+}
+function drawMark(ctx, land, tall) {
+	if (!land.mark) return;
+	const folk = folks.find((one) => one.id === land.mark && one.hp > 0);
+	if (!folk) {
+		land.mark = "";
+		return;
+	}
+	const { cols, rows } = metrics(land.zone);
+	const fx = folk.x * cols * TILE;
+	const fy = folk.y * rows * TILE;
+	const h = (folk.cast === "twin" ? 768 * CHAR : tall * (folk.scale || 1));
+	ctx.save();
+	ctx.strokeStyle = "rgba(232,197,106,0.95)";
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.ellipse(fx, fy + 2, Math.max(10, h * .28), Math.max(4, h * .09), 0, 0, Math.PI * 2);
+	ctx.stroke();
+	const name = folk.name || "Someone";
+	ctx.font = "600 13px sans-serif";
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	const width = Math.ceil(ctx.measureText(name).width);
+	const bw = width + 16;
+	const bh = 18;
+	const bx = fx - bw / 2;
+	const by = fy - h - 26;
+	ctx.fillStyle = "rgba(8,10,16,0.86)";
+	ctx.fillRect(bx, by, bw, bh);
+	ctx.strokeStyle = "rgba(232,197,106,0.85)";
+	ctx.strokeRect(bx, by, bw, bh);
+	ctx.fillStyle = "#fff6e4";
+	ctx.fillText(name, fx, by + bh / 2 + 0.5);
+	ctx.restore();
+}
+function propHitBox(kit, p) {
+	const img = propArt(kit, p);
+	const size = ready(img) ? propSize(p, img) : { dw: p.cw * TILE, dh: Math.max(TILE, (p.tall || 1) * TILE) };
+	const foot = propFoot(p);
+	return { x: foot.cx - size.dw / 2, y: foot.foot - size.dh, w: size.dw, h: size.dh };
+}
+function nick(land, amount) {
+	const taken = Math.max(0, amount) * 0.8;
+	land.hp = Math.max(0, land.hp - taken);
+	land.ouch = Math.max(1, Math.round(taken * 100));
+	land.ouchT = .36;
+	if (land.duel && land.duel.on && !land.duel.paused && land.hp <= 0.05) {
+		land.hp = 0.22;
+		loseDuel(land);
+	}
+}
+const DOJO_SEATS = [[2, 2], [9, 2], [10, 5], [9, 6], [2, 6], [1, 4], [6, 1]];
+function dojoOf(place) {
+	const key = place || "";
+	let rec = dojos.get(key);
+	if (!rec) {
+		rec = { deadAt: -1, arts: {}, bouts: 0, shown: false };
+		dojos.set(key, rec);
+	}
+	return rec;
+}
+function masterAbsent(land) {
+	const rec = dojoOf(land && land.place);
+	if (rec.deadAt < 0) return false;
+	if (dojoMasterGod(land && land.place, !!(land && land.firstWorld && land.place === land.firstWorld))) return true;
+	const year = land && land.year || 0;
+	if (year - rec.deadAt < 2160) return true;
+	rec.deadAt = -1;
+	const id = `${land.place}:dojo-master`;
+	gone.delete(id);
+	folkHp.delete(id);
+	return false;
+}
+function masterReady(land, art) {
+	const rec = dojoOf(land && land.place);
+	const at = rec.arts && rec.arts[art];
+	return at != null && (land && land.year || 0) >= at;
+}
+function noteMasterLesson(land, folk) {
+	if (!land || !folk || folk.role !== "master" || land.swing >= 4000) return;
+	if ((land.jab || 0) > 0.04 && !(land.firing > 0) && !((land.ball || 0) > 0) && !((land.shock || 0) > 0)) return;
+	const art = land.art || "";
+	const energy = (art === "fire" || art === "ice" || art === "push" || art === "ki") && ((land.firing || 0) > 0 || (land.ball || 0) > 0 || (land.shock || 0) > 0);
+	if (!energy) return;
+	const rec = dojoOf(land.place);
+	rec.shown = true;
+	if ((art === "fire" || art === "ice" || art === "push") && rec.arts[art] == null) rec.arts[art] = (land.year || 0) + 100;
+	if (land.duel && land.duel.on && land.duel.id === folk.id && (art === "fire" || art === "ice" || art === "push")) {
+		if (!land.duel.used) land.duel.used = {};
+		land.duel.used[art] = 1;
+	}
+}
+export function grantInnatePush(place, year, stars) {
+	if (!place || (stars | 0) < 3) return;
+	const rec = dojoOf(place);
+	if (rec.shown) return;
+	if (rec.arts.push != null) return;
+	rec.arts.push = Math.max(0, Number(year) || 0);
+}
+function noteMasterDeath(land) {
+	const rec = dojoOf(land.place);
+	rec.deadAt = land.year || 0;
+	gone.add(`${land.place}:dojo-master`);
+	folkKey = "";
+}
+function commitDuelLessons(land) {
+	const duel = land && land.duel;
+	if (!duel || duel.kind !== "master" || !duel.used) return;
+	const rec = dojoOf(land.place);
+	const unlock = (land.year || 0) + 100;
+	for (const art of ["fire", "ice", "push"]) {
+		if (!duel.used[art]) continue;
+		rec.shown = true;
+		if (rec.arts[art] == null) rec.arts[art] = unlock;
+	}
+}
+function winDuel(land, folk) {
+	commitDuelLessons(land);
+	if (folk) {
+		folk.hp = Math.max(1, folk.max || 1);
+		folk.burn = 0;
+		folk.freeze = 0;
+		folk.firing = 0;
+		folk.ball = 0;
+		folk.jab = 0;
+		folk.ai = "";
+		folk.enraged = false;
+		folk.say = "I'm tapping out!";
+		folk.sayT = 3.6;
+		folk.sayCd = 5;
+		folk.pose = "sit";
+		folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+		land.tapLine = { id: folk.id, say: "I'm tapping out!", t: 3.6 };
+	}
+	land.hp = 1;
+	land.firing = 0;
+	land.ball = 0;
+	land.duel = null;
+	land.duelPrompt = "";
+	folkKey = "";
+}
+function loseDuel(land) {
+	if (!land.duel || !land.duel.on || land.duel.paused) return;
+	land.duel.paused = true;
+	land.hp = 0.22;
+	land.duelPrompt = "rematch";
+	land.firing = 0;
+	land.ball = 0;
+	land.jab = 0;
+	land.kick = 0;
+	land.attackT = 0;
+	land.charging = false;
+	const foe = folks.find((one) => one.id === land.duel.id);
+	if (foe) {
+		foe.firing = 0;
+		foe.ball = 0;
+		foe.jab = 0;
+		foe.atk = 0;
+	}
+}
+function beginDuel(land, kind) {
+	if (!land || land.zone !== "arena") return false;
+	let id = "";
+	if (kind === "master") {
+		if (masterAbsent(land) || gone.has(`${land.place}:dojo-master`)) return false;
+		id = "dojo-master";
+	} else {
+		for (let i = 0; i < 4; i++) {
+			const sid = `dojo-s${i}`;
+			if (!gone.has(`${land.place}:${sid}`)) {
+				id = sid;
+				break;
+			}
+		}
+		if (!id) return false;
+	}
+	const first = kind === "master" && !(dojoOf(land.place).bouts > 0);
+	if (kind === "master") dojoOf(land.place).bouts = (dojoOf(land.place).bouts || 0) + 1;
+	land.hp = 1;
+	land.firing = 0;
+	land.ball = 0;
+	land.duel = { on: true, kind, id, used: {}, paused: false, first };
+	land.duelPrompt = "";
+	const foe = folks.find((one) => one.id === id);
+	const max = foe && foe.max ? foe.max : kind === "master" ? 380 : 90;
+	if (foe) {
+		foe.hp = max;
+		foe.max = max;
+		foe.ai = "fight";
+		foe.enraged = false;
+		foe.burn = 0;
+		foe.freeze = 0;
+		foe.firing = 0;
+		foe.ball = 0;
+		foe.jab = 0;
+	}
+	folkHp.set(`${land.place}:${id}`, max);
+	folkKey = "";
+	return true;
+}
+function rematchDuel(land) {
+	const duel = land && land.duel;
+	if (!duel) return;
+	duel.on = true;
+	duel.paused = false;
+	land.duelPrompt = "";
+	land.hp = 1;
+	land.firing = 0;
+	land.ball = 0;
+	land.jab = 0;
+	const foe = folks.find((one) => one.id === duel.id);
+	const max = foe && foe.max ? foe.max : duel.kind === "master" ? 380 : 90;
+	if (foe) {
+		foe.hp = max;
+		foe.max = max;
+		foe.ai = "fight";
+		foe.enraged = false;
+		foe.burn = 0;
+		foe.freeze = 0;
+		foe.firing = 0;
+		foe.ball = 0;
+		foe.jab = 0;
+		foe.hurt = 0;
+	}
+	folkHp.set(`${land.place}:${duel.id}`, max);
+	folkKey = "";
+}
+export function answerDuel(land, pick) {
+	if (!land) return;
+	const prompt = land.duelPrompt;
+	if (prompt === "offer") {
+		land.duelPrompt = pick === "yes" ? "who" : "";
+		land.dojoAsked = true;
+		return;
+	}
+	if (prompt === "who") {
+		if (pick === "master" || pick === "student") beginDuel(land, pick);
+		else if (pick === "no") land.duelPrompt = "";
+		return;
+	}
+	if (prompt === "rematch") {
+		if (pick === "yes") rematchDuel(land);
+		else {
+			commitDuelLessons(land);
+			land.duel = null;
+			land.duelPrompt = "";
+			land.hp = Math.max(0.22, land.hp || 0);
+			folkKey = "";
+		}
+	}
+}
+export function dojoChoices(land) {
+	const rec = dojoOf(land && land.place);
+	const year = land && land.year || 0;
+	const place = land && land.place || "";
+	let masterWait = 0;
+	let masterGone = false;
+	if (rec.deadAt >= 0) {
+		if (dojoMasterGod(place, !!(land && land.firstWorld && place === land.firstWorld))) masterGone = true;
+		else if (year - rec.deadAt < 2160) masterWait = Math.max(1, Math.ceil(2160 - (year - rec.deadAt)));
+	}
+	let student = false;
+	for (let i = 0; i < 4; i++) if (!gone.has(`${place}:dojo-s${i}`)) student = true;
+	return { masterWait, student, masterGone };
+}
+export function dojoSnapshot(place) {
+	const rec = dojos.get(place || "");
+	if (!rec) return null;
+	const arts = {};
+	if (rec.arts) {
+		if (rec.arts.fire != null) arts.fire = rec.arts.fire;
+		if (rec.arts.ice != null) arts.ice = rec.arts.ice;
+		if (rec.arts.push != null) arts.push = rec.arts.push;
+	}
+	const learned = arts.fire != null || arts.ice != null || arts.push != null;
+	const bouts = rec.bouts || 0;
+	const shown = !!rec.shown;
+	if (rec.deadAt < 0 && !learned && !bouts && !shown) return null;
+	return { deadAt: rec.deadAt, arts, bouts, shown };
+}
+export function rememberDojo(place, snap) {
+	if (!place || !snap || dojos.has(place)) return;
+	restoreDojo(place, snap);
+}
+export function restoreDojo(place, snap) {
+	if (!place || !snap) return;
+	const arts = {};
+	const src = snap.arts || {};
+	if (src.fire != null) arts.fire = src.fire;
+	if (src.ice != null) arts.ice = src.ice;
+	if (src.push != null) arts.push = src.push;
+	const shown = snap.shown != null ? !!snap.shown : arts.fire != null || arts.ice != null || arts.push != null;
+	const bouts = snap.bouts || (shown ? 1 : 0);
+	dojos.set(place, { deadAt: typeof snap.deadAt === "number" ? snap.deadAt : -1, arts, bouts, shown });
+}
+export function sealDojo(land) {
+	if (!land) return null;
+	if (land.duel && land.duel.on) commitDuelLessons(land);
+	land.duel = null;
+	land.duelPrompt = "";
+	land.dojoAsked = false;
+	return dojoSnapshot(land.place);
+}
+function seatDojo(spots, land) {
+	const foeId = land.duel && land.duel.id;
+	for (const spot of spots) {
+		if (!foeId || spot.id !== foeId) continue;
+		const mid = centerOf("arena", 6, 4);
+		spot.x = mid.x;
+		spot.y = mid.y;
+		spot.pose = "stand";
+		spot.wander = false;
+	}
+	let n = 0;
+	for (const spot of spots) {
+		if (String(spot.id).indexOf("dojo-") !== 0) continue;
+		if (foeId && spot.id === foeId) continue;
+		const cell = DOJO_SEATS[n] || DOJO_SEATS[DOJO_SEATS.length - 1];
+		n += 1;
+		const pos = centerOf("arena", cell[0], cell[1]);
+		spot.x = pos.x;
+		spot.y = pos.y;
+		spot.pose = "sit";
+		spot.face = 0;
+		spot.wander = false;
+	}
+}
+function offerDojo(land, folk, cols, rows) {
+	if (!land || land.zone !== "arena" || land.dojoAsked || land.duelPrompt) return;
+	if (land.duel && land.duel.on) return;
+	if (land.med > 0 || land.downed || land.dropping || land.veilPhase) return;
+	const dist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (dist > 1.45) return;
+	land.duelPrompt = "offer";
+	land.dojoAsked = true;
+	folk.say = "Would you like to duel today?";
+	folk.sayT = 2.8;
+	folk.sayCd = 4;
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+}
+function masterArts(land) {
+	const duel = land && land.duel;
+	if (duel && duel.on && !duel.paused && duel.kind === "master" && duel.first) return [];
+	const arts = [];
+	if (masterReady(land, "push")) arts.push("push");
+	if (masterReady(land, "fire")) arts.push("fire");
+	if (masterReady(land, "ice")) arts.push("ice");
+	const god = dojoMasterGod(land && land.place, !!(land && land.firstWorld && land.place === land.firstWorld));
+	if (god && arts.indexOf(god.art) < 0) arts.push(god.art);
+	return arts;
+}
+function studentArts(land) {
+	const rec = dojoOf(land && land.place);
+	const year = land && land.year || 0;
+	const arts = [];
+	for (const name of ["push", "fire", "ice"]) {
+		const at = rec.arts && rec.arts[name];
+		if (at != null && year >= at + 200) arts.push(name);
+	}
+	return arts;
+}
+function masterBeamHits(folk, land, cols, rows) {
+	const dx = (land.x - folk.x) * cols;
+	const dy = (land.y - folk.y) * rows;
+	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
+	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
+	const along = dc ? dx * dc : dy * dr;
+	const side = dc ? Math.abs(dy) : Math.abs(dx);
+	const len = Math.max(1.8, (folk.beamLen || 0.18) * Math.max(cols, rows));
+	if (!(along > 0.25 && along < len && side < 0.9)) return;
+	folk.beamHit = true;
+	const scale = folk.pupil ? 0.45 : 1;
+	if (folk.art === "push") nick(land, 0.012 * scale);
+	else nick(land, 0.022 * scale);
+	for (const other of folks) {
+		if (other === folk || other.hp <= 0) continue;
+		if (!beamFolk(folk, other, cols, rows, len)) continue;
+		if (folk.art === "ice") {
+			pokeFolk(other, land, 6, folk.id);
+			freezeFolk(other, 1);
+		} else if (folk.art === "fire") {
+			thawFolk(other);
+			pokeFolk(other, land, 8, folk.id);
+		} else pokeFolk(other, land, 5, folk.id);
+	}
+}
+function tickMasterVolley(folk, land, dt, cols, rows) {
+	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
+	else folk.kick = 0;
+	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+	if (folk.firing > 0) {
+		folk.firing = Math.max(0, folk.firing - dt);
+		folk.beamTravel = Math.min(1, (folk.beamTravel || 0) + dt * 1.8);
+		if (!folk.beamHit && folk.beamTravel > 0.45) masterBeamHits(folk, land, cols, rows);
+	} else folk.beamHit = false;
+	if (!(folk.ball > 0)) return;
+	folk.ball -= dt;
+	folk.bx += folk.bvx * dt;
+	folk.by += folk.bvy * dt;
+	if (!folk.ballHit) {
+		if (Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.05) {
+			folk.ballHit = true;
+			nick(land, folk.ballDmg || 0.016);
+		} else {
+			for (const other of folks) {
+				if (other === folk || other.hp <= 0) continue;
+				if (Math.hypot((folk.bx - other.x) * cols, (folk.by - other.y) * rows) >= 0.9) continue;
+				folk.ballHit = true;
+				if (folk.ballKind === "fire") thawFolk(other);
+				pokeFolk(other, land, folk.ballKind === "ice" ? 6 : 8, folk.id);
+				break;
+			}
+		}
+	}
+	if (folk.ball <= 0 || folk.bx < -0.02 || folk.bx > 1.02 || folk.by < -0.02 || folk.by > 1.02) folk.ball = 0;
+}
+function castMasterArt(folk, land, art, dist, cols, rows, cd) {
+	folk.art = art;
+	if (art === "push") {
+		if (dist > 2.35) return false;
+		folk.firing = 0.22;
+		folk.beamLen = folk.pupil ? 0.1 : 0.16;
+		folk.beamTravel = 0;
+		folk.beamHit = false;
+		folk.atkCd = cd;
+		hear(land, "push");
+		return true;
+	}
+	if (art === "fire") {
+		if (dist > 3.05) {
+			launchFolkBall(folk, (folk.pupil ? 0.008 : 0.016), land, cols, rows, "fire");
+			folk.atkCd = cd;
+			return true;
+		}
+		folk.firing = 0.4;
+		folk.beamLen = folk.pupil ? 0.12 : 0.2;
+		folk.beamTravel = 0;
+		folk.beamHit = false;
+		folk.atkCd = cd;
+		hear(land, "flame");
+		return true;
+	}
+	if (art === "ice") {
+		if (dist > 3.15) {
+			launchFolkBall(folk, (folk.pupil ? 0.008 : 0.016), land, cols, rows, "ice");
+			folk.atkCd = cd;
+			return true;
+		}
+		folk.firing = 0.4;
+		folk.beamLen = folk.pupil ? 0.13 : 0.22;
+		folk.beamTravel = 0.72;
+		folk.beamHit = false;
+		folk.atkCd = cd;
+		hear(land, "ice-beam");
+		return true;
+	}
+	if (art === "ki") {
+		if (dist > 3.2) {
+			launchFolkBall(folk, folk.pupil ? 0.008 : 0.016, land, cols, rows, "ki");
+			folk.atkCd = cd;
+			return true;
+		}
+		folk.firing = 0.42;
+		folk.beamLen = folk.pupil ? 0.12 : 0.18;
+		folk.beamTravel = 0;
+		folk.beamHit = false;
+		folk.atkCd = cd;
+		hear(land, "ki");
+		return true;
+	}
+	return false;
+}
+function stepDojoMaster(folk, land, dt, cols, rows) {
+	const official = !!(land.duel && land.duel.on && !land.duel.paused && land.duel.id === folk.id);
+	const enraged = !!folk.enraged && !official;
+	tickMasterVolley(folk, land, dt, cols, rows);
+	if (land.duel && land.duel.on && land.duel.paused && land.duel.id === folk.id) {
+		folk.gait = false;
+		folk.pose = "stand";
+		folk.firing = 0;
+		folk.ball = 0;
+		folk.jab = 0;
+		return;
+	}
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	faceFolk(folk, land, cols, rows);
+	folk.pose = "stand";
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0 || folk.ball > 0;
+	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	const arts = masterArts(land);
+	const hoverOk = (land.stars | 0) >= 5;
+	if (!busy && folk.atkCd <= 0) {
+		const artTurn = enraged && arts.length && (folk.artIx || 0) % 3 === 2;
+		const kick = !artTurn && dist >= 1.15 && dist < 1.75;
+		if (dist < 1.15 && !artTurn) {
+			folk.jab = 0.16;
+			folk.kick = 0;
+			folk.atk = 0.22;
+			folk.atkCd = enraged ? 0.48 : 0.7;
+			folk.artIx = (folk.artIx || 0) + 1;
+			nick(land, enraged ? 0.048 : 0.036);
+		} else if (kick) {
+			folk.jab = 0.2;
+			folk.kick = 1;
+			folk.atk = 0.28;
+			folk.atkCd = enraged ? 0.5 : 0.74;
+			folk.artIx = (folk.artIx || 0) + 1;
+			lungeFolk(folk, land, 0.62, cols, rows);
+			nick(land, enraged ? 0.058 : 0.044);
+		} else if (arts.length) {
+			const order = dist < 2.2 ? ["push", "ki", "ice", "fire"] : dist < 3.4 ? ["ki", "ice", "fire", "push"] : ["ki", "fire", "ice", "push"];
+			const cd = enraged ? 0.52 : 0.92;
+			let cast = false;
+			for (let n = 0; n < order.length && !cast; n++) {
+				const name = order[(n + (folk.artIx || 0)) % order.length];
+				if (arts.indexOf(name) < 0) continue;
+				cast = castMasterArt(folk, land, name, dist, cols, rows, cd);
+			}
+			if (cast) folk.artIx = (folk.artIx || 0) + 1;
+		}
+	}
+	const canFly = hoverOk;
+	if (busy || dist < 1.15) {
+		folk.gait = false;
+		folk.gear = canFly && (folk.rush || 0) >= 2 ? "hover" : "walk";
+		if (!canFly) folk.rush = 0;
+		return;
+	}
+	if (canFly) folk.rush = Math.min(9, (folk.rush || 0) + dt);
+	else folk.rush = 0;
+	const flying = canFly && folk.rush >= 2;
+	folk.gear = flying ? "fly" : "walk";
+	const pace = flying ? 3.15 : enraged ? 2.45 : 2.15;
+	const ux = dx * cols / dist;
+	const uy = dy * rows / dist;
+	const nx = folk.x + ux * pace * dt / cols;
+	const ny = folk.y + uy * pace * dt / rows;
+	if (openWalk(land, nx, ny, flying)) {
+		folk.x = nx;
+		folk.y = ny;
+	} else if (openWalk(land, nx, folk.y, flying)) folk.x = nx;
+	else if (openWalk(land, folk.x, ny, flying)) folk.y = ny;
+	folk.gait = !flying;
+	folk.step += dt;
+}
+function lungeFolk(folk, land, reach, cols, rows) {
+	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
+	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
+	const nx = folk.x + dc * reach / cols;
+	const ny = folk.y + dr * reach / rows;
+	if (openWalk(land, nx, ny, false)) {
+		folk.x = nx;
+		folk.y = ny;
+	}
+}
+function stepDojoStudent(folk, land, dt, cols, rows) {
+	folk.pupil = true;
+	tickMasterVolley(folk, land, dt, cols, rows);
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	folk.pose = "stand";
+	faceFolk(folk, land, cols, rows);
+	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0 || folk.ball > 0;
+	const arts = studentArts(land);
+	if (!busy && folk.atkCd <= 0) {
+		const wantArt = arts.length && (folk.artIx || 0) % 3 === 2 && dist > 1.2 && dist < 3.4;
+		if (wantArt && castMasterArt(folk, land, arts[(folk.artIx || 0) % arts.length], dist, cols, rows, 1.45)) {
+			folk.artIx = (folk.artIx || 0) + 1;
+			return;
+		}
+		if (dist < 1.05) {
+			folk.jab = 0.16;
+			folk.kick = 0;
+			folk.atk = 0.22;
+			folk.atkCd = 0.95;
+			folk.artIx = (folk.artIx || 0) + 1;
+			nick(land, 0.02);
+			folk.gait = false;
+			return;
+		}
+		if (dist < 1.6) {
+			folk.jab = 0.18;
+			folk.kick = 1;
+			folk.atk = 0.24;
+			folk.atkCd = 1.05;
+			folk.artIx = (folk.artIx || 0) + 1;
+			lungeFolk(folk, land, 0.42, cols, rows);
+			nick(land, 0.024);
+			folk.gait = false;
+			return;
+		}
+	}
+	if (busy || dist <= 1.05) {
+		folk.gait = false;
+		return;
+	}
+	const n = Math.hypot(dx, dy) || 1e-4;
+	moveFolk(folk, land, dx / n, dy / n, 1.7, dt, cols, rows);
+}
+function stepDojoFolk(folk, land, dt, cols, rows) {
+	const arena = land.zone === "arena";
+	const duel = arena && land.duel && land.duel.on ? land.duel : null;
+	if (folk.id === "k-arena") {
+		if (!duel && !land.duelPrompt) offerDojo(land, folk, cols, rows);
+		if (land.duelPrompt || duel) {
+			folk.gait = false;
+			folk.firing = 0;
+			folk.ball = 0;
+			folk.jab = 0;
+			faceFolk(folk, land, cols, rows);
+			return true;
+		}
+		return false;
+	}
+	const dojo = folk.role === "master" || String(folk.id || "").indexOf("dojo-") === 0;
+	if (!dojo || !arena) return false;
+	const watching = duel && duel.id !== folk.id && !(folk.role === "master" && (folk.enraged || folk.ai === "fight"));
+	if (watching) {
+		folk.pose = "sit";
+		folk.gait = false;
+		folk.step = 0;
+		folk.firing = 0;
+		folk.ball = 0;
+		return true;
+	}
+	if (duel && duel.id === folk.id && duel.paused) {
+		folk.pose = "stand";
+		folk.gait = false;
+		folk.firing = 0;
+		folk.ball = 0;
+		folk.jab = 0;
+		return true;
+	}
+	if (folk.role === "master" && (folk.enraged || (duel && duel.id === folk.id))) {
+		stepDojoMaster(folk, land, dt, cols, rows);
+		return true;
+	}
+	if (String(folk.id || "").indexOf("dojo-s") === 0 && ((duel && duel.id === folk.id) || folk.ai === "fight")) {
+		stepDojoStudent(folk, land, dt, cols, rows);
+		return true;
+	}
+	return false;
+}
+function mendAtSpire(land, dt) {
+	if (!(land.hp > 0) || land.hp >= 1 || !dt) return;
+	const zone = land.zone;
+	if (!(zone in { pad: 1, town: 1 })) return;
+	const { cols, rows } = metrics(zone);
+	const pc = land.x * cols;
+	const pr = land.y * rows;
+	for (const p of props) {
+		if (p.kind !== "spire" || !(p.hpNow > 0)) continue;
+		const dx = p.c + p.cw / 2 - pc;
+		const dy = p.r + p.ch / 2 - pr;
+		if (Math.hypot(dx, dy) > 2.7) continue;
+		land.hp = Math.min(1, land.hp + dt * 0.034);
+		return;
+	}
+}
+function faceFolk(folk, land, cols, rows) {
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	if (Math.abs(dx) > .001) folk.side = dx < 0 ? -1 : 1;
+	return { dx, dy };
+}
+function launchFolkBallAt(folk, tx, ty, cols, rows, land, kind) {
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const dist = Math.hypot(dx, dy) || 1e-4;
+	const speed = kind === "ice" ? 1.55 : .62;
+	const vx = dx / dist * speed;
+	const vy = dy / dist * speed;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	folk.bx = folk.x + vx * .04;
+	folk.by = folk.y + vy * .04;
+	folk.bvx = vx;
+	folk.bvy = vy;
+	folk.ball = kind === "ice" ? .55 : 1.05;
+	folk.ballHit = false;
+	folk.ballKind = kind || "";
+	folk.shot = .28;
+	hear(land, kind === "ice" ? "ice" : folk.art === "fire" ? "fire" : "ki");
+}
+function launchFolkBall(folk, dmg, land, cols, rows, kind) {
+	const speed = kind === "ice" ? 1.55 : .72;
+	let vx = 0;
+	let vy = 0;
+	if (land && cols) {
+		const dx = land.x - folk.x;
+		const dy = land.y - folk.y;
+		const dist = Math.hypot(dx, dy) || 1e-4;
+		vx = dx / dist * speed;
+		vy = dy / dist * speed;
+		folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	} else if (folk.face === 1) vx = -speed;
+	else if (folk.face === 2) vx = speed;
+	else if (folk.face === 3) vy = -speed;
+	else vy = speed;
+	folk.bx = folk.x + vx * .04;
+	folk.by = folk.y + vy * .04;
+	folk.bvx = vx;
+	folk.bvy = vy;
+	folk.ball = kind === "ice" ? .5 : 1.15;
+	folk.ballHit = false;
+	folk.shot = .28;
+	folk.ballDmg = dmg;
+	folk.ballKind = kind || "";
+	hear(land, kind === "ice" ? "ice" : folk.art === "fire" ? "fire" : "ki");
+}
+function tickWarBall(folk, land, dt, cols, rows) {
+	if (!(folk.ball > 0)) return;
+	folk.ball -= dt;
+	folk.bx += folk.bvx * dt;
+	folk.by += folk.bvy * dt;
+	if (!folk.ballHit) {
+		const invade = folk.camp === "siege";
+		const duel = !!(land.firstWar && invade);
+		const defender = duel ? folks.find((one) => one.camp === "defend" && one.hp > 0) : null;
+		const close = Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.05;
+		if (invade && close && !(defender && Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows) > 3.8)) {
+			folk.ballHit = true;
+			nick(land, .07);
+		}
+		if (!folk.ballHit) {
+			for (const other of folks) {
+				if (other === folk || other.hp <= 0) continue;
+				if (duel && defender && other !== defender) continue;
+				const foe = invade ? other.camp !== "vant" && other.camp !== "siege" : other.camp === "vant" || other.camp === "siege";
+				if (!foe) continue;
+				if (Math.hypot((folk.bx - other.x) * cols, (folk.by - other.y) * rows) < .95) {
+					folk.ballHit = true;
+					pokeFolk(other, land, invade ? 24 : 20, folk.id);
+					if (folk.ballKind === "fire" || folk.art === "fire") thawFolk(other);
+					break;
+				}
+			}
+		}
+		if (!folk.ballHit && invade && !defender) {
+			const pile = nearestInfra({ x: folk.bx, y: folk.by }, cols, rows);
+			if (pile && pile.dist < 1.5) {
+				folk.ballHit = true;
+				smashProp(land, pile.prop, 22);
+			}
+		}
+	}
+	if (folk.ball <= 0 || folk.bx < -.04 || folk.bx > 1.04 || folk.by < -.04 || folk.by > 1.04) folk.ball = 0;
+}
+function defendMark(folk, cols, rows, land) {
+	let best = null;
+	let dist = 90;
+	if (land && land.firstWar) {
+		for (const other of folks) {
+			if (other.hp <= 0 || other.camp !== "siege") continue;
+			const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+			if (d < dist) {
+				dist = d;
+				best = other;
+			}
+		}
+		if (best) return { kind: "folk", x: best.x, y: best.y, folk: best, dist };
+	}
+	for (const other of folks) {
+		if (other.hp <= 0 || other === folk) continue;
+		if (other.camp !== "vant" && other.camp !== "siege") continue;
+		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+		if (d < dist) {
+			dist = d;
+			best = other;
+		}
+	}
+	return best ? { kind: "folk", x: best.x, y: best.y, folk: best, dist } : null;
+}
+function invadeMark(folk, land, cols, rows) {
+	const pDist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (land.firstWar) {
+		const defender = folks.find((one) => one.camp === "defend" && one.hp > 0);
+		if (defender) {
+			const d = Math.hypot((defender.x - folk.x) * cols, (defender.y - folk.y) * rows);
+			if (pDist < 3.8) return { kind: "one", x: land.x, y: land.y, dist: pDist };
+			return { kind: "folk", x: defender.x, y: defender.y, folk: defender, dist: d };
+		}
+	}
+	const native = nearestNative(folk, cols, rows, 90);
+	const pile = nearestInfra(folk, cols, rows);
+	if (pDist < 6.2) return { kind: "one", x: land.x, y: land.y, dist: pDist };
+	if (native) return { kind: "folk", x: native.folk.x, y: native.folk.y, folk: native.folk, dist: native.dist };
+	if (pile) return { kind: "prop", x: pile.x, y: pile.y, prop: pile.prop, dist: pile.dist };
+	if (pDist < 60) return { kind: "one", x: land.x, y: land.y, dist: pDist };
+	return null;
+}
+function flyGod(folk, land, tx, ty, dt, cols, rows, pace) {
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const dist = Math.hypot(dx, dy) || 1e-4;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	folk.rush = Math.min(9, (folk.rush || 0) + dt);
+	const flying = (folk.rush || 0) >= 1.2;
+	folk.gear = flying ? "fly" : "walk";
+	folk.gait = !flying;
+	const nx = folk.x + dx / dist * pace * dt / cols;
+	const ny = folk.y + dy / dist * pace * dt / rows;
+	if (openWalk(land, nx, ny, flying)) {
+		folk.x = nx;
+		folk.y = ny;
+	} else if (openWalk(land, nx, folk.y, flying)) folk.x = nx;
+	else if (openWalk(land, folk.x, ny, flying)) folk.y = ny;
+	folk.step += dt;
+}
+function patrolGod(folk, land, dt, cols, rows) {
+	const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
+	const left = Math.hypot(((folk.tx || 0) - folk.x) * cols, ((folk.ty || 0) - folk.y) * rows);
+	if (folk.tx == null || left < 1.3) {
+		let pick = null;
+		let score = -1;
+		for (const cell of cells) {
+			const pos = centerOf(land.zone, cell.c, cell.r);
+			const d = Math.hypot((pos.x - folk.x) * cols, (pos.y - folk.y) * rows);
+			const salt = kinHash(`${folk.id}|${cell.c}|${cell.r}|${(land.clock || 0) | 0}`) % 5;
+			if (d + salt > score) {
+				score = d + salt;
+				pick = pos;
+			}
+		}
+		if (!pick) pick = { x: .5, y: .5 };
+		folk.tx = pick.x;
+		folk.ty = pick.y;
+	}
+	flyGod(folk, land, folk.tx, folk.ty, dt, cols, rows, 3.5);
+}
+function beamFolk(folk, other, cols, rows, len) {
+	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
+	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
+	const dx = (other.x - folk.x) * cols;
+	const dy = (other.y - folk.y) * rows;
+	const along = dc ? dx * dc : dy * dr;
+	const side = dc ? Math.abs(dy) : Math.abs(dx);
+	return along > .3 && along < len && side < .9;
+}
+function castIceBeam(folk, land, cols, rows) {
+	folk.firing = .46;
+	folk.beamLen = .72;
+	folk.beamTravel = .9;
+	folk.beamHit = true;
+	folk.iceBeam = true;
+	folk.atk = .36;
+	folk.atkCd = 1.25;
+	const span = Math.max(cols, rows);
+	const len = Math.max(5.5, folk.beamLen * span);
+	for (const other of folks) {
+		if (other === folk || other.hp <= 0) continue;
+		if (!beamFolk(folk, other, cols, rows, len)) continue;
+		pokeFolk(other, land, 16, folk.id);
+		freezeFolk(other, 3);
+	}
+	const dx = (land.x - folk.x) * cols;
+	const dy = (land.y - folk.y) * rows;
+	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
+	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
+	const along = dc ? dx * dc : dy * dr;
+	const side = dc ? Math.abs(dy) : Math.abs(dx);
+	if (along > .3 && along < len && side < .95) nick(land, .06);
+	hear(land, "ice-beam");
+}
+function stepWarGod(folk, land, dt, cols, rows) {
+	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
+	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+	if (folk.firing > 0) folk.firing = Math.max(0, folk.firing - dt);
+	tickWarBall(folk, land, dt, cols, rows);
+	if (land.warFlee || folk.ai === "flee") {
+		fleeOff(folk, dt, cols, rows);
+		if (folk.hp <= 0) gone.add(`${land.place}:${folk.id}`);
+		return;
+	}
+	const invade = folk.camp === "siege";
+	const mark = invade ? invadeMark(folk, land, cols, rows) : defendMark(folk, cols, rows, land);
+	if (!mark) {
+		patrolGod(folk, land, dt, cols, rows);
+		return;
+	}
+	const dx = mark.x - folk.x;
+	const dy = mark.y - folk.y;
+	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0 || folk.ball > 0;
+	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	else if (!busy && dist < 1.25 && mark.folk) {
+		folk.jab = .18;
+		folk.atk = .24;
+		folk.atkCd = .58;
+		pokeFolk(mark.folk, land, invade ? 30 : 24, folk.id);
+	} else if (!busy && invade && dist < 1.4 && mark.prop && !(land.firstWar && folks.some((one) => one.camp === "defend" && one.hp > 0))) {
+		folk.jab = .18;
+		folk.atkCd = .62;
+		smashProp(land, mark.prop, 28);
+	} else if (!busy && folk.art === "ki" && dist > 1.4 && dist < 7.2) {
+		launchFolkBallAt(folk, mark.x, mark.y, cols, rows, land);
+		folk.atkCd = .95;
+	} else if (!busy && folk.art === "ice" && dist > 1.3 && dist < 8.2) {
+		if (dist > 3.6) {
+			launchFolkBallAt(folk, mark.x, mark.y, cols, rows, land, "ice");
+			folk.atkCd = .72;
+		} else castIceBeam(folk, land, cols, rows);
+	} else if (!busy && dist > 1.2 && dist < 3.6) {
+		folk.firing = .22;
+		folk.atkCd = .9;
+		hear(land, folk.art === "ki" ? "ki-beam" : folk.art === "fire" ? "flame" : "push");
+		if (mark.folk) pokeFolk(mark.folk, land, invade ? 18 : 16, folk.id);
+		else if (mark.prop) smashProp(land, mark.prop, 18);
+		else nick(land, .06);
+	}
+	if (dist > 1.15) flyGod(folk, land, mark.x, mark.y, dt, cols, rows, folk.art === "ki" ? 3.7 : 3.35);
+	else {
+		folk.gait = false;
+		folk.gear = "hover";
+	}
+}
+function beamHits(folk, land, cols, rows) {
+	if (folk.beamHit || folk.firing <= 0) return;
+	const dx = (land.x - folk.x) * cols;
+	const dy = (land.y - folk.y) * rows;
+	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
+	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
+	const along = dc ? dx * dc : dy * dr;
+	const side = dc ? Math.abs(dy) : Math.abs(dx);
+	const span = dc ? cols : rows;
+	const len = Math.max(2.6, (folk.beamLen || .2) * span);
+	const traveled = len * Math.max(.4, Math.min(1, folk.beamTravel || .45));
+	if (along > .2 && along < traveled + .45 && side < .95) {
+		folk.beamHit = true;
+		nick(land, folk.beamDmg || (folk.cast === "twin" ? .12 : .08));
+	}
+}
+function pushHits(folk, land, cols, rows) {
+	if (folk.beamHit || folk.firing <= 0) return;
+	const dist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (dist < 2.5) {
+		folk.beamHit = true;
+		nick(land, .02);
+	}
+}
+function stepGod(folk, land, dt, cols, rows) {
+	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
+	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+	if (folk.firing > 0) {
+		folk.firing = Math.max(0, folk.firing - dt);
+		folk.beamTravel = Math.min(1, folk.beamTravel + dt * 1.7);
+		if (folk.art === "ki") beamHits(folk, land, cols, rows);
+		else if (folk.art !== "ice") pushHits(folk, land, cols, rows);
+	} else folk.beamHit = false;
+	if (folk.ball > 0) {
+		folk.ball -= dt;
+		folk.bx += folk.bvx * dt;
+		folk.by += folk.bvy * dt;
+		if (!folk.ballHit && Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.15) {
+			folk.ballHit = true;
+			nick(land, folk.ballDmg || .045);
+		}
+		if (folk.ball <= 0 || folk.bx < -.02 || folk.bx > 1.02 || folk.by < -.02 || folk.by > 1.02) folk.ball = 0;
+	}
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const distTiles = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	faceFolk(folk, land, cols, rows);
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0;
+	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	else if (!busy && distTiles < 1.25) {
+		folk.kick = folk.kick ? 0 : 1;
+		folk.jab = .16;
+		folk.atk = .22;
+		folk.atkCd = .72;
+		nick(land, .03);
+	} else if (!busy && folk.art === "push" && distTiles < 2.4) {
+		folk.firing = .2;
+		folk.beamLen = .06;
+		folk.beamTravel = 0;
+		folk.beamHit = false;
+		folk.atk = .2;
+		folk.atkCd = 1.15;
+		hear(land, "push");
+	} else if (!busy && folk.art === "ice" && distTiles < 7.6) {
+		if (distTiles > 3.3) {
+			launchFolkBall(folk, .05, land, cols, rows, "ice");
+			folk.atkCd = .8;
+		} else castIceBeam(folk, land, cols, rows);
+	} else if (!busy && folk.art === "ki" && distTiles < 4.2) {
+		folk.beamDmg = .06;
+		if (((folk.id || "").length + Math.floor(land.clock || 0)) % 2 === 0) {
+			launchFolkBall(folk, .045, land, cols, rows);
+			folk.atkCd = 1.25;
+		} else {
+			folk.firing = .42;
+			folk.beamLen = .18;
+			folk.beamTravel = 0;
+			folk.beamHit = false;
+			folk.atk = .34;
+			folk.atkCd = 1.4;
+			hear(land, "ki-beam");
+		}
+	}
+	if (busy || distTiles < 1.2) {
+		folk.gait = false;
+		folk.gear = (folk.rush || 0) >= 2 ? "hover" : "walk";
+		return;
+	}
+	folk.rush = Math.min(9, (folk.rush || 0) + dt);
+	const flying = folk.rush >= 2;
+	folk.gear = flying ? "fly" : "walk";
+	const pace = flying ? 3.55 : 2.5;
+	const ux = dx * cols / distTiles;
+	const uy = dy * rows / distTiles;
+	const nx = folk.x + ux * pace * dt / cols;
+	const ny = folk.y + uy * pace * dt / rows;
+	if (openWalk(land, nx, ny, flying)) {
+		folk.x = nx;
+		folk.y = ny;
+	} else if (openWalk(land, nx, folk.y, flying)) folk.x = nx;
+	else if (openWalk(land, folk.x, ny, flying)) folk.y = ny;
+	folk.gait = !flying;
+	folk.step += dt;
+}
+const MONK_SEE = ["The One.", "I know you.", "I will kneel.", "You are The One."];
+function stepTwin(folk, land, dt, cols, rows) {
+	folk.ai = "fight";
+	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
+	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+	if (folk.firing > 0) {
+		folk.firing = Math.max(0, folk.firing - dt);
+		folk.beamTravel = Math.min(1, folk.beamTravel + dt * 1.7);
+		beamHits(folk, land, cols, rows);
+	} else folk.beamHit = false;
+	if (folk.ball > 0) {
+		folk.ball -= dt;
+		folk.bx += folk.bvx * dt;
+		folk.by += folk.bvy * dt;
+		if (!folk.ballHit && Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.15) {
+			folk.ballHit = true;
+			nick(land, folk.ballDmg || .09);
+		}
+		if (folk.ball <= 0 || folk.bx < -.02 || folk.bx > 1.02 || folk.by < -.02 || folk.by > 1.02) folk.ball = 0;
+	}
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const distTiles = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	if (Math.abs(dx) > .001) folk.side = dx < 0 ? -1 : 1;
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0;
+	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	else if (!busy && distTiles < 1.3) {
+		folk.fist = folk.fist ? 0 : 1;
+		folk.jab = .16;
+		folk.atk = .2;
+		folk.atkCd = .62;
+		nick(land, .06);
+	} else if (!busy && distTiles < 4.4) {
+		folk.firing = .5;
+		folk.beamLen = .4;
+		folk.beamTravel = 0;
+		folk.beamHit = false;
+		folk.atk = .4;
+		folk.atkCd = 1.4;
+		hear(land, "ki-beam");
+	} else if (!busy && distTiles < 7) {
+		launchFolkBall(folk, .09, land, cols, rows);
+		folk.atkCd = 1.15;
+	}
+	if (busy || distTiles < 1.2) return;
+	const speed = 1.65 * dt;
+	const ux = dx * cols / distTiles;
+	const uy = dy * rows / distTiles;
+	const nx = folk.x + ux * speed / cols;
+	const ny = folk.y + uy * speed / rows;
+	if (!solid(land, nx, ny)) {
+		folk.x = nx;
+		folk.y = ny;
+		folk.step += dt;
+		folk.gait = true;
+	}
+}
+function stepBeast(folk, land, dt, cols, rows) {
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const distTiles = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	if (folk.hostile && !folk.ai && distTiles < 16) {
+		folk.ai = "fight";
+		if (folk.sayCd <= 0) {
+			folk.say = folkLine(land, folk);
+			folk.sayT = 2.2;
+			folk.sayCd = 6;
+		}
+	}
+	if (!folk.ai && distTiles < 1.35 && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0 && land.med <= 0) {
+		const dog = folk.beast === "pet" && land.kit <= 1;
+		if (!dog) {
+			folk.say = folkLine(land, folk);
+			folk.sayT = 2.6;
+			folk.sayCd = 5;
+		}
+		folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	}
+	if (!folk.ai) {
+		if (!folk.wander) {
+			folk.step = 0;
+			return;
+		}
+		if (folk.wait > 0) {
+			folk.wait -= dt;
+			return;
+		}
+		const wx = folk.tx - folk.x;
+		const wy = folk.ty - folk.y;
+		const wdTiles = Math.hypot(wx * cols, wy * rows);
+		if (wdTiles < .2) {
+			folk.wait = 1 + Math.random() * 1.8;
+			const ang = Math.random() * Math.PI * 2;
+			const hop = .6 + Math.random() * .9;
+			const nx = folk.x + Math.cos(ang) * hop / cols;
+			const ny = folk.y + Math.sin(ang) * hop / rows;
+			folk.tx = solid(land, nx, ny) ? folk.x : nx;
+			folk.ty = solid(land, nx, ny) ? folk.y : ny;
+			return;
+		}
+		const scale = Math.min(1, .9 * dt / wdTiles);
+		const nx = folk.x + wx * scale;
+		const ny = folk.y + wy * scale;
+		if (!solid(land, nx, ny)) {
+			folk.x = nx;
+			folk.y = ny;
+			folk.step += dt;
+			folk.gait = true;
+			if (Math.abs(wx * cols) > Math.abs(wy * rows)) folk.face = wx < 0 ? 1 : 2;
+			else folk.face = wy < 0 ? 3 : 0;
+			stampSand(land, folk.x, folk.y, folk.face, folk.id, true);
+		} else folk.wait = .4;
+		return;
+	}
+	if (folk.ai === "still") {
+		folk.step = 0;
+		return;
+	}
+	const ux = dx * cols / distTiles;
+	const uy = dy * rows / distTiles;
+	let mx = 0;
+	let my = 0;
+	if (folk.ai === "flee") {
+		mx = -ux;
+		my = -uy;
+	} else if (distTiles > 1.05) {
+		mx = ux;
+		my = uy;
+	} else if (folk.atkCd <= 0) {
+		folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		folk.atk = .28;
+		folk.atkCd = .95;
+		nick(land, folk.beast === "prowl" ? .045 : .03);
+	}
+	if (mx === 0 && my === 0) return;
+	const speed = (folk.ai === "flee" ? 2.4 : folk.beast === "mount" ? 1.7 : 1.35) * dt;
+	const nx = folk.x + mx * speed / cols;
+	const ny = folk.y + my * speed / rows;
+	if (!solid(land, nx, ny)) {
+		folk.x = nx;
+		folk.y = ny;
+		folk.gait = true;
+		stampSand(land, folk.x, folk.y, folk.face, folk.id, true);
+	}
+	folk.step += dt;
+	if (Math.abs(mx) > Math.abs(my)) folk.face = mx < 0 ? 1 : 2;
+	else folk.face = my < 0 ? 3 : 0;
+}
+const HERO_LINES = [
+	"The One. We saw you stand.",
+	"You have our respect.",
+	"The Marshal fell. We remember who did it.",
+	"Walk freely, hero.",
+	"This world is still ours because of you.",
+	"I will tell them your name."
+];
+const ADMIRE_LINES = [
+	"Thank you. The fruit is yours. So am I.",
+	"Hero. Eat. I will follow.",
+	"You saved us. Take the fruit. Take me.",
+	"I brought the basket. I brought myself.",
+	"Stay. The square is sweeter with you in it."
+];
+const VANT_RACES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17, 21, 22, 26, 45, 46];
+function midCell(land) {
+	const cells = openCells(land);
+	if (!cells.length) return { x: .5, y: .55 };
+	let best = cells[0];
+	let score = 99;
+	for (const cell of cells) {
+		const d = Math.hypot(cell.x - .5, cell.y - .52);
+		if (d < score) {
+			score = d;
+			best = cell;
+		}
+	}
+	return best;
+}
+function vantSpot(land, id, cell, kind) {
+	const seed = kinHash(`${land.place}|${land.warSeed}|${id}`);
+	const skin = VANT_RACES[seed % VANT_RACES.length];
+	const female = kind === "mage" ? (seed & 1) === 1 : seed % 7 === 0;
+	return {
+		id,
+		x: cell.x,
+		y: cell.y,
+		face: seed % 4,
+		pose: "stand",
+		scale: kind === "general" ? 1.24 : 1,
+		key: "",
+		wander: false,
+		chat: kind === "general" ? ["I am Marshal Ash Vant. This world is occupied.", "Hold until I fall. Not before.", "The cloak dies last."] : kind === "mage" ? ["Hoods up. The natives break.", "Push or ki. Either clears a street."] : ["Plasma live.", "Black cloth, open sights.", "We leave when the Marshal says."],
+		role: "folk",
+		gender: female ? "f" : "m",
+		cast: kind === "mage" ? (seed & 2) ? "blue" : "yellow" : "",
+		era: "plain",
+		beast: "",
+		ride: "",
+		hostile: true,
+		arm: kind === "mage" ? "" : "plasma",
+		god: "",
+		art: "",
+		title: kind === "general" ? "Marshal Ash Vant" : "",
+		hover: false,
+		vow: false,
+		camp: "vant",
+		skin,
+		boss: kind === "general",
+		ward: ""
+	};
+}
+function vantSpots(land) {
+	const zone = land.zone;
+	const cells = openCells(land);
+	const take = (i) => cells.length ? cells[(kinHash(`${land.place}|${zone}|${i}`) + i * 3) % cells.length] : { x: .35 + (i % 3) * .12, y: .48 };
+	const spots = [];
+	if (zone === "station") spots.push(vantSpot(land, "vant-general", midCell(land), "general"));
+	for (let i = 0; i < 3; i++) {
+		const spot = vantSpot(land, `vant-${zone}-sol-${i}`, take(i + 1), "soldier");
+		if (zone === "station" && i < 2) spot.ward = "vant-general";
+		spots.push(spot);
+	}
+	for (let i = 0; i < 2; i++) {
+		const spot = vantSpot(land, `vant-${zone}-mage-${i}`, take(i + 8), "mage");
+		spot.gender = i === 0 ? "m" : "f";
+		spot.cast = i === 0 ? "yellow" : "blue";
+		if (zone === "station" && i === 0) spot.ward = "vant-general";
+		spots.push(spot);
+	}
+	return spots;
+}
+function admireSpots(land) {
+	if (!land.hero || land.accursed || (land.stars | 0) <= 1) return [];
+	if (land.zone !== "pad" && land.zone !== "town") return [];
+	const n = 1 + (kinHash(`${land.place}|admire`) % 2);
+	const cells = openCells(land);
+	const lines = ADMIRE_LINES;
+	const spots = [];
+	for (let i = 0; i < n; i++) {
+		const cell = cells.length ? cells[i % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
+		spots.push({
+			id: `admire-${i}`,
+			x: cell.x,
+			y: cell.y,
+			face: 0,
+			pose: "stand",
+			scale: 1,
+			key: "",
+			wander: false,
+			chat: lines,
+			role: "greeter",
+			gender: "f",
+			cast: "",
+			era: "plain",
+			beast: "",
+			ride: "",
+			hostile: false,
+			arm: "",
+			god: "",
+			art: "",
+			title: "",
+			hover: false,
+			vow: false,
+			camp: "admire"
+		});
+	}
+	return spots;
+}
+function moveFolk(folk, land, mx, my, speed, dt, cols, rows) {
+	if (!mx && !my) return false;
+	const nx = folk.x + mx * speed * dt / cols;
+	const ny = folk.y + my * speed * dt / rows;
+	let moved = false;
+	if (!solid(land, nx, ny)) {
+		folk.x = nx;
+		folk.y = ny;
+		moved = true;
+	} else if (!solid(land, nx, folk.y)) {
+		folk.x = nx;
+		moved = true;
+	} else if (!solid(land, folk.x, ny)) {
+		folk.y = ny;
+		moved = true;
+	}
+	if (moved) {
+		folk.gait = true;
+		folk.step += dt;
+		if (Math.abs(mx) > Math.abs(my)) folk.face = mx < 0 ? 1 : 2;
+		else if (my) folk.face = my < 0 ? 3 : 0;
+	}
+	return moved;
+}
+function nearestNative(folk, cols, rows, reach) {
+	let best = null;
+	let dist = reach;
+	for (const other of folks) {
+		if (other === folk || other.hp <= 0) continue;
+		if (other.camp === "vant" || other.camp === "siege" || other.camp === "admire" || other.cast === "twin") continue;
+		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+		if (d < dist) {
+			dist = d;
+			best = other;
+		}
+	}
+	return best ? { folk: best, dist } : null;
+}
+function pokeFolk(folk, land, amount, fromId) {
+	if (!folk || folk.hp <= 0) return;
+	if (folk.pokeId === fromId && (folk.pokeT || 0) > 0) return;
+	folk.pokeId = fromId;
+	folk.pokeT = .45;
+	const swing = land.swing;
+	land.swing = 4000 + (kinHash(String(fromId)) % 50000);
+	hurtFolk(folk, land, amount);
+	land.swing = swing;
+}
+function fleeOff(folk, dt, cols, rows) {
+	if (!folk.fxDir) {
+		const opts = [[folk.x, -1, 0], [1 - folk.x, 1, 0], [folk.y, 0, -1], [1 - folk.y, 0, 1]];
+		opts.sort((a, b) => a[0] - b[0]);
+		folk.fxDir = [opts[0][1], opts[0][2]];
+	}
+	const speed = 6.4;
+	folk.x += folk.fxDir[0] * speed * dt / cols;
+	folk.y += folk.fxDir[1] * speed * dt / rows;
+	folk.gait = true;
+	folk.step += dt;
+	folk.ai = "flee";
+	if (folk.fxDir[0]) folk.face = folk.fxDir[0] < 0 ? 1 : 2;
+	else folk.face = folk.fxDir[1] < 0 ? 3 : 0;
+	if (folk.x < -.03 || folk.x > 1.03 || folk.y < -.03 || folk.y > 1.03) folk.hp = 0;
+}
+function crushInvasion(land) {
+	if (!land.war || land.warFlee) return;
+	land.war = false;
+	land.warFlee = true;
+	land.fleeZone = land.zone;
+	const hero = (land.stars | 0) > 1 && !land.accursed;
+	land.warEnd = hero ? "hero" : "fallen";
+	land.hero = false;
+	gone.add(`${land.place}:vant-general`);
+	folkHp.set(`${land.place}:vant-general`, 0);
+	for (const folk of folks) {
+		if ((folk.camp === "vant" || folk.camp === "siege") && folk.hp > 0) {
+			folk.ai = "flee";
+			folk.fxDir = null;
+			folk.firing = 0;
+			folk.ball = 0;
+		}
+	}
+}
+function stepVant(folk, land, dt, cols, rows) {
+	if (folk.firing > 0) {
+		folk.firing = Math.max(0, folk.firing - dt);
+		folk.beamTravel = Math.min(1, (folk.beamTravel || 0) + dt * 1.8);
+	}
+	if (folk.ball > 0) {
+		folk.ball -= dt;
+		folk.bx += folk.bvx * dt;
+		folk.by += folk.bvy * dt;
+		if (!folk.ballHit) {
+			if (Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.05) {
+				folk.ballHit = true;
+				nick(land, folk.ballDmg || .06);
+			} else {
+				for (const other of folks) {
+					if (other.hp <= 0 || other.camp === "vant" || other.camp === "siege") continue;
+					if (Math.hypot((folk.bx - other.x) * cols, (folk.by - other.y) * rows) < .9) {
+						folk.ballHit = true;
+						pokeFolk(other, land, folk.arm === "plasma" ? 11 : 13, folk.id);
+						break;
+					}
+				}
+				if (!folk.ballHit) {
+					const pile = nearestInfra(folk, cols, rows);
+					if (pile && Math.hypot((folk.bx - pile.x) * cols, (folk.by - pile.y) * rows) < 1.45) {
+						folk.ballHit = true;
+						smashProp(land, pile.prop, folk.arm === "plasma" ? 20 : 16);
+					}
+				}
+			}
+		}
+		if (folk.ball <= 0 || folk.bx < -.04 || folk.bx > 1.04 || folk.by < -.04 || folk.by > 1.04) folk.ball = 0;
+	}
+	if (land.warFlee || folk.ai === "flee") {
+		fleeOff(folk, dt, cols, rows);
+		return;
+	}
+	let gen = null;
+	if (folk.ward) gen = folks.find((other) => other.boss && other.hp > 0) || null;
+	if (folk.ward && gen) {
+		const gd = Math.hypot((folk.x - gen.x) * cols, (folk.y - gen.y) * rows);
+		if (gd > 2.7) {
+			const dx = gen.x - folk.x;
+			const dy = gen.y - folk.y;
+			const dist = Math.hypot(dx, dy) || 1e-4;
+			moveFolk(folk, land, dx / dist, dy / dist, 2.7, dt, cols, rows);
+			return;
+		}
+	}
+	const pDist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	const native = nearestNative(folk, cols, rows, 80);
+	const pile = nearestInfra(folk, cols, rows);
+	if (folk.boss) {
+		const hx = folk.homeX || folk.x;
+		const hy = folk.homeY || folk.y;
+		const hd = Math.hypot((folk.x - hx) * cols, (folk.y - hy) * rows);
+		const threat = pDist < 5.5 || (native && native.dist < 5.5);
+		if (hd > 2.3 && !threat) {
+			const dx = hx - folk.x;
+			const dy = hy - folk.y;
+			const dist = Math.hypot(dx, dy) || 1e-4;
+			moveFolk(folk, land, dx / dist, dy / dist, 1.55, dt, cols, rows);
+			return;
+		}
+	}
+	let tx = land.x;
+	let ty = land.y;
+	let td = pDist;
+	let victim = null;
+	let prop = null;
+	if (pDist < 6.2) {
+		tx = land.x;
+		ty = land.y;
+		td = pDist;
+	} else if (native) {
+		tx = native.folk.x;
+		ty = native.folk.y;
+		td = native.dist;
+		victim = native.folk;
+	} else if (pile) {
+		tx = pile.x;
+		ty = pile.y;
+		td = pile.dist;
+		prop = pile.prop;
+	}
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const dist = Math.hypot(dx, dy) || 1e-4;
+	const ux = dx / dist;
+	const uy = dy / dist;
+	const rifle = folk.arm === "plasma";
+	const ranged = rifle || folk.cast === "yellow" || folk.cast === "blue";
+	folk.pose = "stand";
+	if (ranged) {
+		const adx = dx * cols;
+		const ady = dy * rows;
+		const horizontal = Math.abs(adx) >= Math.abs(ady);
+		const side = horizontal ? Math.abs(ady) : Math.abs(adx);
+		const along = horizontal ? Math.abs(adx) : Math.abs(ady);
+		const reach = folk.cast === "blue" ? 4.6 : rifle ? 6.2 : 5.2;
+		const aligned = side < .75;
+		const inReach = along > .85 && along < reach;
+		if (!(aligned && inReach) || folk.firing > 0 || folk.ball > 0) {
+			if (!(folk.firing > 0 || folk.ball > 0)) moveFolk(folk, land, Math.sign(adx) || 0, Math.sign(ady) || 0, rifle ? 2.15 : 2.25, dt, cols, rows);
+		} else if (folk.atkCd <= 0) {
+			folk.face = horizontal ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+			if (folk.cast === "blue") {
+				folk.firing = .48;
+				folk.beamLen = .34;
+				folk.beamTravel = 0;
+				folk.atkCd = 1.15;
+				hear(land, "ki-beam");
+				if (victim) pokeFolk(victim, land, 18, folk.id);
+				else if (prop) smashProp(land, prop, 24);
+				else nick(land, .08);
+			} else {
+				const speed = rifle ? .78 : .58;
+				folk.bvx = ux * speed;
+				folk.bvy = uy * speed;
+				folk.bx = folk.x + folk.bvx * .08;
+				folk.by = folk.y + folk.bvy * .08;
+				folk.ball = rifle ? .7 : 1.05;
+				folk.ballHit = false;
+				folk.ballDmg = rifle ? .055 : .06;
+				folk.atkCd = rifle ? .72 : 1.05;
+				if (!rifle) hear(land, "ki");
+			}
+		}
+		return;
+	}
+	if (td > 1.05) moveFolk(folk, land, ux, uy, 2.35, dt, cols, rows);
+	else if (folk.atkCd <= 0) {
+		folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		folk.atk = .28;
+		folk.atkCd = .7;
+		if (victim) pokeFolk(victim, land, 16, folk.id);
+		else if (prop) smashProp(land, prop, 22);
+		else nick(land, .05);
+	}
+}
+function stepAdmire(folk, land, dt, cols, rows) {
+	const slot = String(folk.id).endsWith("1") ? 1 : -1;
+	const tx = Math.min(.96, Math.max(.04, land.x + slot * 1.2 / cols));
+	const ty = Math.min(.96, Math.max(.04, land.y + 1.05 / rows));
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const dist = Math.hypot(dx * cols, dy * rows);
+	if (dist > .45) {
+		const n = Math.hypot(dx, dy) || 1e-4;
+		moveFolk(folk, land, dx / n, dy / n, 2.5, dt, cols, rows);
+	} else {
+		folk.gait = false;
+		const fx = land.x - folk.x;
+		const fy = land.y - folk.y;
+		folk.face = Math.abs(fx) > Math.abs(fy) ? fx < 0 ? 1 : 2 : fy < 0 ? 3 : 0;
+	}
+	if (folk.sayCd <= 0) {
+		folk.say = ADMIRE_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % ADMIRE_LINES.length];
+		folk.sayT = 2.5;
+		folk.sayCd = 3.1;
+	}
+}
+function tryFightVant(folk, land, dt, cols, rows) {
+	if (!land.war || land.warFlee) return false;
+	if (folk.camp === "vant" || folk.camp === "admire" || folk.role === "god" || folk.cast === "twin") return false;
+	let best = null;
+	let dist = 8.2;
+	for (const other of folks) {
+		if (other.camp !== "vant" && other.camp !== "siege" || other.hp <= 0) continue;
+		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+		if (d < dist) {
+			dist = d;
+			best = other;
+		}
+	}
+	if (!best) return false;
+	const pDist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (folk.hostile && folk.ai === "fight" && pDist + .4 < dist) return false;
+	const dx = best.x - folk.x;
+	const dy = best.y - folk.y;
+	const n = Math.hypot(dx, dy) || 1e-4;
+	folk.pose = "stand";
+	folk.ai = "fight";
+	if (dist > 1.05) moveFolk(folk, land, dx / n, dy / n, 2.05, dt, cols, rows);
+	else if ((folk.atkCd || 0) <= 0) {
+		folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		folk.atk = .26;
+		folk.atkCd = .85;
+		pokeFolk(best, land, 8 + (kinHash(folk.id) % 5), folk.id);
+	}
+	return true;
+}
+function stepFolks(land, dt) {
+	if (land.zone !== "arena") {
+		land.dojoAsked = false;
+		if (land.duel && land.duel.on) {
+			commitDuelLessons(land);
+			land.duel = null;
+			land.duelPrompt = "";
+		} else if (land.duelPrompt) land.duelPrompt = "";
+	}
+	ensureFolks(land);
+	const mind = (land.kit === 2 || land.kit === 5) && !peopleSprite(land.kit, 0, "m");
+	const { cols, rows } = metrics(land.zone);
+	for (const folk of folks) {
+		if (folk.hurt > 0) folk.hurt = Math.max(0, folk.hurt - dt);
+		if (folk.sayT > 0) folk.sayT = Math.max(0, folk.sayT - dt);
+		if (folk.sayCd > 0) folk.sayCd = Math.max(0, folk.sayCd - dt);
+		if (folk.numT > 0) folk.numT = Math.max(0, folk.numT - dt);
+		if (folk.atk > 0) folk.atk = Math.max(0, folk.atk - dt);
+		if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+		if ((folk.pokeT || 0) > 0) folk.pokeT = Math.max(0, folk.pokeT - dt);
+		if (folk.hp <= 0) {
+			if (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee) {
+				folk.down = (folk.down == null ? 11 : folk.down) - dt;
+				if (folk.down <= 0) {
+					folk.hp = folk.max || 260;
+					folk.x = folk.homeX || .5;
+					folk.y = folk.homeY || .5;
+					folk.hurt = 0;
+					folk.ai = "";
+					folk.down = 0;
+				}
+			}
+			continue;
+		}
+		if (folk.role === "god") folk.burn = 0;
+		else if ((folk.burn || 0) > 0) {
+			folk.burn = Math.max(0, folk.burn - dt);
+			folk.burnAcc = (folk.burnAcc || 0) + dt;
+			if (folk.burnAcc >= .5) {
+				const ticks = Math.floor(folk.burnAcc / .5);
+				folk.burnAcc -= ticks * .5;
+				scorchFolk(folk, land, Math.max(1, Math.round((folk.burnDps || 4) * .5 * ticks)));
+			}
+			if (folk.hp <= 0) continue;
+		}
+		if ((folk.freeze || 0) > 0) {
+			folk.freeze = Math.max(0, folk.freeze - dt);
+			folk.kx = 0;
+			folk.ky = 0;
+			folk.gait = false;
+			folk.firing = 0;
+			folk.jab = 0;
+			if (folk.freeze > 0) continue;
+		}
+		if (folk.kx || folk.ky) {
+			const nx = folk.x + folk.kx * dt;
+			const ny = folk.y + folk.ky * dt;
+			if (!solid(land, nx, folk.y)) folk.x = nx;
+			if (!solid(land, folk.x, ny)) folk.y = ny;
+			folk.tx = folk.x;
+			folk.ty = folk.y;
+			folk.kx *= Math.exp(-dt * 2.6);
+			folk.ky *= Math.exp(-dt * 2.6);
+			if (Math.hypot(folk.kx, folk.ky) < 0.18) {
+				folk.kx = 0;
+				folk.ky = 0;
+			}
+			continue;
+		}
+		if (folk.camp === "vant") {
+			stepVant(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.camp === "admire") {
+			stepAdmire(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.camp === "defend") {
+			const provoked = angered.has(`${land.place}:${folk.id}`) || shrineWrath.has(`${land.place}:${land.zone}`);
+			if (provoked) {
+				folk.ai = "fight";
+				folk.pose = "stand";
+				stepGod(folk, land, dt, cols, rows);
+			} else stepWarGod(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.camp === "siege") {
+			stepWarGod(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (stepDojoFolk(folk, land, dt, cols, rows)) continue;
+		folk.gait = false;
+		const flyingNow = folk.gear === "fly" || folk.gear === "hover";
+		const ashore = flyingNow ? null : pullDry(land, folk.x, folk.y);
+		if (ashore) {
+			folk.x = ashore.x;
+			folk.y = ashore.y;
+			folk.tx = ashore.x;
+			folk.ty = ashore.y;
+		}
+		if (folk.cast === "twin") {
+			stepTwin(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.role === "god") {
+			const provoked = angered.has(`${land.place}:${folk.id}`) || shrineWrath.has(`${land.place}:${land.zone}`);
+			if (provoked) folk.ai = "fight";
+			if (folk.ai === "fight") {
+				folk.pose = "stand";
+				stepGod(folk, land, dt, cols, rows);
+				continue;
+			}
+			folk.wander = false;
+			folk.gait = false;
+			folk.step = 0;
+			folk.gear = folk.hover ? "hover" : "walk";
+			folk.pose = "stand";
+			continue;
+		}
+		if (folk.vow) {
+			folk.pose = "kneel";
+			folk.face = 0;
+			folk.step = 0;
+			folk.gait = false;
+			folk.wander = false;
+			continue;
+		}
+		if (String(folk.id).indexOf("grove-monk") === 0) {
+			const fallen = broken.has(`${land.place}:town:titan`);
+			if (!fallen) {
+				folk.pose = "kneel";
+				folk.hostile = false;
+				folk.ai = "";
+				folk.wander = false;
+				folk.gait = false;
+				folk.step = 0;
+				const near = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+				if (near < 3.4 && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0) {
+					folk.say = folkLine(land, folk);
+					folk.sayT = 2.8;
+					folk.sayCd = 6.5;
+				}
+				continue;
+			}
+			folk.pose = "stand";
+			folk.hostile = true;
+			folk.cast = folk.cast || "blue";
+			if (!folk.ai || folk.ai === "still") folk.ai = "fight";
+			if (!folk.chat || !folk.chat.length) folk.chat = TITAN_GRUDGE;
+			const nearTree = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+			if (nearTree < 7.2 && folk.sayCd <= 0) {
+				folk.say = folkLine(land, folk);
+				folk.sayT = 2.6;
+				folk.sayCd = 5.2;
+			}
+		}
+		if (tryFightVant(folk, land, dt, cols, rows)) continue;
+		if (folk.beast) {
+			stepBeast(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.firing > 0) {
+			folk.firing = Math.max(0, folk.firing - dt);
+			folk.beamTravel = Math.min(1, folk.beamTravel + dt * 1.7);
+			beamHits(folk, land, cols, rows);
+		}
+		if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+		if (folk.ball > 0) {
+			folk.ball -= dt;
+			folk.bx += folk.bvx * dt;
+			folk.by += folk.bvy * dt;
+			if (!folk.ballHit && Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.15) {
+				folk.ballHit = true;
+				nick(land, folk.ballDmg || .07);
+			}
+			if (folk.ball <= 0 || folk.bx < -.02 || folk.bx > 1.02 || folk.by < -.02 || folk.by > 1.02) folk.ball = 0;
+		}
+		const dx = land.x - folk.x;
+		const dy = land.y - folk.y;
+		const distTiles = Math.hypot(dx * cols, dy * rows) || 1e-4;
+		const dist = Math.hypot(dx, dy) || 1e-4;
+		if (!folk.ai && folk.role === "monk" && folk.pose !== "sleep" && folk.pose !== "sit") {
+			if (distTiles < 2.3 || (folk.pose === "kneel" && distTiles < 3.2)) {
+				folk.pose = "kneel";
+				folk.face = 0;
+				folk.step = 0;
+				if (folk.sayCd <= 0) {
+					folk.say = MONK_SEE[Math.abs(kinHash(folk.id)) % MONK_SEE.length];
+					folk.sayT = 2.6;
+					folk.sayCd = 7;
+				}
+				continue;
+			}
+			if (folk.pose === "kneel") folk.pose = "stand";
+		}
+		if (folk.hostile && !folk.ai && distTiles < 16) {
+			folk.ai = "fight";
+			folk.pose = "stand";
+			if (folk.sayCd <= 0) {
+				folk.say = folkLine(land, folk);
+				folk.sayT = 2.2;
+				folk.sayCd = 6;
+			}
+		}
+		if (!folk.ai && distTiles < 1.25 && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0 && land.med <= 0) {
+			folk.say = folkLine(land, folk);
+			folk.sayT = 2.8;
+			folk.sayCd = 4.2;
+			if (folk.role !== "commander" && folk.role !== "chief" && folk.role !== "greeter") folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		}
+		if (!folk.ai) {
+			if (!folk.wander || folk.pose !== "stand") {
+				folk.step = 0;
+				continue;
+			}
+			if (folk.wait > 0) {
+				folk.wait -= dt;
+				continue;
+			}
+			const wx = folk.tx - folk.x;
+			const wy = folk.ty - folk.y;
+			const wdTiles = Math.hypot(wx * cols, wy * rows);
+			if (wdTiles < .2) {
+				folk.wait = .8 + Math.random() * 1.4;
+				const ang = Math.random() * Math.PI * 2;
+				const hop = .7 + Math.random() * 1.1;
+				const nx = folk.x + Math.cos(ang) * hop / cols;
+				const ny = folk.y + Math.sin(ang) * hop / rows;
+				folk.tx = solid(land, nx, ny) ? folk.x : nx;
+				folk.ty = solid(land, nx, ny) ? folk.y : ny;
+				continue;
+			}
+			const scale = Math.min(1, 1.05 * dt / wdTiles);
+			const nx = folk.x + wx * scale;
+			const ny = folk.y + wy * scale;
+			if (!solid(land, nx, ny)) {
+				folk.x = nx;
+				folk.y = ny;
+				folk.step += dt;
+				folk.gait = true;
+				if (Math.abs(wx * cols) > Math.abs(wy * rows)) folk.face = wx < 0 ? 1 : 2;
+				else folk.face = wy < 0 ? 3 : 0;
+				stampSand(land, folk.x, folk.y, folk.face, folk.id, false);
+			} else folk.wait = .4;
+			continue;
+		}
+		if (folk.ai === "still") {
+			folk.step = 0;
+			continue;
+		}
+		const ux = dx * cols / distTiles;
+		const uy = dy * rows / distTiles;
+		const adx = dx * cols;
+		const ady = dy * rows;
+		const ranged = folk.cast === "blue" || folk.cast === "yellow";
+		let mx = 0;
+		let my = 0;
+		if (folk.ai === "flee") {
+			mx = -ux;
+			my = -uy;
+		} else if (ranged) {
+			const horizontal = Math.abs(adx) >= Math.abs(ady);
+			const side = horizontal ? Math.abs(ady) : Math.abs(adx);
+			const along = horizontal ? Math.abs(adx) : Math.abs(ady);
+			const reach = folk.cast === "yellow" ? 5.4 : 4.2;
+			const aligned = side < .62;
+			const inReach = along > .85 && along < reach;
+			if (!(aligned && inReach) || folk.firing > 0 || folk.ball > 0) {
+				mx = Math.sign(adx) || 0;
+				my = Math.sign(ady) || 0;
+				if (!aligned) {
+					if (horizontal) mx *= .4;
+					else my *= .4;
+				}
+				if (folk.firing > 0 || folk.ball > 0) {
+					mx = 0;
+					my = 0;
+				}
+			} else if (folk.atkCd <= 0) {
+				folk.face = horizontal ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+				if (folk.cast === "yellow") {
+					launchFolkBall(folk, .08, land, cols, rows);
+					folk.atk = .28;
+					folk.atkCd = 1.05;
+				} else {
+					folk.firing = .52;
+					folk.beamLen = Math.min(.46, (along + 1.35) / Math.max(cols, rows));
+					folk.beamTravel = 0;
+					folk.beamHit = false;
+					folk.beamDmg = .085;
+					folk.atk = .42;
+					folk.atkCd = 1.15;
+					hear(land, "ki-beam");
+				}
+			}
+		} else if (distTiles > 1.05) {
+			mx = ux;
+			my = uy;
+		} else if (folk.atkCd <= 0) {
+			folk.face = Math.abs(adx) > Math.abs(ady) ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+			if (mind && folk.role !== "farmer" && folk.cast !== "yellow" && folk.cast !== "blue") {
+				folk.atk = .34;
+				folk.atkCd = 1.05;
+				const px = Math.min(.98, Math.max(.02, land.x + dx / dist * .08));
+				const py = Math.min(.98, Math.max(.02, land.y + dy / dist * .08));
+				if (!solid(land, px, py)) {
+					land.x = px;
+					land.y = py;
+				}
+				nick(land, .045);
+			} else {
+				folk.atk = .32;
+				folk.atkCd = .72;
+				nick(land, .055);
+			}
+		}
+		if (mx === 0 && my === 0) {
+			if (folk.ai === "fight" && folk.firing <= 0 && folk.ball <= 0) folk.face = Math.abs(adx) > Math.abs(ady) ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+			continue;
+		}
+		const speed = (folk.ai === "flee" ? 2.4 : ranged ? 2.15 : 2.35) * dt;
+		const nx = folk.x + mx * speed / cols;
+		const ny = folk.y + my * speed / rows;
+		let moved = false;
+		if (!solid(land, nx, ny)) {
+			folk.x = nx;
+			folk.y = ny;
+			moved = true;
+		} else if (!solid(land, nx, folk.y)) {
+			folk.x = nx;
+			moved = true;
+		} else if (!solid(land, folk.x, ny)) {
+			folk.y = ny;
+			moved = true;
+		} else {
+			const sx = folk.x - my * speed / cols;
+			const sy = folk.y + mx * speed / rows;
+			if (!solid(land, sx, sy)) {
+				folk.x = sx;
+				folk.y = sy;
+				moved = true;
+			}
+		}
+		if (moved) {
+			folk.gait = true;
+			folk.step += dt;
+			stampSand(land, folk.x, folk.y, folk.face, folk.id, false);
+			if (Math.abs(mx) > Math.abs(my)) folk.face = mx < 0 ? 1 : 2;
+			else if (my) folk.face = my < 0 ? 3 : 0;
+		}
+	}
+	for (const folk of folks) {
+		if (!folk.ride || folk.hp <= 0) continue;
+		const mount = folks.find((other) => other.id === folk.ride && other.hp > 0);
+		if (!mount) continue;
+		folk.x = mount.x;
+		folk.y = mount.y;
+		folk.face = mount.face;
+		folk.step = mount.step;
+	}
+	folks = folks.filter((folk) => folk.hp > 0 || folk.numT > 0 || (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee));
+	if (land.warFlee && !folks.some((folk) => (folk.camp === "vant" || folk.camp === "siege") && folk.hp > 0)) {
+		land.warFlee = false;
+		folkKey = "";
+	}
+	noticeGod(land);
+}
+var godGreeted = false;
+function noticeGod(land) {
+	if (godGreeted || land.godLine) return;
+	if (land.dropping || land.med > 0 || land.rite) return;
+	if (land.veilPhase && land.veilPhase !== "in") return;
+	if ((land.veil || 0) > 0.4) return;
+	const { cols, rows } = metrics(land.zone);
+	for (const folk of folks) {
+		if (folk.role !== "god" || folk.hp <= 0 || folk.camp === "siege") continue;
+		const dist = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
+		if (dist > 8.5) continue;
+		godGreeted = true;
+		land.godLine = "You… you seem familiar…";
+		return;
+	}
+}
+function hear(land, name) {
+	if (!land || land.preview || !name) return;
+	if (!land.cues) land.cues = [];
+	land.cues.push(name);
+}
+function launchBall(land, kind) {
+	const speed = .72;
+	let vx = 0;
+	let vy = 0;
+	if (land.face === 1) vx = -.72;
+	else if (land.face === 2) vx = speed;
+	else if (land.face === 3) vy = -.72;
+	else vy = speed;
+	const reachX = CHAR * .42;
+	const handY = CHAR * .8;
+	if (land.face === 1) {
+		land.bx = land.x - reachX;
+		land.by = land.y - handY;
+	} else if (land.face === 2) {
+		land.bx = land.x + reachX;
+		land.by = land.y - handY;
+	} else if (land.face === 3) {
+		land.bx = land.x - CHAR * .12;
+		land.by = land.y - CHAR * .86;
+	} else {
+		land.bx = land.x - CHAR * .16;
+		land.by = land.y - CHAR * .78;
+	}
+	land.ballKind = kind === "fire" ? "fire" : kind === "ice" ? "ice" : "ki";
+	const pace = land.ballKind === "fire" ? .8 : land.ballKind === "ice" ? 2.2 : 1;
+	land.bvx = vx * pace;
+	land.bvy = vy * pace;
+	land.ball = land.ballKind === "fire" ? .7 : land.ballKind === "ice" ? .42 : 1.15;
+	land.shot = .36;
+	land.swing += 1;
+}
+function stepShock(land, dt) {
+	land.shock += dt;
+	const dur = .95;
+	if (land.rite) {
+		if (land.shock > dur + .04) land.shock = 0;
+		return;
+	}
+	const t = Math.min(1, land.shock / dur);
+	const radius = .35 + t * 7.4;
+	const band = 1.2;
+	const { cols, rows } = metrics(land.zone);
+	const push = (land.art || "push") === "push";
+	const art = land.art || "push";
+	const amount = art === "fire" ? 22 : push ? 18 : 64;
+	const hitId = land.swing;
+	for (const folk of folks) {
+		if (folk.hp <= 0 || folk.shockHit === hitId) continue;
+		const dx = (folk.x - land.x) * cols;
+		const dy = (folk.y - land.y) * rows;
+		const dist = Math.hypot(dx, dy) || .001;
+		if (dist > radius || dist < radius - band) continue;
+		folk.shockHit = hitId;
+		hurtFolk(folk, land, amount);
+		if (art === "fire") igniteFolk(folk, 6);
+		const speed = push ? 13 : 3.4;
+		folk.kx = dx / dist * speed;
+		folk.ky = dy / dist * speed;
+	}
+	for (const p of props) {
+		if (p.hp <= 0 || p.hpNow <= 0 || p.shockHit === hitId) continue;
+		const cx = (p.c + p.cw / 2) / cols;
+		const cy = (p.r + p.ch / 2) / rows;
+		const dx = (cx - land.x) * cols;
+		const dy = (cy - land.y) * rows;
+		const dist = Math.hypot(dx, dy) || .001;
+		if (dist > radius || dist < radius - band) continue;
+		p.shockHit = hitId;
+		hurtProp(land, p, amount);
+		if (art === "fire") igniteProp(p, land.kit);
+	}
+	if (land.shock > dur + .04) land.shock = 0;
+}
+function startPunch(land) {
+	land.kick = 0;
+	land.lungeLeft = 0;
+	land.jabDur = 0.22;
+	land.jab = 0.22;
+	land.guard = 0;
+	land.hitDmg = 9 + Math.floor(Math.random() * 6);
+	land.swing += 1;
+}
+function startKick(land) {
+	land.kick = 1;
+	land.lungeLeft = 0.58;
+	land.jabDur = 0.32;
+	land.jab = 0.32;
+	land.guard = 0;
+	land.hitDmg = 16 + Math.floor(Math.random() * 7);
+	land.swing += 1;
+}
+function stepLunge(land, dt) {
+	if (!(land.lungeLeft > 0)) return;
+	const { cols, rows } = metrics(land.zone);
+	const step = Math.min(land.lungeLeft, dt * 6.2);
+	land.lungeLeft -= step;
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
+	const nx = land.x + dc * step / cols;
+	const ny = land.y + dr * step / rows;
+	const flying = land.gear === "fly" || land.skim;
+	if (openWalk(land, nx, ny, flying)) {
+		land.x = nx;
+		land.y = ny;
+	} else if (dc && openWalk(land, nx, land.y, flying)) land.x = nx;
+	else if (dr && openWalk(land, land.x, ny, flying)) land.y = ny;
+	else land.lungeLeft = 0;
+	land.x = Math.min(0.999, Math.max(0.0008, land.x));
+	land.y = Math.min(0.999, Math.max(0.0008, land.y));
+}
+function holster(land, keepCharge) {
+	land.firing = 0;
+	land.fireBeam = false;
+	land.iceBeam = false;
+	if (keepCharge) return;
+	land.powering = false;
+	land.powerStill = false;
+	land.powerHeld = 0;
+	land.charge = 0;
+	land.charging = false;
+}
+export function stepLand(land, ax, ay, melee, energy, dt, attack) {
+	if (!land.on) {
+		holster(land, false);
+		land.strike = false;
+		land.attackT = 0;
+		land.meleeT = 0;
+		land.winding = false;
+		return;
+	}
+	land.stepDt = dt;
+	land.clock += dt;
+	tickRuins(land.year || 0);
+	ensureProps(land);
+	for (const prop of props) {
+		if (prop.hurt > 0) prop.hurt = Math.max(0, prop.hurt - dt);
+		if (prop.numT > 0) prop.numT = Math.max(0, prop.numT - dt);
+		if (builtOfStone(prop, land.kit)) prop.burn = 0;
+		else if (prop.burn > 0) prop.burn = Math.max(0, prop.burn - dt);
+	}
+	mendAtSpire(land, dt);
+	if (land.downed) {
+		land.posing = false;
+		holster(land, false);
+		land.attackT = 0;
+		land.meleeT = 0;
+		land.winding = false;
+		land.dropping = false;
+		land.hp = 0;
+		stepFolks(land, dt);
+		return;
+	}
+	if (land.shockCd > 0) land.shockCd = Math.max(0, land.shockCd - dt);
+	if (land.quake > 0) land.quake = Math.max(0, land.quake - dt);
+	if (land.shock > 0) stepShock(land, dt);
+	if (land.intro === "alert") {
+		land.posing = true;
+		holster(land, false);
+		land.attackT = 0;
+		land.meleeT = 0;
+		land.winding = false;
+		stepFolks(land, dt);
+		return;
+	}
+	if (land.med > 0 && land.rite !== "charge" && land.rite !== "burst") {
+		if (land.intro === "years" && land.med >= 3.05) land.med = 3.1;
+		else land.med += dt;
+	}
+	if (land.rite === "wait" && land.med >= 4.95) {
+		land.med = 5.2;
+		land.rite = "ring";
+		land.riteT = 0;
+		land.posing = true;
+		if (land.riteArt) {
+			land.art = land.riteArt;
+			heroArt = land.riteArt;
+		}
+	}
+	if (land.rite === "ring" || land.rite === "charge" || land.rite === "burst") {
+		land.riteT += dt;
+		if (land.rite === "ring") {
+			land.med = 5.2;
+			land.posing = true;
+			land.powering = false;
+			if (land.riteT >= 2.7) {
+				land.rite = "charge";
+				land.riteT = 0;
+				land.med = 0;
+				land.posing = false;
+				land.powering = true;
+				land.powerStill = true;
+				land.energy = 0;
+				land.energyFilled = false;
+			}
+		} else if (land.rite === "charge") {
+			land.med = 0;
+			land.posing = false;
+			land.powering = true;
+			land.powerStill = true;
+			land.energy = Math.min(1, land.riteT / 3);
+			if (land.riteT >= 3) {
+				land.rite = "burst";
+				land.riteT = 0;
+				land.powering = false;
+				land.powerStill = false;
+				land.energy = 1;
+				land.energyFilled = true;
+				land.stance = 1.3;
+				land.shock = .001;
+				land.swing += 1;
+			}
+		} else if (land.riteT >= 1.2) {
+			land.rite = "";
+			land.riteT = 0;
+			land.stance = 0;
+			land.posing = false;
+			land.med = 0;
+			land.powering = false;
+			land.powerStill = false;
+			land.shock = 0;
+			land.riteClear = true;
+		}
+		holster(land, land.rite === "charge");
+		stepFolks(land, dt);
+		return;
+	}
+	if (land.veilPhase) {
+		const fast = land.veilFast !== false;
+		if (land.veilPhase === "out") {
+			land.veil = Math.min(1, (land.veil || 0) + dt * (fast ? 9 : 4.8));
+			if (land.veil >= 1 && land.veilGo) {
+				enter(land, land.veilGo.zone, land.veilGo.x, land.veilGo.y);
+				land.door = land.veilGo.door;
+				land.veilGo = null;
+				if (fast) land.veilPhase = "in";
+				else {
+					land.veilPhase = "hold";
+					land.veilHold = 0.12;
+				}
+			}
+		} else if (land.veilPhase === "hold") {
+			land.veil = 1;
+			land.veilHold = (land.veilHold || 0) - dt;
+			if (land.veilHold <= 0) land.veilPhase = "in";
+		} else {
+			land.veil = Math.max(0, (land.veil || 0) - dt * (fast ? 6 : 3.6));
+			if (land.veil <= 0) {
+				land.veil = 0;
+				land.veilPhase = "";
+			}
+		}
+		land.meleeT = 0;
+		land.winding = false;
+		holster(land, false);
+		stepFolks(land, dt);
+		return;
+	}
+	if (land.med > 0) {
+		land.meleeT = 0;
+		land.winding = false;
+		holster(land, false);
+		stepFolks(land, dt);
+		return;
+	}
+	stepFolks(land, dt);
+	if (land.jab > 0) {
+		if (land.kick) stepLunge(land, dt);
+		land.jab = Math.max(0, land.jab - dt);
+		if (land.jab === 0) {
+			land.guard = 3;
+			land.kick = 0;
+			land.lungeLeft = 0;
+		}
+	} else if (land.guard > 0) land.guard = Math.max(0, land.guard - dt);
+	if (land.firing > 0) {
+		land.firing = Math.max(0, land.firing - dt);
+		land.beamTravel = Math.min(1, land.beamTravel + dt * (land.fireBeam ? 2.6 : 1.7));
+		if (land.firing === 0) {
+			land.fireBeam = false;
+			land.iceBeam = false;
+		}
+	}
+	if (land.shot > 0) land.shot = Math.max(0, land.shot - dt);
+	if (land.ball > 0) {
+		land.ball -= dt;
+		land.bx += land.bvx * dt;
+		land.by += land.bvy * dt;
+		if (land.ball <= 0 || land.bx < -.02 || land.bx > 1.02 || land.by < -.02 || land.by > 1.02) land.ball = 0;
+	}
+	let moving = false;
+	const aloft = land.gear === "fly" || land.pose === "hover" || land.skim;
+	if (!aloft) {
+		const dry = pullDry(land, land.x, land.y);
+		if (dry) {
+			land.x = dry.x;
+			land.y = dry.y;
+			land.skim = false;
+		}
+	}
+	if (Math.hypot(ax, ay) <= .16 && (melee || energy || land.jab > 0 || land.firing > 0 || land.charging)) aimMark(land);
+	if (land.dropping) {
+		if (!land.dropWait) {
+			land.dropT += dt;
+			if (land.dropT >= 4.15) land.dropping = false;
+		}
+	} else if (land.firing > 0 || land.shot > 0) moving = false;
+	else if (attack && land.jab <= 0 && (land.stance <= 0 || (land.art || "push") === "fire")) {
+		land.strike = false;
+		land.stance = 0;
+		land.attackT = (land.attackT || 0) + dt;
+		land.charging = (land.attackT || 0) >= .12;
+		land.pushTap = false;
+		moving = false;
+	} else if ((land.attackT || 0) > 0) {
+		const held = land.attackT;
+		land.attackT = 0;
+		land.charging = false;
+		land.strike = false;
+		const art = land.art || "push";
+		const rank = energyRank(land.energy);
+		const charged = held >= .32;
+		const power = Math.max(0, Math.min(1, (held - .32) / 1.05));
+		if (art === "push") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.firing = charged ? .42 : .24;
+			land.beamLen = (charged ? .06 + power * .16 : .045) * rank.range;
+			land.hitDmg = Math.round((charged ? 8 + power * 22 : 4) * rank.dmg);
+			land.pushTap = !charged;
+			land.beamTravel = 0;
+			land.swing += 1;
+			hear(land, charged ? "push-heavy" : "push");
+		} else if (art === "fire" && charged) {
+			land.pushTap = false;
+			land.fireBeam = true;
+			land.iceBeam = false;
+			land.firing = 1.65;
+			const energy = Math.max(0, Math.min(1, land.energy || 0));
+			land.flameMul = 0.22 + 0.78 * energy * power;
+			land.beamLen = 0.51 * land.flameMul;
+			land.hitDmg = Math.round((12 + power * 16) * rank.dmg);
+			land.beamTravel = 0.12;
+			land.swing += 1;
+			hear(land, "flame");
+		} else if (art === "fire") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.pushTap = false;
+			land.hitDmg = Math.round(7 * rank.dmg);
+			launchBall(land, "fire");
+			land.ball *= rank.range;
+			hear(land, "fire");
+		} else if (art === "ice" && charged) {
+			land.fireBeam = false;
+			land.iceBeam = true;
+			land.pushTap = false;
+			land.firing = .48;
+			land.beamLen = (.62 + power * .45) * Math.max(1.6, rank.range);
+			land.hitDmg = Math.round((10 + power * 18) * rank.dmg);
+			land.beamTravel = .86;
+			land.swing += 1;
+			hear(land, "ice-beam");
+		} else if (art === "ice") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.pushTap = false;
+			land.hitDmg = Math.round(7 * rank.dmg);
+			launchBall(land, "ice");
+			land.ball *= rank.range;
+			hear(land, "ice");
+		} else if (charged) {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.pushTap = false;
+			land.firing = .5;
+			land.beamLen = (.14 + power * .12) * rank.range;
+			land.hitDmg = Math.round(dmg() * rank.dmg * (1 + power));
+			land.beamTravel = 0;
+			land.swing += 1;
+			hear(land, "ki-beam");
+		} else {
+			land.fireBeam = false;
+			land.hitDmg = Math.round(dmg() * rank.dmg);
+			land.pushTap = false;
+			launchBall(land);
+			land.ball *= rank.range;
+			hear(land, "ki");
+		}
+		moving = false;
+	} else if (land.strike && !land.powering && land.stance <= 0 && land.jab <= 0) {
+		land.strike = false;
+		const art = land.art || "push";
+		const rank = energyRank(land.energy);
+		if (art === "push") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.firing = .26;
+			land.beamLen = .05 * rank.range;
+			land.hitDmg = Math.round(4 * rank.dmg);
+			land.pushTap = true;
+			land.beamTravel = 0;
+			land.swing += 1;
+			hear(land, "push");
+		} else if (art === "fire") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.hitDmg = Math.round(7 * rank.dmg);
+			land.pushTap = false;
+			launchBall(land, "fire");
+			land.ball *= rank.range;
+			hear(land, "fire");
+		} else if (art === "ice") {
+			land.fireBeam = false;
+			land.iceBeam = false;
+			land.hitDmg = Math.round(7 * rank.dmg);
+			land.pushTap = false;
+			launchBall(land, "ice");
+			land.ball *= rank.range;
+			hear(land, "ice");
+		} else {
+			land.fireBeam = false;
+			land.hitDmg = Math.round(dmg() * rank.dmg);
+			land.pushTap = false;
+			launchBall(land);
+			land.ball *= rank.range;
+			hear(land, "ki");
+		}
+		moving = false;
+	} else if (energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0) {
+		land.strike = false;
+		land.charge = Math.min(12, land.charge + dt);
+		if (land.charge >= TAP) {
+			land.powering = true;
+			land.powerHeld = (land.powerHeld || 0) + dt;
+			const before = land.energy || 0;
+			land.energy = Math.min(1, before + dt / 10);
+			if (before < 1 && land.energy >= 1) land.energyFilled = true;
+			land.powerStill = Math.hypot(ax, ay) <= .16;
+		} else land.powerStill = false;
+		moving = true;
+	} else if (land.charge > 0) {
+		land.strike = false;
+		if (land.powering) {
+			land.stance = 1.2;
+			const full = (land.energy || 0) >= .999;
+			const earned = !!land.energyFilled || (land.powerHeld || 0) >= 1.2;
+			if (full && earned && (land.shockCd || 0) <= 0) {
+				land.shock = .001;
+				land.quake = .9;
+				land.shockCd = 3.4;
+				land.swing += 1;
+			}
+			land.energyFilled = false;
+			land.powering = false;
+			land.powerStill = false;
+			land.powerHeld = 0;
+			land.charging = false;
+			land.charge = 0;
+		} else {
+			land.charging = false;
+			land.powerStill = false;
+			land.charge = 0;
+		}
+	} else if (land.stance > 0) {
+		land.stance = Math.max(0, land.stance - dt);
+		if (Math.hypot(ax, ay) > .22) land.stance = 0;
+	} else if (melee && land.jab <= 0) {
+		land.meleeT = (land.meleeT || 0) + dt;
+		land.winding = land.meleeT >= 0.1;
+		if (Math.hypot(ax, ay) > 0.2) {
+			if (Math.abs(ax) > Math.abs(ay)) land.face = ax < 0 ? 1 : 2;
+			else land.face = ay > 0 ? 3 : 0;
+			if (Math.abs(ax) > 0.12) land.side = ax < 0 ? -1 : 1;
+		}
+		moving = false;
+	} else if ((land.meleeT || 0) > 0 && land.jab <= 0) {
+		const held = land.meleeT;
+		land.meleeT = 0;
+		land.winding = false;
+		if (held >= 0.32) startKick(land);
+		else startPunch(land);
+		moving = false;
+	} else {
+		moving = land.jab <= 0;
+	}
+	land.meleeHeld = melee;
+	if (moving) {
+		const sp = Math.hypot(ax, ay);
+		const { cols, rows } = metrics(land.zone);
+		if (sp > .16) {
+			land.guard = 0;
+			land.rush = Math.min(9, (land.rush || 0) + dt);
+			const rush = land.rush;
+			const wasFly = land.gear === "fly";
+			land.gear = rush >= 2 ? "fly" : "walk";
+			if (!wasFly && land.gear === "fly") land.boom = .4;
+			land.pose = land.gear;
+			const flying = land.gear === "fly" || land.skim;
+			const pace = land.gear === "fly" ? 7.1 : 2.5;
+			const nx = land.x + ax * pace * dt / cols;
+			const ny = land.y - ay * pace * dt / rows;
+			if (openWalk(land, nx, ny, flying)) {
+				land.x = nx;
+				land.y = ny;
+			} else if (openWalk(land, nx, land.y, flying)) land.x = nx;
+			else if (openWalk(land, land.x, ny, flying)) land.y = ny;
+			land.x = Math.min(0.999, Math.max(0.0008, land.x));
+			land.y = Math.min(0.999, Math.max(0.0008, land.y));
+			land.skim = (land.gear === "fly" || land.skim) && overWater(land, land.x, land.y);
+			if (land.skim) {
+				land.gear = "fly";
+				land.pose = "fly";
+			}
+			if (land.gear === "walk") stampSand(land, land.x, land.y, land.face, "one", false);
+			land.anim += dt;
+			const stepEvery = land.gear === "fly" ? .12 : .46;
+			if (land.anim >= stepEvery) {
+				land.anim = 0;
+				land.step = (land.step + 1) % 4;
+			}
+			if (Math.abs(ax) > Math.abs(ay)) land.face = ax < 0 ? 1 : 2;
+			else land.face = ay > 0 ? 3 : 0;
+			if (Math.abs(ax) > .12) land.side = ax < 0 ? -1 : 1;
+			door(land);
+		} else if (land.skim || overWater(land, land.x, land.y)) {
+			land.skim = true;
+			land.gear = "fly";
+			land.pose = "hover";
+			land.rush = Math.max(5, land.rush || 0);
+			land.step = 0;
+			land.anim = 0;
+		} else {
+			land.skim = false;
+			land.rush = 0;
+			land.gear = "walk";
+			land.pose = "walk";
+			land.step = 0;
+			land.anim = 0;
+			door(land);
+		}
+	}
+	const here = metrics(land.zone);
+	land.seat = land.med <= 0 && !land.accursed && seatHere(land.zone, Math.floor(land.x * here.cols), Math.floor(land.y * here.rows)) && !broken.has(`${land.place}:sanctuary:seat-arch`);
+	if (land.ouchT > 0) land.ouchT = Math.max(0, land.ouchT - dt);
+	if (!land.dropping) strike(land);
+	if (land.boom > 0) land.boom = Math.max(0, land.boom - dt);
+	stepWake(land, dt);
+	stepMotes(land, dt);
+	stepPrints(dt);
+	meltFire(land);
+}
+var tintCache = /* @__PURE__ */ new Map();
+var TWIN_RGB = [
+	[220, 48, 48],
+	[48, 120, 255],
+	[236, 240, 248],
+	[48, 200, 90]
+];
+function twinRgb(place) {
+	let h = 2166136261;
+	const s = String(place || "world");
+	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+	return TWIN_RGB[(h >>> 0) % TWIN_RGB.length];
+}
+function spanOf(img, height) {
+	const size = bitmapSize(img);
+	if (!size || !size[1]) return height * .5;
+	return height * (size[0] / size[1]);
+}
+function bitmapSize(img) {
+	if (!img) return null;
+	if (typeof HTMLCanvasElement !== "undefined" && img instanceof HTMLCanvasElement) {
+		if (img.width < 2 || img.height < 2) return null;
+		return [img.width, img.height];
+	}
+	if (!img.complete || img.naturalWidth < 2) return null;
+	return [img.naturalWidth, img.naturalHeight];
+}
+const STAGE_BODY = 340;
+const STAGE_H = 496;
+const STAGE_FOOT = 490;
+var stageMemo = /* @__PURE__ */ new WeakMap();
+var stageSeq = 1;
+function stageOne(img) {
+	if (!ready(img) || typeof document === "undefined") return img;
+	if (img._stageId) return img;
+	const hit = stageMemo.get(img);
+	if (hit) return hit;
+	const size = bitmapSize(img);
+	if (!size) return img;
+	try {
+		const sampleH = 96;
+		const sampleScale = sampleH / size[1];
+		const sampleW = Math.max(1, Math.round(size[0] * sampleScale));
+		const sample = document.createElement("canvas");
+		sample.width = sampleW;
+		sample.height = sampleH;
+		const sg = sample.getContext("2d", { willReadFrequently: true });
+		if (!sg) return img;
+		sg.drawImage(img, 0, 0, sampleW, sampleH);
+		const data = sg.getImageData(0, 0, sampleW, sampleH);
+		const px = data.data;
+		let y1 = -1;
+		let top = sampleH;
+		let minX = sampleW;
+		let maxX = 0;
+		for (let y = 0; y < sampleH; y++) {
+			for (let x = 0; x < sampleW; x++) {
+				if (px[(y * sampleW + x) * 4 + 3] <= 24) continue;
+				if (y < top) top = y;
+				if (y > y1) y1 = y;
+				if (x < minX) minX = x;
+				if (x > maxX) maxX = x;
+			}
+		}
+		if (y1 < 0) {
+			stageMemo.set(img, img);
+			return img;
+		}
+		let footSum = 0;
+		let footN = 0;
+		for (let y = Math.max(0, y1 - 2); y <= y1; y++) {
+			for (let x = 0; x < sampleW; x++) {
+				if (px[(y * sampleW + x) * 4 + 3] <= 24) continue;
+				footSum += x;
+				footN++;
+			}
+		}
+		const fx = footN ? footSum / footN : sampleW / 2;
+		const span = Math.max(1, y1 - top);
+		const reach = Math.max(2, span * 0.16);
+		let hy = y1;
+		for (let y = 0; y <= y1; y++) {
+			let found = false;
+			for (let x = 0; x < sampleW; x++) {
+				if (Math.abs(x - fx) >= reach) continue;
+				if (px[(y * sampleW + x) * 4 + 3] > 24) {
+					hy = y;
+					found = true;
+					break;
+				}
+			}
+			if (found) break;
+		}
+		const body = Math.max(1, (y1 - hy) / sampleScale);
+		const drawScale = STAGE_BODY / body;
+		const origFootX = fx / sampleScale;
+		const origFootY = y1 / sampleScale;
+		const left = (fx - minX) / sampleScale * drawScale;
+		const right = (maxX - fx) / sampleScale * drawScale;
+		const half = Math.min(420, Math.max(left, right) + 8);
+		const W = Math.max(32, Math.ceil(half * 2));
+		const canvas = document.createElement("canvas");
+		canvas.width = W;
+		canvas.height = STAGE_H;
+		const cg = canvas.getContext("2d", { willReadFrequently: true });
+		if (!cg) return img;
+		cg.imageSmoothingEnabled = size[1] > 520;
+		const ox = Math.round(W / 2 - origFootX * drawScale);
+		const oy = Math.round(STAGE_FOOT - origFootY * drawScale);
+		cg.drawImage(img, ox, oy, Math.max(1, Math.ceil(size[0] * drawScale)), Math.max(1, Math.ceil(size[1] * drawScale)));
+		const out = cg.getImageData(0, 0, W, STAGE_H);
+		const sp = out.data;
+		for (let i = 0; i < sp.length; i += 4) {
+			if (sp[i + 3] < 16) continue;
+			const r = sp[i];
+			const g0 = sp[i + 1];
+			const b = sp[i + 2];
+			const lum = r * 0.3 + g0 * 0.5 + b * 0.2;
+			const mx = Math.max(r, g0, b);
+			const mn = Math.min(r, g0, b);
+			if (mx - mn > 48 && lum > 70) continue;
+			sp[i] = lum * 0.77;
+			sp[i + 1] = lum;
+			sp[i + 2] = lum * 1.36;
+		}
+		cg.putImageData(out, 0, 0);
+		canvas._stageId = `${img.src || "one"}:${size[0]}x${size[1]}:${stageSeq++}`;
+		stageMemo.set(img, canvas);
+		return canvas;
+	} catch {
+		stageMemo.set(img, img);
+		return img;
+	}
+}
+/** Recolor The One's live sprites. Seven-star arena twins read these same frames, so a new One pose shows up on them too. */
+function tintOne(img, place) {
+	const size = bitmapSize(img);
+	if (!size || typeof document === "undefined") return img;
+	const stageId = img && img._stageId ? img._stageId : "";
+	if (typeof HTMLCanvasElement !== "undefined" && img instanceof HTMLCanvasElement && !stageId) return img;
+	const rgb = twinRgb(place);
+	const srcKey = stageId || (img && img.src) || "";
+	const key = `${srcKey}|${size[0]}x${size[1]}|${rgb[0]},${rgb[1]},${rgb[2]}`;
+	const cached = tintCache.get(key);
+	if (cached) return cached;
+	const c = document.createElement("canvas");
+	c.width = size[0];
+	c.height = size[1];
+	const g = c.getContext("2d", { willReadFrequently: true });
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	const data = g.getImageData(0, 0, c.width, c.height);
+	const px = data.data;
+	const white = rgb[0] > 200 && rgb[1] > 200 && rgb[2] > 200;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 12) continue;
+		const l = px[i] * .299 + px[i + 1] * .587 + px[i + 2] * .114;
+		if (l > 196) continue;
+		const shade = white ? Math.min(1, l / 255 * .35 + .78) : Math.min(1, l / 255 * 1.7 + .22);
+		px[i] = rgb[0] * shade;
+		px[i + 1] = rgb[1] * shade;
+		px[i + 2] = rgb[2] * shade;
+	}
+	g.putImageData(data, 0, 0);
+	tintCache.set(key, c);
+	return c;
+}
+function farmerImg(kit, face) {
+	if (kit > 8) return null;
+	const dir = ["down", "left", "right", "up"][face] || "down";
+	const img = pic(`/land/farmers/${kit}/${dir}.png`);
+	if (ready(img)) return img;
+	if (kit === 1) {
+		const alt = pic(`/land/farmers/0/${dir}.png`);
+		if (ready(alt)) return alt;
+	}
+	return null;
+}
+function beastImg(kit, beast, face) {
+	if (kit > 8) kit = 2 + (kit % 7);
+	const front = face === 0 || face === 3;
+	if (kit <= 1) {
+		const name = beast === "mount" ? front ? "horse-front" : "horse-side" : front ? "dog-front" : "dog-side";
+		const img = pic(`/land/beasts/${kit}/${name}.png?v=face`);
+		if (ready(img)) return img;
+		const alt = pic(`/land/beasts/0/${name}.png?v=face`);
+		return ready(alt) ? alt : null;
+	}
+	const name = beast === "prowl" ? front ? "mean-front" : "mean-side" : front ? "kind-front" : "kind-side";
+	const img = pic(`/land/beasts/${kit}/${name}.png?v=face`);
+	return ready(img) ? img : null;
+}
+function drawLoot(ctx, item) {
+	const taken = !!item.p.taken;
+	const kind = item.p.kind;
+	const x = item.cx;
+	const y = item.foot;
+	const gold = taken ? "#8d7350" : "#e8c56a";
+	const deep = taken ? "#4a3a28" : "#8a5a18";
+	const shine = taken ? "#cbb892" : "#fff1c4";
+	ctx.save();
+	ctx.fillStyle = "rgba(0,0,0,0.35)";
+	ctx.beginPath();
+	ctx.ellipse(x, y - 2, TILE * 0.32, TILE * 0.1, 0, 0, Math.PI * 2);
+	ctx.fill();
+	if (kind === "sarcophagus") {
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.28, y - TILE * 1.05, TILE * 0.56, TILE * 0.92);
+		ctx.fillStyle = gold;
+		ctx.fillRect(x - TILE * 0.24, y - TILE * 1.0, TILE * 0.48, TILE * 0.82);
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.16, y - TILE * 0.86, TILE * 0.32, TILE * 0.16);
+		ctx.fillStyle = shine;
+		ctx.fillRect(x - TILE * 0.04, y - TILE * 0.72, TILE * 0.08, TILE * 0.28);
+	} else if (kind === "pottery") {
+		ctx.fillStyle = gold;
+		ctx.beginPath();
+		ctx.ellipse(x, y - TILE * 0.38, TILE * 0.2, TILE * 0.28, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.07, y - TILE * 0.72, TILE * 0.14, TILE * 0.16);
+		ctx.fillStyle = shine;
+		ctx.beginPath();
+		ctx.ellipse(x - TILE * 0.05, y - TILE * 0.46, TILE * 0.05, TILE * 0.1, 0, 0, Math.PI * 2);
+		ctx.fill();
+	} else if (kind === "chest") {
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.32, y - TILE * 0.62, TILE * 0.64, TILE * 0.46);
+		ctx.fillStyle = gold;
+		ctx.fillRect(x - TILE * 0.28, y - TILE * 0.72, TILE * 0.56, TILE * 0.22);
+		ctx.fillRect(x - TILE * 0.28, y - TILE * 0.46, TILE * 0.56, TILE * 0.26);
+		ctx.fillStyle = shine;
+		ctx.beginPath();
+		ctx.arc(x, y - TILE * 0.4, TILE * 0.06, 0, Math.PI * 2);
+		ctx.fill();
+		if (!taken) {
+			ctx.globalAlpha = 0.35;
+			ctx.fillStyle = "#fff6d0";
+			ctx.beginPath();
+			ctx.arc(x, y - TILE * 0.5, TILE * 0.34, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	} else {
+		ctx.fillStyle = gold;
+		ctx.beginPath();
+		ctx.moveTo(x, y - TILE * 0.95);
+		ctx.lineTo(x + TILE * 0.22, y - TILE * 0.22);
+		ctx.lineTo(x - TILE * 0.22, y - TILE * 0.22);
+		ctx.closePath();
+		ctx.fill();
+		ctx.fillStyle = shine;
+		ctx.fillRect(x - TILE * 0.04, y - TILE * 0.7, TILE * 0.08, TILE * 0.22);
+	}
+	ctx.restore();
+}
+function paintCrop(ctx, kit, item) {
+	const colors = ["#c6a24a", "#d7c27a", "#c9b7e2", "#3faf62", "#d7e7f2", "#e0a84a", "#cbb89a", "#3aa0c8", "#d2643a"];
+	ctx.fillStyle = colors[kit] || "#7d9a45";
+	const bh = item.p.kind === "crop-bush" ? TILE * .55 : item.p.kind === "crop-tree" ? TILE * 1.35 : TILE * .95;
+	ctx.fillRect(item.cx - TILE * .16, item.foot - bh, TILE * .32, bh);
+}
+var CREW_RGB = [
+	[232, 210, 160],
+	[70, 130, 220],
+	[200, 214, 228],
+	[110, 150, 80],
+	[180, 220, 235],
+	[210, 160, 70],
+	[186, 100, 64],
+	[50, 160, 168],
+	[186, 64, 48]
+];
+function tintCrew(img, kit) {
+	const size = bitmapSize(img);
+	if (!size || typeof document === "undefined" || !kit) return img;
+	const rgb = CREW_RGB[kit] || CREW_RGB[0];
+	const key = `crew|${img.src}|${kit}`;
+	const cached = tintCache.get(key);
+	if (cached) return cached;
+	const c = document.createElement("canvas");
+	c.width = size[0];
+	c.height = size[1];
+	const g = c.getContext("2d", { willReadFrequently: true });
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	const data = g.getImageData(0, 0, c.width, c.height);
+	const px = data.data;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 16) continue;
+		px[i] = Math.round(px[i] * .62 + rgb[0] * .38);
+		px[i + 1] = Math.round(px[i + 1] * .62 + rgb[1] * .38);
+		px[i + 2] = Math.round(px[i + 2] * .62 + rgb[2] * .38);
+	}
+	g.putImageData(data, 0, 0);
+	tintCache.set(key, c);
+	return c;
+}
+function crewSpecies(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	if (n <= 8) return n;
+	return archKit(n);
+}
+function crewFile(species, role, dir) {
+	if (role === "astronaut") return [`/land/crew/${species}/astronaut-${dir}.png?v=head1`, `/land/crew/astronaut-${dir}.png?v=head1`];
+	if (role === "commander") return [`/land/crew/${species}/commander-${dir}.png?v=head1`, `/land/crew/${species}/commander-down.png?v=head1`, "/land/crew/0/commander-down.png?v=head1"];
+	if (role === "chief") return ["/land/crew/chief-down.png?v=head1"];
+	return [`/land/crew/${species}/general-${dir}.png?v=head1`, `/land/crew/0/general-${dir}.png?v=head1`];
+}
+function crewImg(kit, role, face) {
+	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
+	const n = ((kit % 64) + 64) % 64;
+	const species = role === "chief" ? 0 : crewSpecies(n);
+	const roleName = role === "commander" || role === "astronaut" || role === "general" || role === "chief" ? role : "astronaut";
+	const paths = crewFile(species, roleName, dir);
+	if (dir !== "down") paths.push(...crewFile(species, roleName, "down"));
+	let img = null;
+	let used = "down";
+	for (let i = 0; i < paths.length; i++) {
+		const next = pic(paths[i]);
+		if (ready(next)) {
+			img = next;
+			used = paths[i].indexOf("-side") >= 0 ? "side" : paths[i].indexOf("-up") >= 0 ? "up" : "down";
+			break;
+		}
+		if (!img) img = next;
+	}
+	if (img && n !== species && n > 8) {
+		const tinted = tintWorld(img, n);
+		if (tinted) tinted.crewDir = used;
+		return tinted;
+	}
+	if (img) img.crewDir = used;
+	return img;
+}
+var poseCache = /* @__PURE__ */ new Map();
+var BODIES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 17, 21, 22, 26, 45, 46];
+function worldTint(kit) {
+	if (kit <= 1) return 0;
+	return (Math.abs(kit) * 137 + 40) % 360;
+}
+function bodyKit(kit) {
+	if (BODIES.indexOf(kit) >= 0) return kit;
+	return BODIES[Math.abs(kit) % BODIES.length];
+}
+function basketImg(kit, folk) {
+	const sources = [];
+	if (kit <= 1) {
+		if (kinOn(kit, folk.id)) sources.push(`/land/kin/${kit}/f-basket.png?v=bask2`);
+		sources.push(`/land/civ/${kit}/basket.png?v=bask2`, `/land/kin/${kit}/f-basket.png?v=bask2`);
+	} else {
+		sources.push(`/land/peoples/${bodyKit(kit)}/f-basket.png?v=bask2`);
+	}
+	for (let i = 0; i < sources.length; i++) {
+		const img = pic(sources[i]);
+		if (!ready(img)) continue;
+		if (kit > 1 && bodyKit(kit) !== kit) return tintHue(img, worldTint(kit));
+		return img;
+	}
+	return null;
+}
+function peopleSprite(kit, face, gender) {
+	if (kit <= 1) return null;
+	const g = gender === "f" ? "f" : "m";
+	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
+	const key = kit + g + dir;
+	if (poseCache.has(key)) return poseCache.get(key);
+	const own = bodyKit(kit) === kit;
+	const kits = own ? [kit] : [bodyKit(kit)];
+	let pending = false;
+	for (let k = 0; k < kits.length; k++) {
+		const names = [g + "-" + dir, "m-" + dir, g + "-down", "m-down"];
+		for (let i = 0; i < names.length; i++) {
+			const img = pic("/land/peoples/" + kits[k] + "/" + names[i] + ".png?v=folk1");
+			if (ready(img)) {
+				const pose = { img, flip: face === 1 && names[i].slice(-5) === "-side", tint: kits[k] === kit ? 0 : worldTint(kit) };
+				poseCache.set(key, pose);
+				return pose;
+			}
+			if (!img.complete) pending = true;
+		}
+	}
+	if (!pending) poseCache.set(key, null);
+	return null;
+}
+function wear(pose) {
+	if (!pose || !pose.img) return null;
+	return pose.tint ? tintHue(pose.img, pose.tint) : pose.img;
+}
+function monkKneel(kit, folk) {
+	const g = folk && folk.gender === "f" ? "f" : "m";
+	if (kit <= 1 && folk && kinOn(kit, folk.id)) {
+		const kin = pic(`/land/kin/${kit}/monk-kneel.png?v=kneel2`);
+		if (ready(kin)) return kin;
+	}
+	if (kit > 1) {
+		const body = bodyKit(kit);
+		const own = pic(`/land/peoples/${body}/${g}-kneel.png?v=kneel2`);
+		const alt = g === "m" ? null : pic(`/land/peoples/${body}/m-kneel.png?v=kneel2`);
+		const img = ready(own) ? own : alt && ready(alt) ? alt : null;
+		if (!img) return null;
+		return body !== kit ? tintHue(img, worldTint(kit)) : img;
+	}
+	const role = pic(`/land/roles/${kit}/plain/monk-kneel.png?v=head1`);
+	return ready(role) ? role : null;
+}
+function godSprite(id) {
+	if (!id) return null;
+	const img = pic(`/land/gods/${id}.png?v=god1`);
+	return ready(img) ? img : null;
+}
+function kinHash(id) {
+	let h = 2166136261;
+	const s = String(id || "folk");
+	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+	return h >>> 0;
+}
+function kinOn(kit, id) {
+	return (kit === 0 || kit === 1) && (kinHash(id) & 1) === 0;
+}
+function kinImg(kit, role, face, gender) {
+	const g = gender === "f" ? "f" : "m";
+	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
+	const costume = role === "farmer" || role === "elder" || role === "monk" || role === "scientist" || role === "white" || role === "commander" || role === "general" || role === "astronaut";
+	const names = [];
+	if (costume) names.push(`${role}-${dir}`);
+	names.push(`${g}-${dir}`);
+	if (costume) names.push(`${role}-down`);
+	names.push(`${g}-down`, `m-${dir}`, "m-down");
+	const kits = kit === 1 ? [1, 0] : [0];
+	for (let k = 0; k < kits.length; k++) {
+		for (let n = 0; n < names.length; n++) {
+			const img = pic(`/land/kin/${kits[k]}/${names[n]}.png?v=kin1`);
+			if (ready(img)) return { img, flip: face === 1 };
+		}
+	}
+	return null;
+}
+function civOf(kit, face) {
+	const i = kit >= 0 && kit < civDown.length ? kit : (Math.abs(kit) % 9);
+	if (face === 3) return civUp[i];
+	if (face === 1 || face === 2) return civSide[i];
+	return civDown[i];
+}
+function roleImg(kit, era, role, face) {
+	if (kit > 8) return null;
+	if (role !== "elder" && role !== "monk" && role !== "white" && role !== "scientist") return null;
+	const dir = ["down", "left", "right", "up"][face] || "down";
+	const eraName = era === "future" ? "future" : "plain";
+	const first = pic(`/land/roles/${kit}/${eraName}/${role}-${dir}.png?v=head1`);
+	if (ready(first)) return first;
+	const other = eraName === "future" ? "plain" : "future";
+	const second = pic(`/land/roles/${kit}/${other}/${role}-${dir}.png?v=head1`);
+	return ready(second) ? second : null;
+}
+function strikePose(state) {
+	const face = state.face;
+	if (state.kick) {
+		if (face === 0 && ready(kickDownImg)) return { img: kickDownImg, flip: false, mul: 1, beam: false };
+		if (face === 3 && ready(kickUp)) return { img: kickUp, flip: false, mul: 1, beam: false };
+		if (ready(kickSide)) return { img: kickSide, flip: face === 1, mul: 1, beam: false };
+		return null;
+	}
+	let frame = 0;
+	if (state.jab > 0) {
+		const dur = state.jabDur || 0.22;
+		const t = 1 - state.jab / dur;
+		frame = t < 0.36 ? 0 : t < 0.66 ? 1 : 2;
+	}
+	if (face === 0) {
+		const chamber = frame === 0 && ready(punchChamber);
+		const img = chamber ? punchChamber : punchDown;
+		if (ready(img)) return { img, flip: false, mul: 1, beam: false };
+	}
+	if (face === 3 && ready(punchUp)) return { img: punchUp, flip: false, mul: 1, beam: false };
+	if (face === 1 && ready(punchLeft)) return { img: punchLeft, flip: false, mul: 1, beam: false };
+	const side = punchSide[frame] || punchSide[2];
+	if (ready(side)) return { img: side, flip: false, mul: 1, beam: false };
+	return null;
+}
+function tapRelease(state) {
+	if (!state || state.charging) return false;
+	const art = state.art || "ki";
+	if (art === "push") return state.firing > 0 && !!state.pushTap;
+	if (state.firing > 0) return false;
+	return state.shot > 0;
+}
+// The One and every seven-star arena twin share this pose picker. Add new One poses here and the twin follows.
+function onePose(state) {
+	const pose = pickOnePose(state);
+	if (pose && pose.img) pose.img = stageOne(pose.img);
+	return pose;
+}
+function pickOnePose(state) {
+	const frame = ((state.step % 4) + 4) % 4;
+	if (state.downed) {
+		const img = (state.dropT || 0) < 0.45 ? hitPose : settlePose;
+		return { img: img ?? drop, flip: false, mul: 1, beam: false };
+	}
+	if (state.med > 0 || state.posing) return {
+		img: sitPose ?? drop,
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if (state.dropping) {
+		const t = state.dropT || 0;
+		const img = t < 1.15 ? airPose : t < 1.65 ? hitPose : settlePose;
+		return {
+			img: img ?? drop,
+			flip: false,
+			mul: 1,
+			beam: false
+		};
+	}
+	if ((state.art || "ki") === "fire" && state.charging && !(state.firing > 0 && state.fireBeam) && ready(fireChargeDown)) {
+		const down = fireChargeDown;
+		const up = fireChargeUp;
+		const side = fireChargeSide;
+		const left = fireChargeLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: state.face === 1, mul: 1, beam: false };
+	}
+	if ((state.art || "ki") === "fire" && state.firing > 0 && state.fireBeam && ready(fireReleaseDown)) {
+		const down = fireReleaseDown;
+		const up = fireReleaseUp;
+		const side = fireReleaseSide;
+		const left = fireReleaseLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: state.face === 1, mul: 1, beam: false };
+	}
+	if ((state.art || "") === "ice" && state.charging && !(state.firing > 0 && state.iceBeam) && ready(iceChargeDown)) {
+		const down = iceChargeDown;
+		const up = iceChargeUp;
+		const side = iceChargeSide;
+		const left = iceChargeLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: false, mul: 1, beam: false };
+	}
+	if ((state.art || "") === "ice" && state.firing > 0 && state.iceBeam && ready(iceReleaseDown)) {
+		const down = iceReleaseDown;
+		const up = iceReleaseUp;
+		const side = iceReleaseSide;
+		const left = iceReleaseLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: false, mul: 1, beam: false };
+	}
+	if (ready(tapDown) && tapRelease(state)) {
+		const down = tapDown;
+		const up = tapUp;
+		const side = tapSide;
+		const left = tapLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: false, mul: 1, beam: false };
+	}
+	if (state.powering && state.powerStill && ready(powerDown)) return {
+		img: dyedCharge(state.kit | 0, state.zone || "pad"),
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if (state.stance > 0 && ready(stanceDown)) return {
+		img: stanceDown,
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if (state.charging || state.firing > 0) {
+		const art = state.art || "ki";
+		const firing = state.firing > 0;
+		const pushTap = art === "push" && !!state.pushTap;
+		let down;
+		let up;
+		let side;
+		let left = null;
+		if (art === "fire") {
+			down = fireChargeDown;
+			up = fireChargeUp;
+			side = fireChargeSide;
+			left = fireChargeLeft;
+		} else if (art === "push" && !firing) {
+			down = pushChargeDown;
+			up = pushChargeUp;
+			side = pushChargeSide;
+			left = pushChargeLeft;
+		} else if (art === "push" && firing && pushTap) {
+			down = pushTapDown;
+			up = pushTapUp;
+			side = pushTapSide;
+			left = pushTapLeft;
+		} else if (art === "push" && firing && !pushTap) {
+			down = pushReleaseDown;
+			up = pushReleaseUp;
+			side = pushReleaseSide;
+			left = pushReleaseLeft;
+		} else if (art === "ice" && !firing) {
+			down = iceChargeDown;
+			up = iceChargeUp;
+			side = iceChargeSide;
+			left = iceChargeLeft;
+		} else {
+			down = firing ? releaseDown : chargeDown;
+			up = firing ? releaseUp : chargeUp;
+			side = firing ? releaseSide : chargeSide;
+			left = firing ? null : chargeLeft;
+		}
+		const beam = art === "ki" && firing;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam };
+		if (ready(side)) return { img: side, flip: state.face === 1, mul: 1, beam };
+		return {
+			img: firing ? releasePose : chargePose,
+			flip: state.face === 1,
+			mul: 1,
+			beam
+		};
+	}
+	if (state.shot > 0) return {
+		img: shotPose,
+		flip: state.face === 1,
+		mul: 1,
+		beam: false
+	};
+	if (state.jab > 0 || state.winding) {
+		const posed = strikePose(state);
+		if (posed) return posed;
+		if (state.face === 0 && ready(meleeDown)) return {
+			img: meleeDown,
+			flip: false,
+			mul: 1,
+			beam: false
+		};
+		if (state.face === 3 && ready(meleeUp)) return {
+			img: meleeUp,
+			flip: false,
+			mul: 1,
+			beam: false
+		};
+		return {
+			img: (state.fist ? jabB : jabA) ?? drop,
+			flip: state.face === 1,
+			mul: 1,
+			beam: false
+		};
+	}
+	if (state.guard > 0) return {
+		img: guardPose ?? drop,
+		flip: state.face === 1,
+		mul: 1,
+		beam: false
+	};
+	if (state.pose === "hover") {
+		if (state.face === 0 && ready(hoverDown)) return { img: hoverDown, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(hoverUp)) return { img: hoverUp, flip: false, mul: 1, beam: false };
+		if (ready(hoverSide)) return { img: hoverSide, flip: state.face === 2, mul: 1, beam: false };
+	}
+	if (state.gear === "fly") {
+		if (state.face === 0 && ready(flyDown)) return { img: flyDown, flip: false, mul: 0.86, beam: false };
+		if (state.face === 3 && ready(flyUp)) return { img: flyUp, flip: false, mul: 0.86, beam: false };
+		if (state.face === 1 && ready(flyLeft)) return { img: flyLeft, flip: false, mul: 0.86, beam: false };
+		const fly = flySide;
+		if (ready(fly)) return { img: fly, flip: state.face === 1, mul: 0.86, beam: false };
+	}
+	const pace = state.step % 2;
+	if (state.face === 0 && ready(walkDownA) && ready(walkDownB)) return {
+		img: pace ? walkDownB : walkDownA,
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if (state.face === 3 && ready(walkUpA) && ready(walkUpB)) return {
+		img: pace ? walkUpB : walkUpA,
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if ((state.face === 1 || state.face === 2) && ready(walkSideA) && ready(walkSideB)) return {
+		img: pace ? walkSideB : walkSideA,
+		flip: state.face === 2,
+		mul: 1,
+		beam: false
+	};
+	if (state.face === 0) return {
+		img: walk[frame] ?? drop,
+		flip: false,
+		mul: 1,
+		beam: false
+	};
+	if (state.face === 3) {
+		const base = walk[12] ?? drop;
+		return {
+			img: state.step ? strideOf(base, state.step % 2) : base,
+			flip: false,
+			mul: 1,
+			beam: false
+		};
+	}
+	if (stride.length >= 2 && stride[0]?.complete && stride[1]?.complete) return {
+		img: stride[frame % stride.length] ?? drop,
+		flip: state.face === 1,
+		mul: 1,
+		beam: false
+	};
+	return {
+		img: walk[8 + frame] ?? drop,
+		flip: state.face === 1,
+		mul: 1,
+		beam: false
+	};
+}
+function drawOrb(ctx, x, y, radius, kind) {
+	if (kind === "fire" && ready(fireballImg)) {
+		const s = radius * 2.05;
+		ctx.save();
+		ctx.globalCompositeOperation = "lighter";
+		ctx.globalAlpha = 0.85;
+		ctx.drawImage(fireballImg, x - s / 2, y - s / 2, s, s);
+		ctx.restore();
+		ctx.drawImage(fireballImg, x - s / 2, y - s / 2, s, s);
+		return;
+	}
+	ctx.fillStyle = "#ffe14a";
+	ctx.beginPath();
+	ctx.arc(x, y, radius, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "#fff8d0";
+	ctx.beginPath();
+	ctx.arc(x - radius * .15, y - radius * .15, radius * .42, 0, Math.PI * 2);
+	ctx.fill();
+}
+function drawIcicle(ctx, x, y, radius, ang) {
+	const len = Math.max(10, radius * 3.4);
+	const wid = Math.max(2.5, radius * 0.42);
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(ang);
+	ctx.fillStyle = "rgba(176, 220, 255, 0.95)";
+	ctx.beginPath();
+	ctx.moveTo(len * 0.68, 0);
+	ctx.lineTo(-len * 0.28, -wid);
+	ctx.lineTo(-len * 0.42, 0);
+	ctx.lineTo(-len * 0.28, wid);
+	ctx.closePath();
+	ctx.fill();
+	ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+	ctx.beginPath();
+	ctx.moveTo(len * 0.68, 0);
+	ctx.lineTo(-len * 0.05, -wid * 0.28);
+	ctx.lineTo(-len * 0.05, wid * 0.28);
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
+function folkBeam(ctx, folk, feetX, feetY, height, bodyW, span) {
+	if (folk.firing <= 0) return;
+	const ang = folk.face === 1 ? Math.PI : folk.face === 2 ? 0 : folk.face === 3 ? -Math.PI / 2 : Math.PI / 2;
+	const flip = folk.face === 1;
+	const [hx, hy] = (folk.art === "ice" ? iceOrigin : beamOrigin)(folk.face, feetX, feetY, bodyW, height, flip);
+	if (folk.art === "ice") {
+		drawIce(ctx, hx, hy, ang, (folk.beamLen || .72) * span, Math.max(3, height * .06), folk.beamTravel || .9);
+		return;
+	}
+	if (folk.art === "fire") {
+		const clock = typeof performance !== "undefined" ? performance.now() / 1000 : 0;
+		drawFlame(ctx, hx, hy, ang, (folk.beamLen || .2) * span, Math.max(6, height * .22), clock);
+		return;
+	}
+	if (folk.art === "push") {
+		drawPush(ctx, hx, hy, folk.face, height, (folk.beamLen || .16) * span, folk.beamTravel || .4, false);
+		return;
+	}
+	drawKame(ctx, hx, hy, ang, (folk.beamLen || .24) * span, height * .34, folk.beamTravel || .3);
+}
+var flashCanvas = null;
+var strideCache = /* @__PURE__ */ new Map();
+function strideOf(img, phase) {
+	if (!img || typeof document === "undefined") return img;
+	const size = bitmapSize(img);
+	if (!size) return img;
+	let pair = strideCache.get(img);
+	if (!pair) {
+		pair = [makeStride(img, 0), makeStride(img, 1)];
+		strideCache.set(img, pair);
+	}
+	return pair[phase & 1] || img;
+}
+function makeStride(img, phase) {
+	const w = img.naturalWidth || img.width;
+	const h = img.naturalHeight || img.height;
+	if (w < 2 || h < 2) return img;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	const frame = g.getImageData(0, 0, w, h);
+	const pix = frame.data;
+	const src = new Uint8ClampedArray(pix);
+	let x0 = w;
+	let y0 = h;
+	let x1 = 0;
+	let y1 = 0;
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			if (src[(y * w + x) * 4 + 3] < 16) continue;
+			if (x < x0) x0 = x;
+			if (y < y0) y0 = y;
+			if (x > x1) x1 = x;
+			if (y > y1) y1 = y;
+		}
+	}
+	if (x1 <= x0 || y1 <= y0) return img;
+	const bh = y1 - y0 + 1;
+	const lift = Math.max(6, bh * 0.08 | 0);
+	const legY = y0 + (bh * 0.78 | 0);
+	const span = Math.max(1, y1 - legY);
+	let sum = 0;
+	let n = 0;
+	for (let y = legY; y <= y1; y++) {
+		for (let x = x0; x <= x1; x++) {
+			if (src[(y * w + x) * 4 + 3] > 20) {
+				sum += x;
+				n++;
+			}
+		}
+	}
+	const cx = n ? sum / n : (x0 + x1) / 2;
+	pix.fill(0);
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			const i = (y * w + x) * 4;
+			if (src[i + 3] < 16) continue;
+			const lifting = y >= legY && (phase === 0 ? x < cx : x >= cx);
+			let nx = x;
+			let ny = y;
+			if (lifting) {
+				const t = (y - legY) / span;
+				ny = legY + t * (span - lift) | 0;
+				nx = x + (phase === 0 ? -1 : 1);
+				if (nx < 0) nx = 0;
+				else if (nx >= w) nx = w - 1;
+				if (ny < 0) ny = 0;
+				else if (ny >= h) ny = h - 1;
+			}
+			const j = (ny * w + nx) * 4;
+			if (pix[j + 3] < src[i + 3]) {
+				pix[j] = src[i];
+				pix[j + 1] = src[i + 1];
+				pix[j + 2] = src[i + 2];
+				pix[j + 3] = src[i + 3];
+			}
+		}
+	}
+	g.putImageData(frame, 0, 0);
+	return cnv;
+}
+function gaitFrame(sprite, folk) {
+	if (!sprite || !folk.gait || folk.ride || folk.pose === "sit" || folk.pose === "sleep") return sprite;
+	return strideOf(sprite, folk.step * 6 | 0);
+}
+function paint(ctx, img, x, y, height, flip, flash = false) {
+	const size = bitmapSize(img);
+	if (!size) return 0;
+	const w = height * (size[0] / size[1]);
+	if (flash && typeof document !== "undefined") {
+		if (!flashCanvas) flashCanvas = document.createElement("canvas");
+		const pw = Math.max(1, Math.ceil(w));
+		const ph = Math.max(1, Math.ceil(height));
+		if (flashCanvas.width !== pw) flashCanvas.width = pw;
+		if (flashCanvas.height !== ph) flashCanvas.height = ph;
+		const g = flashCanvas.getContext("2d");
+		if (g) {
+			g.globalCompositeOperation = "source-over";
+			g.clearRect(0, 0, pw, ph);
+			g.imageSmoothingEnabled = false;
+			g.save();
+			if (flip) {
+				g.translate(pw, 0);
+				g.scale(-1, 1);
+			}
+			g.drawImage(img, 0, 0, pw, ph);
+			g.restore();
+			g.globalCompositeOperation = "source-atop";
+			g.fillStyle = "#ffffff";
+			g.fillRect(0, 0, pw, ph);
+			g.globalCompositeOperation = "source-over";
+			ctx.drawImage(flashCanvas, x - w / 2, y - height, w, height);
+			return w;
+		}
+	}
+	ctx.save();
+	ctx.translate(x, y);
+	if (flip) ctx.scale(-1, 1);
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(img, -w / 2, -height, w, height);
+	ctx.restore();
+	return w;
+}
+var inkMemo = new WeakMap();
+function inkBlack(img) {
+	if (!img) return img;
+	const hit = inkMemo.get(img);
+	if (hit) return hit;
+	const size = bitmapSize(img);
+	if (!size || typeof document === "undefined") return img;
+	const c = document.createElement("canvas");
+	c.width = size[0];
+	c.height = size[1];
+	const g = c.getContext("2d", { willReadFrequently: true });
+	if (!g) return img;
+	g.drawImage(img, 0, 0, c.width, c.height);
+	const data = g.getImageData(0, 0, c.width, c.height);
+	const px = data.data;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 16) continue;
+		const r = px[i];
+		const g0 = px[i + 1];
+		const b = px[i + 2];
+		const skin = r > 80 && r > g0 + 10 && r > b + 14 && g0 > 35 && b < r * .95 && r < 250;
+		if (skin) {
+			px[i] = Math.min(255, r * .9);
+			px[i + 1] = Math.min(255, g0 * .86);
+			px[i + 2] = Math.min(255, b * .82);
+		} else {
+			const lum = r * .3 + g0 * .5 + b * .2;
+			const v = 6 + lum * .14;
+			px[i] = v * .72;
+			px[i + 1] = v * .78;
+			px[i + 2] = v;
+		}
+	}
+	g.putImageData(data, 0, 0);
+	inkMemo.set(img, c);
+	return c;
+}
+function vantSprite(folk) {
+	const kit = folk.skin | 0;
+	const born = peopleSprite(kit, folk.face, folk.gender);
+	if (born && born.img) return { img: inkBlack(wear(born)), flip: !!born.flip };
+	const civ = civOf(kit > 8 ? kit % 9 : kit, folk.face);
+	return { img: inkBlack(civ), flip: folk.face === 1 };
+}
+function drawHood(ctx, fx, fy, height, face) {
+	ctx.save();
+	ctx.translate(fx, fy - height * .78);
+	ctx.fillStyle = "#07080c";
+	ctx.beginPath();
+	if (face === 3) ctx.ellipse(0, height * .02, height * .2, height * .16, 0, 0, Math.PI * 2);
+	else if (face === 0) {
+		ctx.ellipse(0, 0, height * .18, height * .11, 0, Math.PI, Math.PI * 2);
+		ctx.lineTo(height * .16, height * .1);
+		ctx.quadraticCurveTo(0, height * .16, -height * .16, height * .1);
+	} else {
+		const s = face === 1 ? -1 : 1;
+		ctx.ellipse(s * height * .02, 0, height * .16, height * .12, 0, Math.PI * .9, Math.PI * 2.05);
+		ctx.quadraticCurveTo(s * height * .08, height * .14, -s * height * .02, height * .05);
+	}
+	ctx.fill();
+	ctx.restore();
+}
+function drawPlasma(ctx, x, y, r) {
+	ctx.save();
+	ctx.fillStyle = "rgba(126, 240, 255, 0.35)";
+	ctx.beginPath();
+	ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "#e8fdff";
+	ctx.beginPath();
+	ctx.arc(x, y, r, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function podList(land) {
+	const { cols, rows } = metrics(land.zone);
+	let seed = kinHash(`${land.place}|${land.zone}|${land.warSeed || 1}|pod`);
+	const rng = () => {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	const n = 2 + (seed % 3);
+	const out = [];
+	for (let i = 0; i < n; i++) {
+		for (let t = 0; t < 24; t++) {
+			const c = 1 + ((rng() * Math.max(1, cols - 2)) | 0);
+			const r = 1 + ((rng() * Math.max(1, rows - 2)) | 0);
+			const pos = centerOf(land.zone, c, r);
+			if (solid(land, pos.x, pos.y)) continue;
+			out.push(pos);
+			break;
+		}
+	}
+	return out;
+}
+function drawGates(ctx, land, aw, ah) {
+	const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
+	if (!cells.length) return;
+	const { cols, rows } = metrics(land.zone);
+	const pulse = .78 + Math.sin((land.clock || 0) * 1.6) * .16;
+	ctx.save();
+	for (const cell of cells) {
+		const x = (cell.c + .5) / cols * aw;
+		const y = (cell.r + .58) / rows * ah;
+		const rad = TILE * .9;
+		const glow = ctx.createRadialGradient(x, y, rad * .08, x, y, rad);
+		glow.addColorStop(0, `rgba(232, 197, 106, ${.2 * pulse})`);
+		glow.addColorStop(.45, `rgba(240, 162, 2, ${.09 * pulse})`);
+		glow.addColorStop(1, "rgba(232, 197, 106, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(x, y, rad, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+function drawPods(ctx, land, aw, ah) {
+	if ((!land.war && !land.warFlee) || !ready(podImg)) return;
+	const spots = podList(land);
+	for (const spot of spots) {
+		const dw = TILE * 1.45;
+		const dh = dw * (podImg.naturalHeight / Math.max(1, podImg.naturalWidth));
+		ctx.drawImage(podImg, spot.x * aw - dw / 2, spot.y * ah - dh * .78, dw, dh);
+	}
+}
+function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
+	const x = (flip ? -1 : 1) * (-bodyW / 2 + fx * bodyW);
+	const y = -height + fy * height;
+	return [feetX + x, feetY + y];
+}
+function worldY(land) {
+	if (!land.dropping || land.dropT >= 1.15) return land.y;
+	const fall = Math.min(1, land.dropT / 1.15);
+	const eased = 1 - (1 - fall) * (1 - fall);
+	return -.08 + (land.y + .08) * eased;
+}
+function beamOrigin(face, feetX, feetY, bodyW, height, flip) {
+	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .42, false);
+	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .62, .34, false);
+	const fx = face === 1 && !flip ? .12 : .9;
+	const fy = face === 1 && !flip ? .4 : .48;
+	return handPoint(feetX, feetY, bodyW || height * .5, height, fx, fy, flip);
+}
+function fireOrigin(face, feetX, feetY, bodyW, height, flip) {
+	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .45, .33, false);
+	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .48, .36, false);
+	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .09, .25, false);
+	return handPoint(feetX, feetY, bodyW || height * .5, height, .9, .26, flip);
+}
+function iceOrigin(face, feetX, feetY, bodyW, height, flip) {
+	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .3, false);
+	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .58, .32, false);
+	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .04, .3, false);
+	return handPoint(feetX, feetY, bodyW || height * .5, height, .96, .3, flip);
+}
+var wake = [];
+var motes = [];
+var prints = [];
+var sandMark = new Map();
+function backTile(face) {
+	if (face === 1) return { x: 1, y: 0 };
+	if (face === 2) return { x: -1, y: 0 };
+	if (face === 3) return { x: 0, y: 1 };
+	return { x: 0, y: -1 };
+}
+function moteKind(mat) {
+	if (mat === "grass" || mat === "moss") return "grass";
+	if (mat === "soil") return "dirt";
+	if (mat === "water") return "water";
+	if (mat === "sand") return "sand";
+	return "";
+}
+function stepMotes(land, dt) {
+	for (let i = motes.length - 1; i >= 0; i--) {
+		const m = motes[i];
+		m.x += m.vx * dt;
+		m.y += m.vy * dt;
+		m.life -= dt;
+		if (m.life <= 0) motes.splice(i, 1);
+	}
+	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
+	if (!flying) return;
+	const mat = footGround(land.zone, land.x, land.y, land.kit | 0);
+	const kind = moteKind(mat);
+	if (!kind) return;
+	land.moteT = (land.moteT || 0) + dt;
+	if (land.moteT < 0.04) return;
+	land.moteT = 0;
+	const { cols, rows } = metrics(land.zone);
+	const b = backTile(land.face);
+	for (let n = 0; n < 3; n++) {
+		const side = (Math.random() - 0.5) * 0.55;
+		const sx = b.y * side;
+		const sy = -b.x * side;
+		motes.push({
+			x: land.x + (b.x * 0.28 + sx) / cols,
+			y: land.y + (b.y * 0.28 + sy) / rows,
+			vx: (b.x * (0.35 + Math.random() * 0.45) + (Math.random() - 0.5) * 0.2) / cols,
+			vy: (b.y * (0.35 + Math.random() * 0.45) + (Math.random() - 0.5) * 0.2) / rows,
+			life: 0.28 + Math.random() * 0.22,
+			kind,
+			blue: mat === "moss",
+			size: 0.55 + Math.random() * 0.9,
+			blade: Math.random() < 0.55
+		});
+	}
+	if (motes.length > 80) motes.splice(0, motes.length - 80);
+}
+function stepPrints(dt) {
+	for (let i = prints.length - 1; i >= 0; i--) {
+		prints[i].life -= dt / 2;
+		if (prints[i].life <= 0) prints.splice(i, 1);
+	}
+}
+function stampSand(land, x, y, face, key, beast) {
+	if (key === "one" && land.gear !== "walk") return;
+	if (footGround(land.zone, x, y, land.kit | 0) !== "sand") return;
+	const { cols, rows } = metrics(land.zone);
+	const prev = sandMark.get(key) || { x: -9, y: -9, side: 0 };
+	if (Math.hypot((x - prev.x) * cols, (y - prev.y) * rows) < 0.42) return;
+	const side = prev.side ? 0 : 1;
+	sandMark.set(key, { x, y, side });
+	prints.push({ x, y, face, side, who: beast ? "beast" : "folk", life: 1 });
+	if (prints.length > 70) prints.shift();
+}
+function drawGroundFx(ctx, aw, ah) {
+	for (const p of prints) {
+		ctx.save();
+		ctx.translate(p.x * aw, p.y * ah);
+		ctx.rotate(heading(p.face));
+		ctx.globalAlpha = 0.42 * Math.max(0, p.life);
+		ctx.fillStyle = "rgba(92, 64, 34, 0.8)";
+		const wide = p.who === "beast" ? 5.2 : 3.4;
+		const long = p.who === "beast" ? 7.4 : 6.2;
+		const side = p.side ? wide * 0.7 : -wide * 0.7;
+		ctx.beginPath();
+		ctx.ellipse(side, 1, wide * 0.46, long * 0.42, 0, 0, Math.PI * 2);
+		ctx.fill();
+		if (p.who !== "beast") {
+			ctx.beginPath();
+			ctx.ellipse(side * 0.85, -5.5, wide * 0.28, 2.4, 0, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
+	for (const m of motes) {
+		const x = m.x * aw;
+		const y = m.y * ah;
+		const a = Math.max(0, m.life / 0.5) * (m.kind === "water" ? 0.28 : 0.4);
+		ctx.save();
+		ctx.globalAlpha = a;
+		ctx.translate(x, y);
+		if (m.kind === "grass") {
+			ctx.rotate((m.side || 0) + m.size);
+			ctx.fillStyle = m.blue ? "#3c7ea4" : "#5d7a32";
+			if (m.blade) {
+				ctx.fillRect(-0.6, -4 * m.size, 1.3, 8 * m.size);
+			} else {
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 2.2 * m.size, 1.3 * m.size, 0, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		} else if (m.kind === "dirt") {
+			ctx.fillStyle = m.size > 1 ? "#6a4328" : "#8b5a34";
+			ctx.beginPath();
+			ctx.ellipse(0, 0, 2.4 * m.size, 1.7 * m.size, m.size, 0, Math.PI * 2);
+			ctx.fill();
+		} else if (m.kind === "water") {
+			ctx.fillStyle = "#e7f6ff";
+			ctx.beginPath();
+			ctx.arc(0, 0, 1.6 * m.size, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.globalAlpha = a * 0.7;
+			ctx.fillStyle = "#9fd4ea";
+			ctx.beginPath();
+			ctx.arc(0.6, 0.4, 0.7 * m.size, 0, Math.PI * 2);
+			ctx.fill();
+		} else {
+			ctx.fillStyle = m.blade ? "#f0ddb0" : "#c4a56a";
+			ctx.fillRect(-1.1 * m.size, -1.1 * m.size, 2.2 * m.size, 2.2 * m.size);
+		}
+		ctx.restore();
+	}
+}
+function stepWake(land, dt) {
+	for (let i = wake.length - 1; i >= 0; i--) {
+		wake[i].life -= dt * 2.6;
+		if (wake[i].life <= 0) wake.splice(i, 1);
+	}
+	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
+	if (!flying) return;
+	const last = wake[wake.length - 1];
+	if (last && Math.hypot(land.x - last.x, land.y - last.y) > .12) wake.length = 0;
+	if (!last || Math.hypot(land.x - last.x, land.y - last.y) > .018) {
+		wake.push({ x: land.x, y: land.y, life: 1, face: land.face });
+		if (wake.length > 7) wake.shift();
+	}
+}
+function heading(face) {
+	return face === 1 ? Math.PI : face === 2 ? 0 : face === 3 ? -Math.PI / 2 : Math.PI / 2;
+}
+var boomFx = null;
+var ringFx = null;
+var trailFx = null;
+function fxArt() {
+	if (boomFx) return;
+	boomFx = new Image();
+	boomFx.src = "/land/fx/boom.png?v=fx2";
+	ringFx = new Image();
+	ringFx.src = "/land/fx/ring.png?v=fx2";
+	trailFx = new Image();
+	trailFx.src = "/land/fx/trail.png?v=fx2";
+}
+function drawWake(ctx, land, aw, ah, height) {
+	fxArt();
+	if (!ready(trailFx) || !wake.length) return;
+	const aspect = trailFx.naturalHeight / Math.max(1, trailFx.naturalWidth);
+	ctx.save();
+	for (const p of wake) {
+		const w = height * (.72 + .28 * p.life);
+		const h = w * aspect;
+		ctx.save();
+		ctx.globalAlpha = .22 * p.life;
+		ctx.translate(p.x * aw, p.y * ah - height * .42);
+		ctx.rotate(heading(p.face));
+		ctx.drawImage(trailFx, -w * .96, -h / 2, w, h);
+		ctx.restore();
+	}
+	ctx.restore();
+}
+function drawBoom(ctx, x, y, face, height, age) {
+	fxArt();
+	const fade = Math.max(0, 1 - age);
+	ctx.save();
+	if (ready(boomFx)) {
+		const w = height * 1.25;
+		const h = w * (boomFx.naturalHeight / Math.max(1, boomFx.naturalWidth));
+		ctx.save();
+		ctx.globalAlpha = .38 * fade;
+		ctx.translate(x, y);
+		ctx.rotate(heading(face));
+		ctx.drawImage(boomFx, -w * .78, -h / 2, w, h);
+		ctx.restore();
+	}
+	if (ready(ringFx)) {
+		const s = height * (.55 + age * .7);
+		const rh = s * (ringFx.naturalHeight / Math.max(1, ringFx.naturalWidth));
+		ctx.globalAlpha = .22 * fade;
+		ctx.drawImage(ringFx, x - s / 2, y - rh / 2, s, rh);
+	}
+	ctx.restore();
+}
+function drawAura(ctx, x, y, height, time, energy) {
+	const pulse = .55 + Math.sin(time * 16) * .12 + energy * .28;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.globalCompositeOperation = "lighter";
+	const glow = ctx.createRadialGradient(0, height * .05, height * .05, 0, 0, height * .78);
+	glow.addColorStop(0, `rgba(255,255,255,${0.16 * pulse})`);
+	glow.addColorStop(.4, `rgba(236,244,255,${0.08 * pulse})`);
+	glow.addColorStop(1, "rgba(255,255,255,0)");
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.ellipse(0, height * .02, height * .42, height * .7, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.lineCap = "round";
+	ctx.strokeStyle = "rgba(255,255,255,0.9)";
+	const spikes = 9;
+	for (let i = 0; i < spikes; i++) {
+		const side = i % 2 === 0 ? -1 : 1;
+		const spread = ((i % 5) - 2) * height * .11;
+		const flick = Math.sin(time * 18 + i * 1.4) * height * .07;
+		const rise = height * (.42 + (i % 3) * .08) + flick;
+		ctx.globalAlpha = (.18 + energy * .16) * (.65 + .35 * Math.sin(time * 14 + i));
+		ctx.lineWidth = Math.max(1.5, height * (i % 3 === 0 ? .045 : .028));
+		ctx.beginPath();
+		ctx.moveTo(spread * .35, height * .28);
+		ctx.quadraticCurveTo(spread + side * height * .04, height * .02 + flick * .2, spread * .7 + side * flick, -rise);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+function hslByte(h, s, l) {
+	const a = s * Math.min(l, 1 - l);
+	const f = (n) => {
+		const k = (n + h / 30) % 12;
+		return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+	};
+	return [f(0), f(8), f(4)];
+}
+function fallbackStone(kit, zone) {
+	const named = [
+		[[98, 90, 78], [154, 144, 128], [214, 206, 190]],
+		[[58, 112, 184], [120, 182, 228], [196, 236, 255]],
+		[[112, 98, 86], [170, 150, 128], [216, 198, 174]],
+		[[152, 118, 46], [214, 174, 70], [246, 220, 138]],
+		[[134, 62, 40], [188, 94, 56], [226, 148, 100]],
+		[[158, 116, 60], [216, 166, 84], [246, 214, 138]],
+		[[170, 150, 96], [216, 196, 138], [244, 232, 194]],
+		[[70, 166, 174], [148, 222, 224], [214, 255, 248]],
+		[[34, 70, 154], [76, 116, 208], [154, 194, 242]],
+		[[158, 174, 194], [204, 218, 232], [244, 248, 255]]
+	];
+	let trio = named[kit] || null;
+	if (!trio) {
+		const b = gradeWild(kit);
+		trio = [
+			[(b[0] * .45) | 0, (b[1] * .45) | 0, (b[2] * .45) | 0],
+			b,
+			[Math.min(255, b[0] + 72), Math.min(255, b[1] + 72), Math.min(255, b[2] + 72)]
+		];
+	}
+	if (zone === "crystal") {
+		const h = peopleById(kit).hue || 200;
+		return [hslByte(h, .62, .4), hslByte((h + 38) % 360, .7, .56), hslByte((h + 200) % 360, .48, .76)];
+	}
+	if (zone === "cave" || zone === "stalag") return trio.map((c) => [(c[0] * .7) | 0, (c[1] * .7) | 0, (c[2] * .68) | 0]);
+	if (zone === "beach") return [[148, 122, 76], [198, 168, 110], [234, 210, 158]];
+	if (zone === "temple" || zone === "maze") return [[118, 94, 56], [176, 144, 82], [222, 196, 138]];
+	return trio;
+}
+var stoneColorCache = /* @__PURE__ */ new Map();
+var stonePoseCache = /* @__PURE__ */ new Map();
+function sampleStone(ground, zone) {
+	if (!ground || typeof document === "undefined" || ground.width < 8) return null;
+	const sw = Math.max(10, Math.min(72, Math.floor(ground.width / 26)));
+	const sh = Math.max(8, Math.min(48, Math.floor(ground.height / 26)));
+	const tmp = document.createElement("canvas");
+	tmp.width = sw;
+	tmp.height = sh;
+	const tg = tmp.getContext("2d", { willReadFrequently: true });
+	if (!tg) return null;
+	tg.drawImage(ground, 0, 0, sw, sh);
+	const data = tg.getImageData(0, 0, sw, sh).data;
+	const stones = [];
+	const gems = [];
+	for (let i = 0; i < data.length; i += 4) {
+		const r = data[i];
+		const g = data[i + 1];
+		const b = data[i + 2];
+		const max = Math.max(r, g, b);
+		const min = Math.min(r, g, b);
+		const sat = max - min;
+		const l = (r + g + b) / 3;
+		if (l < 42 || l > 228) continue;
+		if (g > r + 14 && g > b + 8 && g > 48) continue;
+		if (b > r + 22 && b > g + 8 && sat < 70 && zone !== "crystal") continue;
+		const pix = [r, g, b, l];
+		if (sat >= 36 && l > 58) gems.push(pix);
+		else if (sat < 46 && l > 56 && l < 205) stones.push(pix);
+	}
+	const bag = zone === "crystal" && gems.length >= 10 ? gems : stones.length >= 8 ? stones : gems.length >= 8 ? gems : null;
+	if (!bag) return null;
+	bag.sort((a, b) => a[3] - b[3]);
+	const at = (t) => bag[Math.min(bag.length - 1, Math.floor(t * (bag.length - 1)))];
+	return [at(.18).slice(0, 3), at(.52).slice(0, 3), at(.86).slice(0, 3)];
+}
+function stoneTrio(kit, zone) {
+	const key = kit + ":" + zone;
+	if (stoneColorCache.has(key)) return stoneColorCache.get(key);
+	const ground = paintGround(kit, zone);
+	if (!ground) return fallbackStone(kit, zone);
+	const colors = sampleStone(ground, zone) || fallbackStone(kit, zone);
+	stoneColorCache.set(key, colors);
+	return colors;
+}
+function dyedCharge(kit, zone) {
+	const key = kit + ":" + zone;
+	const hit = stonePoseCache.get(key);
+	if (hit) return hit;
+	if (!ready(powerDown) || typeof document === "undefined") return powerDown;
+	const ground = paintGround(kit, zone);
+	if (!ground) return powerDown;
+	const colors = stoneTrio(kit, zone);
+	if (!colors) return powerDown;
+	const c = document.createElement("canvas");
+	c.width = powerDown.naturalWidth;
+	c.height = powerDown.naturalHeight;
+	const g = c.getContext("2d", { willReadFrequently: true });
+	if (!g) return powerDown;
+	g.imageSmoothingEnabled = false;
+	g.drawImage(powerDown, 0, 0);
+	const img = g.getImageData(0, 0, c.width, c.height);
+	const px = img.data;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 16) continue;
+		const r = px[i];
+		const gv = px[i + 1];
+		const b = px[i + 2];
+		const max = Math.max(r, gv, b);
+		const min = Math.min(r, gv, b);
+		const l = (r + gv + b) / 3;
+		if (max - min > 40 || l < 62) continue;
+		const tone = l < 110 ? colors[0] : l < 165 ? colors[1] : colors[2];
+		const shade = .62 + Math.min(1, (l - 62) / 160) * .55;
+		px[i] = Math.max(0, Math.min(255, tone[0] * shade));
+		px[i + 1] = Math.max(0, Math.min(255, tone[1] * shade));
+		px[i + 2] = Math.max(0, Math.min(255, tone[2] * shade));
+	}
+	g.putImageData(img, 0, 0);
+	stonePoseCache.set(key, c);
+	return c;
+}
+function drawChargeRocks(ctx, x, y, height, time, energy, front, kit, zone) {
+	const colors = stoneTrio(kit | 0, zone || "pad");
+	const crystal = zone === "crystal" || zone === "stalag";
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.imageSmoothingEnabled = false;
+	for (let i = 0; i < 6; i++) {
+		if ((i % 2 === 0) !== front) continue;
+		const ang = time * (0.7 + (i % 3) * .16) + i * 1.05;
+		const rad = height * (.46 + energy * .16 + (i % 3) * .05);
+		const px = Math.cos(ang) * rad;
+		const py = Math.sin(ang * .8) * rad * .58 + Math.sin(time * 2.1 + i) * height * .04;
+		const s = [5, 8, 6, 10, 5, 7][i];
+		const tone = colors[i % 3];
+		const lite = colors[2];
+		const dark = colors[0];
+		ctx.globalAlpha = .88;
+		if (crystal) {
+			ctx.beginPath();
+			ctx.moveTo(px, py - s);
+			ctx.lineTo(px + s * .62, py);
+			ctx.lineTo(px, py + s * 1.15);
+			ctx.lineTo(px - s * .62, py);
+			ctx.closePath();
+			ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
+			ctx.fill();
+			ctx.beginPath();
+			ctx.moveTo(px, py - s);
+			ctx.lineTo(px + s * .22, py + s * .15);
+			ctx.lineTo(px, py + s * .2);
+			ctx.closePath();
+			ctx.fillStyle = `rgb(${lite[0]},${lite[1]},${lite[2]})`;
+			ctx.fill();
+		} else {
+			ctx.fillStyle = `rgb(${dark[0]},${dark[1]},${dark[2]})`;
+			ctx.fillRect(px - 1, py + 1, s, s - 1);
+			ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
+			ctx.fillRect(px, py, s, s - 2);
+			ctx.fillStyle = `rgb(${lite[0]},${lite[1]},${lite[2]})`;
+			ctx.fillRect(px, py, Math.max(1, s >> 1), Math.max(1, s >> 2));
+		}
+	}
+	ctx.restore();
+}
+function drawShock(ctx, x, y, age, art) {
+	const dur = .95;
+	const t = Math.min(1, age / dur);
+	const radius = (0.35 + t * 7.4) * TILE;
+	const fade = 1 - t;
+	const push = art === "push";
+	const fire = art === "fire";
+	const ice = art === "ice";
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.globalCompositeOperation = "lighter";
+	const ring = fire ? "255,110,28" : ice ? "186,230,255" : push ? "255,255,255" : "176,224,255";
+	ctx.globalAlpha = (push ? .4 : .62) * fade;
+	ctx.strokeStyle = `rgba(${ring},1)`;
+	ctx.lineWidth = Math.max(2, fade * (push ? 11 : 16));
+	ctx.beginPath();
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.globalAlpha = (push ? .16 : fire ? .28 : .3) * fade;
+	ctx.lineWidth = Math.max(5, fade * 24);
+	ctx.beginPath();
+	ctx.arc(0, 0, Math.max(4, radius * .84), 0, Math.PI * 2);
+	ctx.stroke();
+	if (!push) {
+		const wash = ctx.createRadialGradient(0, 0, radius * .2, 0, 0, radius);
+		if (fire) {
+			wash.addColorStop(0, `rgba(255,210,120,${.08 * fade})`);
+			wash.addColorStop(.7, `rgba(255,90,20,${.1 * fade})`);
+			wash.addColorStop(1, "rgba(180,30,0,0)");
+		} else if (ice) {
+			wash.addColorStop(0, `rgba(255,255,255,${.1 * fade})`);
+			wash.addColorStop(.7, `rgba(150,210,255,${.12 * fade})`);
+			wash.addColorStop(1, "rgba(80,160,255,0)");
+		} else {
+			wash.addColorStop(0, `rgba(210,240,255,${.05 * fade})`);
+			wash.addColorStop(.7, `rgba(80,160,255,${.08 * fade})`);
+			wash.addColorStop(1, "rgba(40,120,255,0)");
+		}
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = wash;
+		ctx.beginPath();
+		ctx.arc(0, 0, radius, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	if (fire) {
+		const tongues = 16;
+		for (let i = 0; i < tongues; i++) {
+			const a = (i / tongues) * Math.PI * 2 + t * 3;
+			const r0 = radius * .78;
+			const r1 = radius * (1.02 + (i % 3) * .08);
+			ctx.globalAlpha = .7 * fade;
+			ctx.strokeStyle = i % 2 ? "#ffe7a8" : "#ff4a12";
+			ctx.lineWidth = Math.max(2, fade * 5);
+			ctx.beginPath();
+			ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+			ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+			ctx.stroke();
+		}
+	}
+	ctx.restore();
+}
+function drawPush(ctx, x, y, face, height, reach, travel, tap) {
+	const t = Math.max(.2, Math.min(1, travel));
+	const len = Math.max(height * .22, reach * t);
+	const rad = height * (tap ? .2 : .34);
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(heading(face));
+	const cx = len * .82;
+	const grad = ctx.createRadialGradient(cx, 0, rad * .08, cx, 0, rad);
+	grad.addColorStop(0, "rgba(255,255,255,0.9)");
+	grad.addColorStop(.4, "rgba(255,255,255,0.45)");
+	grad.addColorStop(1, "rgba(255,255,255,0)");
+	ctx.fillStyle = grad;
+	ctx.globalAlpha = tap ? .42 : .55;
+	ctx.beginPath();
+	ctx.arc(cx, 0, rad, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function drawIce(ctx, hx, hy, ang, length, thick, travel) {
+	const reach = Math.max(thick * 10, length * Math.max(.8, Math.min(1, travel || 1)));
+	const core = Math.max(1.6, thick * 0.7);
+	ctx.save();
+	ctx.translate(hx, hy);
+	ctx.rotate(ang);
+	ctx.globalCompositeOperation = "lighter";
+	const glow = ctx.createLinearGradient(0, 0, reach, 0);
+	glow.addColorStop(0, "rgba(255,255,255,0.85)");
+	glow.addColorStop(.35, "rgba(190, 228, 255, 0.45)");
+	glow.addColorStop(1, "rgba(150, 205, 255, 0)");
+	ctx.fillStyle = glow;
+	ctx.fillRect(0, -core * 2.4, reach, core * 4.8);
+	ctx.globalCompositeOperation = "source-over";
+	ctx.fillStyle = "rgba(244, 251, 255, 0.96)";
+	ctx.beginPath();
+	ctx.moveTo(0, -core);
+	ctx.lineTo(reach * .94, -core * .22);
+	ctx.lineTo(reach, 0);
+	ctx.lineTo(reach * .94, core * .22);
+	ctx.lineTo(0, core);
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
+function drawKame(ctx, hx, hy, ang, length, thick, travel) {
+	const t = Math.max(.12, Math.min(1, travel));
+	const reach = Math.max(thick * 1.6, length * t);
+	const radius = Math.max(3, thick * .42);
+	const ball = radius * 2.35;
+	const shaft = Math.max(radius, reach);
+	ctx.save();
+	ctx.translate(hx, hy);
+	ctx.rotate(ang);
+	ctx.fillStyle = "#1f6dff";
+	ctx.beginPath();
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillRect(0, -radius, shaft, radius * 2);
+	const start = ctx.createRadialGradient(0, 0, radius * .15, 0, 0, radius * 1.65);
+	start.addColorStop(0, "#ffffff");
+	start.addColorStop(.35, "#d7f6ff");
+	start.addColorStop(.7, "#3ec4ff");
+	start.addColorStop(1, "rgba(30,120,255,0)");
+	ctx.fillStyle = start;
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * 1.65, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "#7fd8ff";
+	ctx.fillRect(0, -radius, shaft, radius * 2);
+	ctx.fillStyle = "#f4fbff";
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * .48, 0, Math.PI * 2);
+	ctx.fill();
+	const tip = ctx.createRadialGradient(shaft, 0, ball * .08, shaft, 0, ball);
+	tip.addColorStop(0, "#ffffff");
+	tip.addColorStop(.28, "#e7fbff");
+	tip.addColorStop(.55, "#3ecbff");
+	tip.addColorStop(.82, "#1a6dff");
+	tip.addColorStop(1, "rgba(20,70,220,0)");
+	ctx.fillStyle = tip;
+	ctx.beginPath();
+	ctx.arc(shaft, 0, ball, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "#f7fdff";
+	ctx.beginPath();
+	ctx.arc(shaft, 0, ball * .38, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function flameFramesReady() {
+	const frames = [];
+	for (let i = 0; i < flameFrames.length; i++) if (ready(flameFrames[i])) frames.push(flameFrames[i]);
+	if (!frames.length && ready(flameJet)) frames.push(flameJet);
+	return frames;
+}
+function drawFlame(ctx, hx, hy, ang, reach, girth, clock) {
+	const frames = flameFramesReady();
+	if (!frames.length || reach < 2) return;
+	const time = clock || 0;
+	const n = frames.length;
+	const idx = Math.floor(time * 10) % n;
+	const img = frames[idx];
+	ctx.save();
+	ctx.translate(hx, hy);
+	ctx.rotate(ang);
+	ctx.imageSmoothingEnabled = true;
+	ctx.globalCompositeOperation = "lighter";
+	ctx.globalAlpha = .32;
+	ctx.drawImage(img, -girth * .08, -girth * .72, reach * 1.04, girth * 1.35);
+	ctx.globalCompositeOperation = "source-over";
+	ctx.globalAlpha = .96;
+	ctx.drawImage(img, 0, -girth / 2, reach, girth);
+	const next = frames[(idx + 1) % n];
+	ctx.globalAlpha = .42;
+	ctx.drawImage(next, reach * .04, -girth * .46, reach * .94, girth * .92);
+	ctx.restore();
+}
+function drawIceBlock(ctx, x, feet, h) {
+	const bh = h * 1.12;
+	const bw = h * 0.78;
+	const left = x - bw / 2;
+	const top = feet - bh;
+	ctx.save();
+	ctx.fillStyle = "rgba(198, 232, 255, 0.32)";
+	ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.rect(left, top, bw, bh);
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+	ctx.beginPath();
+	ctx.moveTo(left + bw * .22, top + 4);
+	ctx.lineTo(left + bw * .22, top + bh - 4);
+	ctx.moveTo(left + 4, top + bh * .3);
+	ctx.lineTo(left + bw - 4, top + bh * .3);
+	ctx.stroke();
+	ctx.restore();
+}
+function burnReady() {
+	const frames = [];
+	for (let i = 0; i < burnFrames.length; i++) if (ready(burnFrames[i])) frames.push(burnFrames[i]);
+	return frames;
+}
+function drawBurn(ctx, x, y, w, h, count, clock, seed) {
+	const frames = burnReady();
+	if (!frames.length || count < 1) return;
+	const time = clock || 0;
+	const n = count | 0;
+	ctx.save();
+	ctx.imageSmoothingEnabled = true;
+	for (let i = 0; i < n; i++) {
+		const col = n === 1 ? .5 : (i + .4) / n;
+		const row = ((Math.abs(seed) + i * 5) % 7) / 7;
+		const sway = Math.sin(time * 7 + i + seed) * w * .03;
+		const px = x + (col - .5) * w * .8 + sway;
+		const py = y - h * (.2 + row * .55);
+		const flick = .88 + .14 * Math.sin(time * 14 + i * 1.6);
+		const s = TILE * (.4 + (i % 3) * .08) * flick;
+		const img = frames[Math.floor(time * 8 + i) % frames.length];
+		const iw = img.naturalWidth || img.width;
+		const ih = img.naturalHeight || img.height;
+		const dw = s * (iw / Math.max(1, ih));
+		ctx.globalAlpha = .95;
+		ctx.drawImage(img, px - dw / 2, py - s, dw, s);
+	}
+	ctx.restore();
+}
+var TILE = 48;
+var groundCache = /* @__PURE__ */ new Map();
+function ready(img) {
+	return !!bitmapSize(img);
+}
+function tileOf(kit, name) {
+	if (kit > 8) return null;
+	const img = pic(`/land/rebuild/${kit}/${landTile(name)}`);
+	return ready(img) ? img : null;
+}
+const box = { dw: 0, dh: 0 };
+function fitBox(aspect, maxW, maxH) {
+	const a = Math.max(.08, aspect || 1);
+	let dw = maxW;
+	let dh = dw / a;
+	if (dh > maxH) {
+		dh = maxH;
+		dw = dh * a;
+	}
+	box.dw = dw;
+	box.dh = dh;
+	return box;
+}
+function propSize(p, img) {
+	const size = bitmapSize(img);
+	const aspect = size ? size[0] / Math.max(1, size[1]) : 1;
+	if (p.layer === "ground") {
+		const boxW = p.cw * TILE;
+		const boxH = p.ch * TILE;
+		let dw = boxW;
+		let dh = dw / aspect;
+		if (dh < boxH) {
+			dh = boxH;
+			dw = dh * aspect;
+		}
+		return { dw, dh };
+	}
+	if (p.kind === "fence") return fitBox(aspect, TILE * 1.05, TILE * .9);
+	if (p.kind === "arch") return fitBox(aspect, p.cw * TILE, TILE * 5.4);
+	if (p.kind === "sign") return fitBox(aspect, TILE * .72, TILE * .95);
+	if (p.kind === "lamp") return fitBox(aspect, TILE * .75, TILE * 1.75);
+	if (p.kind === "bed" || p.kind === "couch" || p.kind === "table" || p.kind === "dresser" || p.kind === "shelf" || p.kind === "hearth" || p.kind === "console" || p.kind === "screen" || p.kind === "desk") {
+		const cap = p.kind === "screen" ? 2.1 : p.kind === "hearth" || p.kind === "shelf" || p.kind === "dresser" ? 2.4 : p.kind === "console" || p.kind === "desk" ? 1.85 : 1.7;
+		return fitBox(aspect, Math.max(TILE * .85, p.cw * TILE), TILE * cap);
+	}
+	if (p.kind === "fire") return fitBox(aspect, TILE * .95, TILE * .9);
+	if (p.kind === "picnic") return fitBox(aspect, TILE * 1.9, TILE * 1.15);
+	if (p.kind === "rocket") {
+		const scale = p.rocketScale > 0 ? p.rocketScale : 1.08;
+		if (p.ship) return fitBox(aspect, TILE * 7.2, TILE * 9.6);
+		return fitBox(aspect, TILE * 3.4 * scale, TILE * 9.2 * scale);
+	}
+	if (p.kind === "launch") return { dw: p.cw * TILE * 1.22, dh: Math.max(TILE * 1.7, p.ch * TILE * 1.15) };
+	if (p.kind === "titan") return fitBox(aspect, TILE * 5.6, TILE * 16);
+	if (p.kind === "ufo") return fitBox(aspect, TILE * 1.85, TILE * 1.15);
+	if (p.kind === "station" || p.kind === "fuel") return fitBox(aspect, p.cw * TILE, p.ch * TILE * 1.05);
+	if (p.kind === "silo") return fitBox(aspect, p.cw * TILE * .85, TILE * 4.2);
+	if (p.kind === "crop-stalk") return fitBox(aspect, TILE * .7, TILE * 1.35);
+	if (p.kind === "crop-bush") return fitBox(aspect, TILE * .9, TILE * 1.05);
+	if (p.kind === "crop-tree") return fitBox(aspect, TILE * 1.05, TILE * 1.9);
+	if (p.kind === "spire") return fitBox(aspect, TILE * 2.2, TILE * 7.8);
+	let dh = p.tall * TILE;
+	let dw = dh * aspect;
+	const spanW = p.cw * TILE * (p.cw >= 3 ? 1.28 : p.cw >= 2 ? 1.16 : 1);
+	if (dw < spanW * .92) {
+		dw = spanW;
+		dh = dw / aspect;
+	}
+	return { dw, dh };
+}
+function propFoot(p) {
+	const cx = (p.c + p.cw / 2) * TILE;
+	const foot = p.kind === "spire" ? (p.r + 0.68) * TILE : (p.r + p.ch) * TILE;
+	return { cx, foot };
+}
+var ruinMemo = /* @__PURE__ */ new WeakMap();
+function collapseOf(img) {
+	if (!ready(img) || typeof document === "undefined") return null;
+	const hit = ruinMemo.get(img);
+	if (hit) return hit;
+	const sw = img.naturalWidth || img.width;
+	const sh = img.naturalHeight || img.height;
+	const src = document.createElement("canvas");
+	src.width = sw;
+	src.height = sh;
+	const sg = src.getContext("2d", { willReadFrequently: true });
+	if (!sg) return null;
+	sg.imageSmoothingEnabled = false;
+	sg.drawImage(img, 0, 0, sw, sh);
+	const data = sg.getImageData(0, 0, sw, sh).data;
+	let minX = sw;
+	let minY = sh;
+	let maxX = 0;
+	let maxY = 0;
+	for (let y = 0; y < sh; y++) {
+		for (let x = 0; x < sw; x++) {
+			if (data[(y * sw + x) * 4 + 3] > 24) {
+				if (x < minX) minX = x;
+				if (y < minY) minY = y;
+				if (x > maxX) maxX = x;
+				if (y > maxY) maxY = y;
+			}
+		}
+	}
+	if (maxX <= minX || maxY <= minY) return null;
+	const bw = maxX - minX + 1;
+	const bh = maxY - minY + 1;
+	const base = 0.74;
+	const dw = Math.max(1, Math.round(bw * base));
+	const dh = Math.max(1, Math.round(bh * base * 0.8));
+	const outW = Math.max(1, Math.round(bw * 1.5));
+	const outH = Math.max(1, Math.round(bh * 0.95));
+	const draft = document.createElement("canvas");
+	draft.width = outW;
+	draft.height = outH;
+	const g = draft.getContext("2d");
+	if (!g) return null;
+	g.imageSmoothingEnabled = false;
+	const ox = (outW - dw) / 2;
+	const oy = outH - dh;
+	g.save();
+	g.beginPath();
+	g.rect(0, oy + dh * 0.28, outW, dh);
+	g.clip();
+	g.drawImage(src, minX, minY, bw, bh, ox, oy, dw, dh);
+	g.restore();
+	const chunks = [
+		[0.02, 0, 0.46, 0.36, -0.18, 0.58, -0.48],
+		[0.5, 0, 0.48, 0.32, 0.58, 0.62, 0.55],
+		[0.22, 0.16, 0.34, 0.26, 0.08, 0.74, 0.2],
+		[0.62, 0.2, 0.28, 0.22, 0.72, 0.8, -0.28]
+	];
+	for (let i = 0; i < chunks.length; i++) {
+		const c = chunks[i];
+		const cw = Math.max(1, bw * c[2]);
+		const ch = Math.max(1, bh * c[3]);
+		g.save();
+		g.translate(ox + dw * c[4], oy + dh * c[5]);
+		g.rotate(c[6]);
+		g.drawImage(src, minX + bw * c[0], minY + bh * c[1], cw, ch, -cw * base * 0.3, -ch * base * 0.2, cw * base, ch * base);
+		g.restore();
+	}
+	const pixels = g.getImageData(0, 0, outW, outH).data;
+	let cx0 = outW;
+	let cy0 = outH;
+	let cx1 = 0;
+	let cy1 = 0;
+	for (let y = 0; y < outH; y++) {
+		for (let x = 0; x < outW; x++) {
+			if (pixels[(y * outW + x) * 4 + 3] > 16) {
+				if (x < cx0) cx0 = x;
+				if (y < cy0) cy0 = y;
+				if (x > cx1) cx1 = x;
+				if (y > cy1) cy1 = y;
+			}
+		}
+	}
+	if (cx1 <= cx0) return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = cx1 - cx0 + 1;
+	cnv.height = cy1 - cy0 + 1;
+	const cg = cnv.getContext("2d");
+	if (!cg) return null;
+	cg.imageSmoothingEnabled = false;
+	cg.drawImage(draft, cx0, cy0, cnv.width, cnv.height, 0, 0, cnv.width, cnv.height);
+	ashGray(cnv);
+	ruinMemo.set(img, cnv);
+	return cnv;
+}
+function ashGray(cnv) {
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return;
+	const img = g.getImageData(0, 0, cnv.width, cnv.height);
+	const d = img.data;
+	for (let i = 0; i < d.length; i += 4) {
+		if (d[i + 3] < 8) continue;
+		const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+		const v = 16 + Math.pow(lum / 255, 0.85) * 74;
+		d[i] = v;
+		d[i + 1] = v + 1;
+		d[i + 2] = v + 4;
+	}
+	g.putImageData(img, 0, 0);
+}
+function rubbleImg(kit, p) {
+	const live = propArt(kit, p);
+	const made = collapseOf(live);
+	if (made) return made;
+	return null;
+}
+function rubbleSize(p, img) {
+	const size = bitmapSize(img);
+	const aspect = size ? size[0] / Math.max(1, size[1]) : 1.4;
+	const wide = Math.max(TILE * 0.9, p.cw * TILE * (p.cw >= 3 ? 1.15 : 1.05));
+	let dw = wide;
+	let dh = dw / aspect;
+	const cap = p.kind === "station" || p.kind === "fuel" || p.kind === "hall" || p.kind === "arena" || p.kind === "lab" || p.kind === "house" ? TILE * 2.4 : p.kind === "arch" ? TILE * 2.6 : TILE * 1.7;
+	if (dh > cap) {
+		dh = cap;
+		dw = dh * aspect;
+	}
+	return { dw, dh };
+}
+function drawArm(ctx, folk, fx, fy, height) {
+	if (folk.arm !== "sword" && folk.arm !== "spear" && folk.arm !== "plasma") return;
+	ctx.save();
+	ctx.translate(fx + (folk.face === 1 ? -height * .1 : height * .12), fy - height * .42);
+	ctx.rotate(folk.face === 1 ? Math.PI : folk.face === 3 ? -Math.PI / 2 : folk.face === 0 ? Math.PI / 2 : 0);
+	ctx.fillStyle = folk.arm === "plasma" ? "#7ef0ff" : folk.arm === "spear" ? "#c4a574" : "#e4e8ee";
+	ctx.fillRect(0, -2, folk.arm === "spear" ? height * .72 : height * .4, 4);
+	if (folk.arm === "spear") {
+		ctx.beginPath();
+		ctx.moveTo(height * .72, -5);
+		ctx.lineTo(height * .86, 0);
+		ctx.lineTo(height * .72, 5);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+function propSort(zone, p) {
+	const { rows } = metrics(zone);
+	const lift = p.kind === "arch" || p.doorC === void 0 ? 0 : .62;
+	return (p.r + p.ch - lift) / rows;
+}
+function drawLaunchPad(ctx, cx, foot, dw, dh) {
+	const cy = foot - dh * 0.46;
+	const rx = Math.max(8, dw * 0.5);
+	const ry = Math.max(6, dh * 0.46);
+	ctx.save();
+	ctx.beginPath();
+	ctx.ellipse(cx, cy + ry * 0.08, rx * 1.04, ry * 1.02, 0, 0, Math.PI * 2);
+	ctx.fillStyle = "rgba(0,0,0,0.28)";
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+	ctx.fillStyle = "#2c3442";
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx * 0.9, ry * 0.84, 0, 0, Math.PI * 2);
+	ctx.fillStyle = "#596579";
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx * 0.78, ry * 0.7, 0, 0, Math.PI * 2);
+	ctx.fillStyle = "#3d4656";
+	ctx.fill();
+	ctx.lineWidth = Math.max(2, dw * 0.016);
+	ctx.strokeStyle = "#d24a4a";
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx * 0.94, ry * 0.9, 0, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.strokeStyle = "#e8c56a";
+	ctx.lineWidth = Math.max(2, dw * 0.02);
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx * 0.7, ry * 0.6, 0, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.setLineDash([Math.max(7, dw * 0.045), Math.max(5, dw * 0.03)]);
+	ctx.strokeStyle = "#f0d36a";
+	ctx.lineWidth = Math.max(2, dw * 0.012);
+	ctx.beginPath();
+	ctx.ellipse(cx, cy, rx * 0.82, ry * 0.74, 0, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.setLineDash([]);
+	ctx.strokeStyle = "#f4f7fb";
+	ctx.lineWidth = Math.max(1.5, dw * 0.008);
+	ctx.beginPath();
+	ctx.moveTo(cx - rx * 0.18, cy);
+	ctx.lineTo(cx + rx * 0.18, cy);
+	ctx.moveTo(cx, cy - ry * 0.2);
+	ctx.lineTo(cx, cy + ry * 0.2);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(cx, cy, Math.max(3, rx * 0.045), 0, Math.PI * 2);
+	ctx.fillStyle = "#e8c56a";
+	ctx.fill();
+	ctx.restore();
+}
+function stamp(ctx, img, cx, footY, dw, dh, flash) {
+	if (flash && typeof document !== "undefined") {
+		if (!flashCanvas) flashCanvas = document.createElement("canvas");
+		const pw = Math.max(1, Math.ceil(dw));
+		const ph = Math.max(1, Math.ceil(dh));
+		if (flashCanvas.width !== pw) flashCanvas.width = pw;
+		if (flashCanvas.height !== ph) flashCanvas.height = ph;
+		const g = flashCanvas.getContext("2d");
+		if (g) {
+			g.globalCompositeOperation = "source-over";
+			g.clearRect(0, 0, pw, ph);
+			g.imageSmoothingEnabled = false;
+			g.drawImage(img, 0, 0, pw, ph);
+			g.globalCompositeOperation = "source-atop";
+			g.fillStyle = "#ffffff";
+			g.fillRect(0, 0, pw, ph);
+			g.globalCompositeOperation = "source-over";
+			ctx.drawImage(flashCanvas, cx - dw / 2, footY - dh, dw, dh);
+			return;
+		}
+	}
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(img, cx - dw / 2, footY - dh, dw, dh);
+}
+const ROOF = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1 };
+const SKY_ZONE = { pad: 1, town: 1, homes: 1, sanctuary: 1, grounds: 1, fields: 1, meadow: 1, beach: 1, temple: 1, station: 1, base: 1, yard: 1 };
+function aboveGround(zone) {
+	return !!SKY_ZONE[zone];
+}
+function skyWeather(land) {
+	if (!land || !aboveGround(land.zone)) return "fair";
+	return climateOf(land.place).weather || "fair";
+}
+function platePixels(kit, zone) {
+	const plate = paintGround(kit, zone);
+	if (!plate || !(plate.width > 8) || typeof document === "undefined") return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = plate.width;
+	cnv.height = plate.height;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return null;
+	g.drawImage(plate, 0, 0);
+	return g.getImageData(0, 0, cnv.width, cnv.height);
+}
+function hotPixel(data, w, h, x, y) {
+	const px = Math.max(0, Math.min(w - 1, x | 0));
+	const py = Math.max(0, Math.min(h - 1, y | 0));
+	const i = (py * w + px) * 4;
+	const r = data[i];
+	const g = data[i + 1];
+	const b = data[i + 2];
+	return r > 155 && r > g + 28 && r > b + 50 && b < 130 && g < 185;
+}
+function cellLava(px, cols, rows, c, r) {
+	if (!px) return false;
+	const spots = [[.5, .5], [.32, .38], [.68, .38], [.38, .68], [.66, .64]];
+	let hot = 0;
+	for (let i = 0; i < spots.length; i++) {
+		const x = (c + spots[i][0]) / cols * px.width;
+		const y = (r + spots[i][1]) / rows * px.height;
+		if (hotPixel(px.data, px.width, px.height, x, y)) hot++;
+	}
+	return hot >= 3;
+}
+function soften(src, blur) {
+	const cnv = document.createElement("canvas");
+	cnv.width = src.width;
+	cnv.height = src.height;
+	const g = cnv.getContext("2d");
+	if (!g) return src;
+	g.filter = `blur(${blur}px)`;
+	g.drawImage(src, 0, 0);
+	g.filter = "none";
+	return cnv;
+}
+function weatherCoat(land) {
+	const weather = skyWeather(land);
+	if (weather !== "snow" && weather !== "leaves") return null;
+	const kit = land.kit | 0;
+	const key = `${land.place}|${kit}|${land.zone}|${weather}|v3`;
+	const hit = weatherCache.get(key);
+	if (hit) return hit;
+	const field = pic(weather === "snow" ? "/land/weather/snow.jpg" : "/land/weather/leaves.png");
+	if (!ready(field) || typeof document === "undefined") return null;
+	const { cols, rows } = metrics(land.zone);
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const px = platePixels(kit, land.zone);
+	if (!px) return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	if (weather === "snow") {
+		g.drawImage(field, 0, 0, w, h);
+		const ice = document.createElement("canvas");
+		ice.width = w;
+		ice.height = h;
+		const ig = ice.getContext("2d");
+		if (ig) {
+			ig.fillStyle = "#e7f4ff";
+			for (let r = 0; r < rows; r++) {
+				for (let c = 0; c < cols; c++) {
+					if (groundAt(land.zone, c, r, kit) !== "w") continue;
+					ig.fillRect(c * TILE, r * TILE, TILE, TILE);
+				}
+			}
+			g.save();
+			g.globalAlpha = 0.72;
+			g.drawImage(soften(ice, 18), 0, 0);
+			g.restore();
+		}
+		g.save();
+		g.globalCompositeOperation = "destination-out";
+		for (let r = 0; r < rows; r++) {
+			for (let c = 0; c < cols; c++) {
+				if (!cellLava(px, cols, rows, c, r)) continue;
+				const cx = (c + .5) * TILE;
+				const cy = (r + .5) * TILE;
+				const rad = TILE * 0.95;
+				const grad = g.createRadialGradient(cx, cy, rad * .35, cx, cy, rad);
+				grad.addColorStop(0, "rgba(0,0,0,1)");
+				grad.addColorStop(.72, "rgba(0,0,0,.9)");
+				grad.addColorStop(1, "rgba(0,0,0,0)");
+				g.fillStyle = grad;
+				g.beginPath();
+				g.arc(cx, cy, rad, 0, Math.PI * 2);
+				g.fill();
+			}
+		}
+		g.restore();
+	} else {
+		const maple = pic("/land/weather/maple.png");
+		const oak = pic("/land/weather/oak.png");
+		let seed = 2166136261;
+		const salt = `${land.place}|${land.zone}|leaves`;
+		for (let i = 0; i < salt.length; i++) seed = Math.imul(seed ^ salt.charCodeAt(i), 16777619);
+		seed >>>= 0;
+		const rng = () => {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+			return seed / 4294967296;
+		};
+		if (ready(maple) && ready(oak)) {
+			const n = Math.min(1400, cols * rows * 4);
+			for (let i = 0; i < n; i++) {
+				const c = (rng() * cols) | 0;
+				const r = (rng() * rows) | 0;
+				if (groundAt(land.zone, c, r, kit) === "w") continue;
+				const img = rng() < .55 ? maple : oak;
+				const s = 6 + rng() * 7;
+				g.save();
+				g.translate((c + rng()) * TILE, (r + rng()) * TILE);
+				g.rotate(rng() * Math.PI * 2);
+				g.globalAlpha = .55 + rng() * .35;
+				g.drawImage(img, -s / 2, -s / 2, s, s * img.naturalHeight / Math.max(1, img.naturalWidth));
+				g.restore();
+			}
+		}
+	}
+	weatherCache.set(key, cnv);
+	return cnv;
+}
+var thawSheets = /* @__PURE__ */ new Map();
+function thawKey(land) {
+	return `${land.place}|${land.kit | 0}|${land.zone}|snow`;
+}
+function snowSheet(land) {
+	const thawed = thawSheets.get(thawKey(land));
+	if (thawed) return thawed.cnv;
+	return weatherCoat(land);
+}
+function thawSheet(land) {
+	const key = thawKey(land);
+	const hit = thawSheets.get(key);
+	if (hit) return hit;
+	const coat = weatherCoat(land);
+	if (!coat) return null;
+	const cnv = document.createElement("canvas");
+	cnv.width = coat.width;
+	cnv.height = coat.height;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	g.drawImage(coat, 0, 0);
+	const sheet = { cnv, g };
+	thawSheets.set(key, sheet);
+	return sheet;
+}
+function meltSnow(land, x, y, radius) {
+	const sheet = thawSheet(land);
+	if (!sheet) return;
+	const { cols, rows } = metrics(land.zone);
+	const px = x * cols * TILE;
+	const py = y * rows * TILE;
+	const rad = Math.max(8, radius * TILE);
+	const g = sheet.g;
+	g.save();
+	g.globalCompositeOperation = "destination-out";
+	const grad = g.createRadialGradient(px, py, rad * .15, px, py, rad);
+	grad.addColorStop(0, "rgba(0,0,0,1)");
+	grad.addColorStop(.62, "rgba(0,0,0,.88)");
+	grad.addColorStop(1, "rgba(0,0,0,0)");
+	g.fillStyle = grad;
+	g.beginPath();
+	g.arc(px, py, rad, 0, Math.PI * 2);
+	g.fill();
+	g.restore();
+}
+function meltFire(land) {
+	if (land.rite || skyWeather(land) !== "snow" || (land.art || "") !== "fire") return;
+	if (land.ball > 0 && land.ballKind === "fire") meltSnow(land, land.bx, land.by, 1.35);
+	if (land.firing > 0 && land.fireBeam) {
+		const { cols, rows } = metrics(land.zone);
+		const ang = heading(land.face);
+		const len = Math.max(.4, (land.beamLen || .14) * cols);
+		const steps = Math.max(4, Math.ceil(len));
+		for (let i = 0; i <= steps; i++) {
+			const d = len * i / steps;
+			meltSnow(land, land.x + Math.cos(ang) * d / cols, land.y + Math.sin(ang) * d / rows, 1.2);
+		}
+	}
+	if ((land.shock || 0) > 0) {
+		const t = Math.min(1, land.shock / .95);
+		meltSnow(land, land.x, land.y, .8 + t * 7.2);
+	}
+}
+function roofBare(land, p) {
+	const sheet = thawSheets.get(thawKey(land));
+	if (!sheet) return false;
+	const { cols, rows } = metrics(land.zone);
+	const px = Math.max(0, Math.min(sheet.cnv.width - 1, ((p.c + p.cw / 2) / cols * sheet.cnv.width) | 0));
+	const py = Math.max(0, Math.min(sheet.cnv.height - 1, ((p.r + p.ch / 2) / rows * sheet.cnv.height) | 0));
+	return sheet.g.getImageData(px, py, 1, 1).data[3] < 36;
+}
+function wrapUnit(n, m) {
+	if (!(m > 0)) return 0;
+	return ((n % m) + m) % m;
+}
+function drawWeatherAir(ctx, land, camX, camY, viewW, viewH) {
+	const weather = skyWeather(land);
+	if (weather === "fair" || !(viewW > 8) || !(viewH > 8)) return;
+	const t = land.clock || 0;
+	ctx.save();
+	if (weather === "rain") {
+		ctx.fillStyle = "rgba(176, 194, 214, 0.1)";
+		ctx.fillRect(camX, camY, viewW, viewH);
+		ctx.lineWidth = 1.15;
+		ctx.strokeStyle = "rgba(232, 240, 248, 0.72)";
+		for (let i = 0; i < 120; i++) {
+			const u = (i * 0.61803398875) % 1;
+			const v = (i * 0.41421356237) % 1;
+			const x = camX + wrapUnit(u * viewW + t * 26, viewW);
+			const y = camY + wrapUnit(v * (viewH + 40) + t * 520, viewH + 40) - 20;
+			ctx.globalAlpha = 0.28 + (i % 5) * 0.09;
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x - 2.2, y + 15);
+			ctx.stroke();
+		}
+	} else if (weather === "snow") {
+		ctx.fillStyle = "#f4f8ff";
+		for (let i = 0; i < 72; i++) {
+			const u = (i * 0.61803398875) % 1;
+			const v = (i * 0.754877666) % 1;
+			const drift = Math.sin(t * 0.65 + i) * 14;
+			const x = camX + wrapUnit(u * viewW + t * 11 + drift, viewW);
+			const y = camY + wrapUnit(v * (viewH + 24) + t * 42, viewH + 24) - 12;
+			ctx.globalAlpha = 0.38 + (i % 4) * 0.12;
+			ctx.beginPath();
+			ctx.arc(x, y, 1.2 + (i % 4) * 0.7, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	} else {
+		const maple = pic("/land/weather/maple.png");
+		const oak = pic("/land/weather/oak.png");
+		if (ready(maple) && ready(oak)) {
+			for (let i = 0; i < 14; i++) {
+				const img = i % 2 ? oak : maple;
+				const u = (i * 0.61803398875) % 1;
+				const v = (i * 0.38196601125) % 1;
+				const drift = Math.sin(t * 0.8 + i * 1.7) * 18;
+				const x = camX + wrapUnit(u * viewW + t * 16 + drift, viewW);
+				const y = camY + wrapUnit(v * (viewH + 30) + t * 28, viewH + 30) - 16;
+				const s = 8 + (i % 3) * 2;
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(t * 0.9 + i);
+				ctx.globalAlpha = 0.82;
+				ctx.drawImage(img, -s / 2, -s / 2, s, s * img.naturalHeight / Math.max(1, img.naturalWidth));
+				ctx.restore();
+			}
+		}
+	}
+	ctx.restore();
+}
+function snowCap(ctx, item) {
+	const img = pic("/land/weather/roof.png");
+	if (!ready(img)) return;
+	const dw = item.dw * 0.82;
+	const dh = Math.min(item.dh * 0.22, dw * (img.naturalHeight / Math.max(1, img.naturalWidth)));
+	ctx.drawImage(img, item.cx - dw / 2, item.foot - item.dh - dh * 0.08, dw, dh);
+}
+function drawSpireAura(ctx, placed, land, cols, rows) {
+	const pc = land.x * cols;
+	const pr = land.y * rows;
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	for (const item of placed) {
+		if (item.p.kind !== "spire" || item.rubble) continue;
+		const near = Math.hypot(pc - (item.p.c + item.p.cw / 2), pr - (item.p.r + item.p.ch / 2)) <= 2.7;
+		const pulse = .84 + .16 * Math.sin((land.clock || 0) * (near ? 2.2 : 1.05) + item.p.c);
+		const reach = TILE * (near ? 2.55 : 1.15) * pulse;
+		const hx = item.cx;
+		const hy = item.foot - TILE * .04;
+		const glow = ctx.createRadialGradient(hx, hy, TILE * .06, hx, hy, reach);
+		const a = (near ? .5 : .18) * pulse;
+		glow.addColorStop(0, `rgba(255, 246, 220, ${.5 * a})`);
+		glow.addColorStop(.28, `rgba(120, 230, 255, ${.32 * a})`);
+		glow.addColorStop(.62, `rgba(186, 130, 255, ${.16 * a})`);
+		glow.addColorStop(1, "rgba(255, 90, 170, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(hx, hy, reach, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+export function renderLand(ctx, w, h, land) {
+	ensureProps(land);
+	ensureFolks(land);
+	const kit = Math.max(0, land.kit | 0);
+	const { cols, rows } = metrics(land.zone);
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const charPx = 768 * CHAR;
+	const zoom = Math.min(2.15, Math.max(0.62, land.zoom || 1));
+	const scale = h * .078 / charPx * zoom;
+	const viewW = w / scale;
+	const viewH = h / scale;
+	const heroY = worldY(land);
+	const focusY = heroY * ah;
+	let camX = land.x * aw - viewW / 2;
+	let camY = focusY - viewH * .46;
+	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
+	camY = ah < viewH ? (ah - viewH) / 2 : Math.min(Math.max(0, ah - viewH), Math.max(0, camY));
+	const sky = skyLook(land.clock);
+	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze";
+	ctx.clearRect(0, 0, w, h);
+	ctx.fillStyle = "#000";
+	ctx.fillRect(0, 0, w, h);
+	ctx.save();
+	let shakeX = 0;
+	let shakeY = 0;
+	if (land.dropping && land.dropT >= 1.15 && land.dropT < 4.15) {
+		const t = land.dropT - 1.15;
+		const mag = (1 - t / 3) * 8;
+		shakeX = Math.sin(t * 46) * mag;
+		shakeY = Math.cos(t * 33) * mag * .65;
+	} else if (land.quake > 0) {
+		const mag = land.quake * 9;
+		shakeX = Math.sin((land.clock || 0) * 52) * mag;
+		shakeY = Math.cos((land.clock || 0) * 37) * mag * .6;
+	} else if (land.powering) {
+		const mag = 1.6 + (land.energy || 0) * 3.2;
+		shakeX = Math.sin((land.clock || 0) * 38) * mag;
+		shakeY = Math.cos((land.clock || 0) * 27) * mag * .7;
+	}
+	ctx.translate(-camX * scale + shakeX, -camY * scale + shakeY);
+	ctx.scale(scale, scale);
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	const ground = paintGround(kit, land.zone);
+	if (ground) {
+		if (land.zone === "station") ctx.drawImage(ground, 0, 0, aw, ah);
+		else ctx.drawImage(ground, 0, 0);
+	}
+	const coat = weatherCoat(land);
+	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
+	drawGroundFx(ctx, aw, ah);
+	drawGates(ctx, land, aw, ah);
+	ctx.imageSmoothingEnabled = false;
+	const tall = (TALL[kit] ?? 1) * charPx;
+	const placed = [];
+	for (const p of props) {
+		const goneProp = propGone(p);
+		p.lived = houseLived(land, p);
+		const raw = goneProp ? null : propArt(kit, p);
+		const live = ready(raw) ? raw : null;
+		const crafted = live && (p.kind === "station" || p.kind === "rocket") && String(live.src || "").indexOf("/craft/") >= 0;
+		const exotic = (p.kind === "rocket" && p.ship) || p.kind === "titan";
+		const shaded = live && !crafted && !exotic && (p.kind === "station" || p.kind === "fuel" || p.kind === "silo" || p.kind === "rocket" || p.kind === "launch") ? kitShade(live, kit) : live;
+		const shown = goneProp ? rubbleImg(kit, p) : shaded;
+		const size = p.kind === "launch" ? propSize(p, null) : shown && ready(shown) ? goneProp ? rubbleSize(p, shown) : propSize(p, shown) : {
+			dw: p.cw * TILE,
+			dh: p.tall * TILE
+		};
+		const at = propFoot(p);
+		placed.push({
+			p,
+			cx: at.cx,
+			foot: at.foot,
+			dw: size.dw,
+			dh: size.dh,
+			img: shown,
+			rubble: goneProp
+		});
+	}
+	for (const item of placed) {
+		if (item.rubble) continue;
+		if (item.p.layer !== "ground" || item.p.kind === "fence" || item.p.kind === "bridge" || item.p.kind === "tree") continue;
+		if (item.p.kind === "launch") {
+			drawLaunchPad(ctx, item.cx, item.foot, item.dw, item.dh);
+			continue;
+		}
+		if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+		else {
+			ctx.fillStyle = "rgba(120,124,132,0.9)";
+			ctx.fillRect(item.p.c * TILE, item.p.r * TILE, item.p.cw * TILE, item.p.ch * TILE);
+		}
+	}
+	if (land.war) drawPods(ctx, land, aw, ah);
+	const drawFolk = (folk) => {
+		if (folk.hp <= 0) return;
+		const mind = (kit === 2 || kit === 5) && !peopleSprite(kit, 0, "m");
+		const casting = folk.cast === "yellow" || folk.cast === "blue" || folk.cast === "twin";
+		const attacking = folk.atk > .05;
+		const fx = folk.x * aw;
+		const feet = folk.y * ah;
+		let fy = folk.ride ? feet - tall * .5 : feet;
+		if (folk.role === "master" && (folk.gear === "fly" || folk.gear === "hover")) fy -= charPx * .3 + Math.sin((land.clock || 0) * 7) * charPx * .05;
+		ctx.beginPath();
+		ctx.ellipse(fx, feet + 1, charPx * .22, charPx * .07, 0, 0, Math.PI * 2);
+		ctx.fillStyle = "rgba(0,0,0,0.35)";
+		ctx.fill();
+		const flash = folk.hurt > .04 && Math.floor(folk.hurt / .09) % 2 === 0;
+		if (folk.role === "master" && folk.god) {
+			const sprite = godSprite(folk.god) || civOf(kit, 0);
+			const aloft = folk.gear === "fly" || folk.gear === "hover";
+			const bob = aloft ? Math.sin((land.clock || 0) * 7) * charPx * .05 : 0;
+			const lunge = folk.jab > .04 ? (folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0) * charPx * .04 : 0;
+			const height = tall * (folk.scale || 1);
+			const bodyW = paint(ctx, aloft ? sprite : gaitFrame(sprite, folk), fx + lunge, fy - bob, height, folk.face === 1, flash);
+			if (folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx + lunge, fy - bob, height, bodyW, aw);
+			return;
+		}
+		if (folk.role === "god") {
+			const sprite = godSprite(folk.god) || civOf(kit, 0);
+			const aloft = folk.gear === "fly" || folk.gear === "hover";
+			const bob = aloft ? Math.sin((land.clock || 0) * 7) * charPx * .05 : 0;
+			const lunge = folk.jab > .04 ? (folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0) * charPx * .04 : 0;
+			const height = tall * (folk.scale || 1);
+			const bodyW = paint(ctx, aloft ? sprite : gaitFrame(sprite, folk), fx + lunge, fy - bob, height, folk.face === 1, flash);
+			if (folk.art === "ki" || folk.art === "ice") {
+				if (folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy - bob, height, bodyW, aw);
+			}
+			if (folk.title && (folk.camp === "siege" || folk.camp === "defend")) {
+				ctx.save();
+				ctx.font = `600 ${Math.round(charPx * .16)}px sans-serif`;
+				ctx.textAlign = "center";
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = "rgba(0,0,0,0.8)";
+				ctx.fillStyle = folk.camp === "siege" ? "#f0a050" : "#e8c872";
+				const label = folk.camp === "siege" ? folk.title : folk.title;
+				ctx.strokeText(label, fx, fy - height - charPx * .08);
+				ctx.fillText(label, fx, fy - height - charPx * .08);
+				ctx.restore();
+			}
+			return;
+		}
+		if (folk.camp === "vant") {
+			const posed = vantSprite(folk);
+			const height = tall * (folk.scale || 1);
+			const bodyW = paint(ctx, gaitFrame(posed.img, folk), fx, fy, height, posed.flip, flash);
+			if (folk.cast) drawHood(ctx, fx, fy, height, folk.face);
+			drawArm(ctx, folk, fx, fy, height);
+			if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+			if (folk.boss) {
+				ctx.save();
+				ctx.font = `bold ${Math.round(charPx * .2)}px sans-serif`;
+				ctx.textAlign = "center";
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = "rgba(0,0,0,0.85)";
+				ctx.fillStyle = "#ff5a5a";
+				ctx.strokeText("MARSHAL", fx, fy - height - charPx * .06);
+				ctx.fillText("MARSHAL", fx, fy - height - charPx * .06);
+				ctx.restore();
+			}
+			return;
+		}
+		if (folk.role === "monk" && folk.pose === "kneel") {
+			const knelt = monkKneel(kit, folk);
+			if (knelt) {
+				paint(ctx, knelt, fx, fy, tall * (folk.scale || 1), false, flash);
+				return;
+			}
+		}
+		if (folk.role === "greeter") {
+			const held = basketImg(kit, folk);
+			const born = peopleSprite(kit, 0, "f");
+			const kin = kinImg(kit, "folk", 0, "f");
+			const sprite = held || (born ? wear(born) : null) || (kin && kin.img) || civOf(kit, 0);
+			paint(ctx, sprite, fx, fy, tall * (folk.scale || 1), false, flash);
+			return;
+		}
+		if (folk.beast) {
+			const sprite = beastImg(kit, folk.beast, folk.face);
+			const height = tall * (folk.scale || .8);
+			const stepping = gaitFrame(sprite, folk);
+			if (stepping) paint(ctx, stepping, fx, fy, height, folk.face === 1, flash);
+			else {
+				ctx.fillStyle = folk.beast === "prowl" ? "#6a3040" : "#c4a574";
+				ctx.beginPath();
+				ctx.ellipse(fx, fy - height * .35, height * .28, height * .22, 0, 0, Math.PI * 2);
+				ctx.fill();
+			}
+			return;
+		}
+		if (folk.cast !== "twin" && kinOn(kit, folk.id)) {
+			const up = folk.ai === "fight" || folk.firing > 0 || folk.ball > 0;
+			const sleep = folk.pose === "sleep" && !up;
+			const face = sleep ? (folk.face === 2 ? 2 : 1) : folk.pose === "sit" && !up ? 0 : folk.face;
+			const kin = kinImg(kit, folk.role, face, folk.gender);
+			if (kin) {
+				let height = tall * (folk.scale || 1);
+				if (sleep) {
+					ctx.save();
+					ctx.translate(fx, fy - charPx * .05);
+					ctx.rotate(folk.face === 2 ? Math.PI / 2 : -Math.PI / 2);
+					paint(ctx, kin.img, 0, charPx * .12, height * .62, false, flash);
+					ctx.restore();
+					return;
+				}
+				if (folk.pose === "sit" && !up) height *= .82;
+				const bodyW = paint(ctx, gaitFrame(kin.img, folk), fx, fy, height, kin.flip, flash);
+				drawArm(ctx, folk, fx, fy, height);
+				if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+				return;
+			}
+		}
+		if (folk.role === "farmer") {
+			const born = peopleSprite(kit, folk.face, folk.gender);
+			const sprite = gaitFrame(wear(born) || farmerImg(kit, folk.face) || civOf(kit, folk.face), folk);
+			paint(ctx, sprite, fx, fy, tall * (folk.scale || 1), !!(born && born.flip), flash);
+			return;
+		}
+		if (folk.role === "general") {
+			const own = crewImg(kit, "general", folk.face);
+			const born = peopleSprite(kit, folk.face, folk.gender);
+			const sprite = ready(own) ? own : wear(born) || civOf(kit, folk.face);
+			const flip = !ready(own) ? !!(born && born.flip) : folk.face === 1;
+			paint(ctx, gaitFrame(sprite, folk), fx, fy, tall * (folk.scale || 1), flip, flash);
+			return;
+		}
+		if (folk.role === "commander" || folk.role === "astronaut" || folk.role === "chief") {
+			const sprite = crewImg(kit, folk.role, folk.face);
+			const frame = folk.gait ? strideOf(sprite, folk.step) : sprite;
+			const flip = folk.face === 1 && (!sprite || sprite.crewDir !== "down");
+			paint(ctx, ready(frame) ? frame : sprite, fx, fy, tall * (folk.scale || 1), flip, flash);
+			return;
+		}
+		if (folk.cast === "twin") {
+			const pose = onePose({
+				dropping: false,
+				dropT: 0,
+				charging: false,
+				firing: folk.firing,
+				shot: folk.shot,
+				jab: folk.jab,
+				fist: folk.fist,
+				guard: folk.guard,
+				face: folk.face,
+				side: folk.side || 1,
+				step: Math.floor(folk.step * 8) % 4,
+				med: 0,
+				posing: false
+			});
+			const tinted = pose.img ? tintOne(pose.img, land.place) : null;
+			const height = charPx * (pose.mul || 1);
+			const bodyW = spanOf(tinted, height);
+			if (pose.beam && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+			paint(ctx, tinted, fx, fy, height, pose.flip, flash);
+			return;
+		}
+		const facing = roleImg(kit, folk.era, folk.role, folk.face);
+		const up = folk.ai === "fight" || folk.firing > 0 || folk.ball > 0;
+		if (folk.pose === "sleep" && !up) {
+			const born = peopleSprite(kit, folk.face === 2 ? 2 : 1, folk.gender);
+			const sleepImg = wear(born) || roleImg(kit, folk.era, folk.role, folk.face === 2 ? 2 : 1) || civOf(kit, 1);
+			ctx.save();
+			ctx.translate(fx, fy - charPx * .05);
+			ctx.rotate(folk.face === 2 ? Math.PI / 2 : -Math.PI / 2);
+			paint(ctx, sleepImg, 0, charPx * .12, tall * folk.scale * .62, false, flash);
+			ctx.restore();
+			return;
+		}
+		let sprite = null;
+		let flip = false;
+		let height = tall * folk.scale;
+		const seated = folk.pose === "sit" && !up;
+		const born = peopleSprite(kit, seated ? 0 : folk.face, folk.gender);
+		if (born) {
+			sprite = wear(born);
+			flip = born.flip;
+			if (seated) height *= .82;
+		} else if (attacking && !casting && mind && ready(civPush[kit])) {
+			sprite = civPush[kit];
+			flip = folk.face === 1;
+		} else if (attacking && !casting && !facing && ready(civMelee[kit])) {
+			sprite = civMelee[kit];
+			flip = folk.face === 1;
+		} else if (facing || folk.role === "elder" || folk.role === "monk" || folk.role === "white" || folk.role === "scientist") {
+			sprite = (seated ? roleImg(kit, folk.era, folk.role, 0) : facing) || civOf(kit, seated ? 0 : folk.face);
+			flip = folk.face === 1 && sprite === civOf(kit, 1);
+			if (seated) height *= .82;
+		} else {
+			sprite = civOf(kit, seated ? 0 : folk.face);
+			flip = folk.face === 1;
+			if (seated) height *= .82;
+		}
+		const bodyW = paint(ctx, gaitFrame(sprite, folk), fx, fy, height, flip, flash);
+		drawArm(ctx, folk, fx, fy, height);
+		if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+	};
+	const drawHero = () => {
+		const feetX = land.x * aw;
+		const feetY = heroY * ah;
+		const hurt = land.ouchT > .04 && Math.floor(land.ouchT / .09) % 2 === 0;
+		ctx.beginPath();
+		ctx.ellipse(feetX, feetY + 2, charPx * .28, charPx * .08, 0, 0, Math.PI * 2);
+		ctx.fillStyle = "rgba(0,0,0,0.45)";
+		ctx.fill();
+		const pose = onePose(land);
+		const height = charPx * pose.mul * 1.26;
+		const bob = land.pose === "hover" ? Math.sin((land.clock || 0) * 7) * charPx * .08 : 0;
+		const lift = land.pose === "hover" ? charPx * .34 + bob : bob;
+		const tremor = land.powering && land.powerStill ? 1 : 0;
+		const ox = tremor * Math.sin((land.clock || 0) * 23) * 1.4;
+		const oy = tremor * Math.cos((land.clock || 0) * 19) * .8;
+		const hx = feetX + ox;
+		const hy = feetY + oy;
+		const bodyW = spanOf(pose.img, height);
+		drawWake(ctx, land, aw, ah, height);
+		if (land.powering && land.powerStill) {
+			drawAura(ctx, hx, hy - lift - height * .46, height, land.clock || 0, land.energy || 0);
+			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone);
+		}
+		if (land.boom > 0) drawBoom(ctx, hx, hy - lift - height * .48, land.face, height, 1 - land.boom / .4);
+		if (pose.beam && bodyW > 0 && (land.art || "ki") !== "fire") {
+			const ang = heading(land.face);
+			const [bx, by] = beamOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
+			drawKame(ctx, bx, by, ang, land.beamLen * aw, charPx * .42, land.beamTravel);
+		}
+		paint(ctx, pose.img, hx, hy - lift, height, pose.flip, hurt);
+		if ((land.art || "") === "fire" && land.firing > 0 && land.fireBeam && bodyW > 0) {
+			const ang = heading(land.face);
+			const [bx, by] = fireOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
+			const shaped = beamShape(land, aw);
+			drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, land.clock || 0);
+		}
+		if ((land.art || "") === "ice" && land.firing > 0 && land.iceBeam && bodyW > 0) {
+			const ang = heading(land.face);
+			const [bx, by] = iceOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
+			const shaped = beamShape(land, aw);
+			drawIce(ctx, bx, by, ang, shaped.reach, shaped.girth, land.beamTravel);
+		}
+		if (land.powering && land.powerStill) drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, true, land.kit, land.zone);
+		if ((land.art || "ki") === "push" && land.firing > 0) {
+			let ox = hx;
+			let oy = hy - lift - height * .46;
+			if (land.pushTap) {
+				const aspect = land.face === 1 || land.face === 2 ? 1.06 : land.face === 0 ? 1.04 : .96;
+				const bodyW = height * aspect;
+				const fx = land.face === 1 ? .1 : land.face === 2 ? .9 : land.face === 0 ? .34 : .38;
+				const fy = land.face === 3 ? .16 : .2;
+				ox = hx - bodyW / 2 + fx * bodyW;
+				oy = hy - lift - height + fy * height;
+			}
+			drawPush(ctx, ox, oy, land.face, height, land.beamLen * aw, land.beamTravel, !!land.pushTap);
+		}
+	};
+	const layers = [];
+	for (const item of placed) {
+		if (item.p.layer === "ground") continue;
+		layers.push({
+			y: propSort(land.zone, item.p),
+			draw: () => {
+				if (item.p.kind === "fence" || item.p.kind === "bridge" || item.p.kind === "tree") return;
+				if (item.rubble) {
+					if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+					else {
+						ctx.fillStyle = "rgba(42,44,48,0.92)";
+						ctx.fillRect(item.cx - item.dw / 2, item.foot - item.dh * .55, item.dw, item.dh * .55);
+					}
+					if ((item.p.burn || 0) > 0) {
+						const n = Math.max(2, Math.min(6, Math.round((item.dw * item.dh) / (TILE * TILE))));
+						drawBurn(ctx, item.cx, item.foot, item.dw, item.dh * .7, n, land.clock || 0, kinHash(item.p.id));
+					}
+					return;
+				}
+				if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+				else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
+				else if (lootAmount(item.p.kind)) drawLoot(ctx, item);
+				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
+				if ((item.p.burn || 0) > 0) {
+					const n = Math.max(2, Math.min(8, Math.round((item.dw * item.dh) / (TILE * TILE) * 1.1)));
+					drawBurn(ctx, item.cx, item.foot, item.dw, item.dh, n, land.clock || 0, kinHash(item.p.id));
+				}
+			}
+		});
+	}
+	for (const folk of folks) layers.push({
+		y: folk.y + (folk.ride ? .004 : folk.pose === "sleep" ? .12 : .001),
+		draw: () => {
+			drawFolk(folk);
+			if (folk.role === "master" && folk.hp > 0) {
+				const mx = folk.x * aw;
+				const my = folk.y * ah;
+				const mh = tall * (folk.scale || 1);
+				const lift = folk.gear === "fly" || folk.gear === "hover" ? charPx * .34 : 0;
+				ctx.save();
+				ctx.font = `600 ${Math.round(charPx * .16)}px sans-serif`;
+				ctx.textAlign = "center";
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = "rgba(0,0,0,0.8)";
+				ctx.fillStyle = "#e8c56a";
+				const label = folk.title || "Master";
+				ctx.strokeText(label, mx, my - mh - lift - charPx * .1);
+				ctx.fillText(label, mx, my - mh - lift - charPx * .1);
+				ctx.restore();
+			}
+			if ((folk.burn || 0) > 0 && folk.hp > 0 && folk.role !== "god") {
+				const fx = folk.x * aw;
+				const feet = folk.y * ah;
+				const fy = folk.ride ? feet - tall * .5 : feet;
+				const h = tall * (folk.scale || 1);
+				const n = 1 + (kinHash(folk.id) & 1);
+				drawBurn(ctx, fx, fy, h * .55, h, n, land.clock || 0, kinHash(folk.id));
+			}
+			if ((folk.freeze || 0) > 0 && folk.hp > 0) {
+				const fx = folk.x * aw;
+				const feet = folk.y * ah;
+				const h = (folk.cast === "twin" ? charPx : tall * (folk.scale || 1)) * (folk.ride ? .8 : 1);
+				drawIceBlock(ctx, fx, feet, h);
+			}
+		}
+	});
+	layers.push({
+		y: heroY + .001,
+		draw: drawHero
+	});
+	if (land.ball > 0) layers.push({
+		y: land.by,
+		draw: () => {
+			if (land.ballKind === "ice") drawIcicle(ctx, land.bx * aw, land.by * ah, charPx * .1, Math.atan2(land.bvy || 0, land.bvx || 0));
+			else drawOrb(ctx, land.bx * aw, land.by * ah, charPx * .16, land.ballKind);
+		}
+	});
+	for (const folk of folks) if (folk.ball > 0) layers.push({
+		y: folk.by,
+		draw: () => {
+			const r = (folk.cast === "twin" ? charPx : tall * (folk.scale || 1)) * .12;
+			if (folk.arm === "plasma") drawPlasma(ctx, folk.bx * aw, folk.by * ah, r);
+			else if (folk.ballKind === "ice") drawIcicle(ctx, folk.bx * aw, folk.by * ah, r * .7, Math.atan2(folk.bvy || 0, folk.bvx || 0));
+			else if (folk.ballKind === "fire" || folk.art === "fire") drawOrb(ctx, folk.bx * aw, folk.by * ah, r, "fire");
+			else drawOrb(ctx, folk.bx * aw, folk.by * ah, r);
+		}
+	});
+	layers.sort((a, b) => a.y - b.y);
+	for (const layer of layers) layer.draw();
+	if (land.shock > 0) drawShock(ctx, land.x * aw, heroY * ah, land.shock, land.art || "push");
+	const night = (indoor ? sky.dark * .62 : sky.dark);
+	if (night > 0.004) {
+		ctx.fillStyle = `rgba(6, 10, 28, ${night})`;
+		ctx.fillRect(0, 0, aw, ah);
+	}
+	drawSpireAura(ctx, placed, land, cols, rows);
+	lightFire(ctx, land, aw, ah, charPx, heroY);
+	drawMark(ctx, land, tall);
+	if (indoor && night > 0.02) {
+		const lamp = ctx.createRadialGradient(aw / 2, ah * .42, TILE, aw / 2, ah * .42, aw * .48);
+		lamp.addColorStop(0, `rgba(255, 206, 130, ${0.28 * Math.min(1, sky.glow)})`);
+		lamp.addColorStop(1, "rgba(255, 206, 130, 0)");
+		ctx.fillStyle = lamp;
+		ctx.fillRect(0, 0, aw, ah);
+	}
+	const lampGlow = [
+		[255, 196, 110],
+		[255, 186, 120],
+		[196, 170, 255],
+		[120, 230, 140],
+		[186, 220, 255],
+		[255, 176, 64],
+		[150, 220, 255],
+		[80, 190, 255],
+		[255, 120, 60]
+	][kit] || [255, 196, 110];
+	if (sky.glow > 0.03) {
+		ctx.save();
+		ctx.globalCompositeOperation = "lighter";
+		for (const item of placed) {
+			if ((item.p.kind !== "lamp" && item.p.kind !== "hearth") || item.rubble) continue;
+			const pulse = .86 + .14 * Math.sin(land.clock * 2.1 + item.p.c * 1.7 + item.p.r);
+			const reach = TILE * (2.15 + pulse * .45);
+			const hx = item.cx;
+			const hy = item.foot - item.dh * .78;
+			const glow = ctx.createRadialGradient(hx, hy, TILE * .05, hx, hy, reach);
+			const a = sky.glow * pulse;
+			glow.addColorStop(0, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},${0.55 * a})`);
+			glow.addColorStop(.35, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},${0.18 * a})`);
+			glow.addColorStop(1, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},0)`);
+			ctx.fillStyle = glow;
+			ctx.beginPath();
+			ctx.arc(hx, hy, reach, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+		for (const item of placed) {
+			if ((item.p.kind !== "lamp" && item.p.kind !== "hearth") || item.rubble || !item.img) continue;
+			stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+		}
+	}
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	for (const item of placed) {
+		if (item.p.kind !== "fire") continue;
+		const pulse = .7 + .3 * Math.sin(land.clock * 7.4 + item.p.c);
+		const hx = item.cx;
+		const hy = item.foot - item.dh * .62;
+		const reach = TILE * (1.05 + pulse * .4);
+		const a = (.4 + sky.glow * .75) * pulse;
+		const glow = ctx.createRadialGradient(hx, hy, TILE * .04, hx, hy, reach);
+		glow.addColorStop(0, `rgba(255, 210, 120, ${.7 * a})`);
+		glow.addColorStop(.4, `rgba(255, 120, 40, ${.22 * a})`);
+		glow.addColorStop(1, "rgba(255, 80, 20, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(hx, hy, reach, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+	if (night > 0.05) {
+		for (const item of placed) {
+			if (item.p.kind !== "fire" || !item.img) continue;
+			stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+		}
+	}
+	for (const item of placed) {
+		if (item.p.hurt > .02 && item.img && !item.rubble) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, true);
+		if (!item.rubble && sky.glow > 0.08 && !indoor && (item.p.kind === "house" || item.p.kind === "hall" || item.p.kind === "arena" || item.p.kind === "lab")) {
+			const spots = item.p.kind === "house" ? [
+				[.34, .46],
+				[.58, .4],
+				[.46, .58]
+			] : [[.4, .48], [.6, .44]];
+			ctx.fillStyle = `rgba(255, 214, 120, ${0.95 * Math.min(1, sky.glow)})`;
+			for (const [fx, fy] of spots) ctx.fillRect(item.cx - item.dw / 2 + fx * item.dw, item.foot - fy * item.dh, Math.max(3, item.dw * .045), Math.max(4, item.dh * .04));
+		}
+	}
+	const pc = land.x * cols;
+	const pr = land.y * rows;
+	let nearSign = null;
+	let nearD = 1.45;
+	for (const item of placed) {
+		if (!item.p.label || item.rubble) continue;
+		const d = Math.hypot(pc - (item.p.c + item.p.cw / 2), pr - (item.p.r + item.p.ch / 2));
+		if (d < nearD) {
+			nearD = d;
+			nearSign = item;
+		}
+	}
+	if (nearSign) {
+		const text = nearSign.p.label;
+		ctx.font = `bold ${Math.round(charPx * .26)}px sans-serif`;
+		ctx.textAlign = "center";
+		const tw = Math.min(ctx.measureText(text).width, charPx * 6.4);
+		const pad = charPx * .16;
+		const bh = charPx * .48;
+		const bx = nearSign.cx - tw / 2 - pad;
+		const by = nearSign.foot - nearSign.dh - charPx * .62;
+		ctx.fillStyle = "rgba(8,10,16,0.6)";
+		ctx.fillRect(bx, by, tw + pad * 2, bh);
+		ctx.strokeStyle = "rgba(232,197,106,0.7)";
+		ctx.lineWidth = 2;
+		ctx.strokeRect(bx, by, tw + pad * 2, bh);
+		ctx.fillStyle = "#fff6e4";
+		ctx.fillText(text, nearSign.cx, by + bh * .72, tw);
+	}
+	for (const folk of folks) {
+		const fx = folk.x * aw;
+		const fy = folk.y * ah;
+		const head = folk.cast === "twin" ? charPx : tall * folk.scale;
+		if (folk.hp > 0 && folk.hp < folk.max) {
+			const bw = charPx * .72;
+			const bh = Math.max(3, charPx * .07);
+			const by = fy - head - charPx * .16;
+			ctx.fillStyle = "rgba(0,0,0,0.72)";
+			ctx.fillRect(fx - bw / 2, by, bw, bh);
+			ctx.fillStyle = "#e11d2e";
+			ctx.fillRect(fx - bw / 2, by, bw * (folk.hp / folk.max), bh);
+		}
+		if (folk.role === "god" && folk.hp > 0) {
+			const label = String(folk.title || folk.god || "GOD").toUpperCase();
+			const aloft = folk.gear === "fly" || folk.gear === "hover";
+			const bob = aloft ? Math.sin((land.clock || 0) * 7) * charPx * .05 : 0;
+			ctx.font = `bold ${Math.round(charPx * .22)}px sans-serif`;
+			ctx.textAlign = "center";
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = "rgba(0,0,0,0.88)";
+			ctx.fillStyle = "#fff6e4";
+			const gy = fy - bob - head - charPx * .22;
+			ctx.strokeText(label, fx, gy);
+			ctx.fillText(label, fx, gy);
+		}
+		if (folk.numT > 0) {
+			const rise = (.7 - folk.numT) * charPx;
+			ctx.font = `bold ${Math.round(charPx * .28)}px sans-serif`;
+			ctx.textAlign = "center";
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = "#1a0505";
+			ctx.fillStyle = "#fff4d2";
+			const ty = fy - head - charPx * .32 - rise;
+			ctx.strokeText(String(folk.num), fx, ty);
+			ctx.fillText(String(folk.num), fx, ty);
+		}
+		if (folk.sayT > 0 && folk.say && folk.hp > 0) {
+			ctx.font = `bold ${Math.round(charPx * .26)}px sans-serif`;
+			ctx.textAlign = "center";
+			const tw = Math.min(ctx.measureText(folk.say).width, charPx * 5.4);
+			const pad = charPx * .14;
+			const bh = charPx * .42;
+			const bx = fx - tw / 2 - pad;
+			const by = fy - head - charPx * .72;
+			ctx.fillStyle = "rgba(8,10,16,0.6)";
+			ctx.fillRect(bx, by, tw + pad * 2, bh);
+			ctx.strokeStyle = "rgba(232,197,106,0.7)";
+			ctx.lineWidth = 2;
+			ctx.strokeRect(bx, by, tw + pad * 2, bh);
+			ctx.fillStyle = "#fff6e4";
+			ctx.fillText(folk.say, fx, by + bh * .72, tw);
+		}
+	}
+	drawWeatherAir(ctx, land, camX, camY, viewW, viewH);
+	ctx.restore();
+	if ((land.veil || 0) > .01) {
+		ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, land.veil))})`;
+		ctx.fillRect(0, 0, w, h);
+	}
+	if (land.rite === "ring") {
+		const height = charPx * 1.26 * scale;
+		const feetX = (land.x * aw - camX) * scale + shakeX;
+		const feetY = (heroY * ah - camY) * scale + shakeY;
+		const fx = feetX;
+		const fy = feetY - height * .92;
+		const dur = 2.7;
+		const u = 1 - (1 - Math.min(1, (land.riteT || 0) / dur)) ** 2;
+		const far = Math.hypot(Math.max(fx, w - fx), Math.max(fy, h - fy)) + 12;
+		const radius = far * (1 - u);
+		if (radius > 0.6) {
+			ctx.beginPath();
+			ctx.arc(fx, fy, radius, 0, Math.PI * 2);
+			ctx.strokeStyle = "rgba(255,255,255,0.94)";
+			ctx.lineWidth = 1.35;
+			ctx.stroke();
+		}
+	}
+}
+
+function hash(c, r) {
+	const n = Math.sin(c * 127.1 + r * 311.7) * 43758.5453;
+	return n - Math.floor(n);
+}
+
+function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+  const ir = img.naturalWidth / img.naturalHeight;
+  const cr = w / Math.max(1, h);
+  let dw = w;
+  let dh = h;
+  let dx = 0;
+  let dy = 0;
+  if (ir > cr) {
+    dw = h * ir;
+    dx = (w - dw) / 2;
+  } else {
+    dh = w / ir;
+    dy = (h - dh) / 2;
+  }
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+const BANK = ["#d7c091", "#e4c98a", "#c5c8d0", "#b7a06a", "#e7eef2", "#d9c07a", "#cbbba4", "#b7d5d8", "#c98462"];
+const WILD_TINT = [
+  [0, 0, 0],
+  [0, 0, 0],
+  [150, 156, 168],
+  [70, 150, 78],
+  [170, 210, 230],
+  [196, 150, 70],
+  [150, 140, 124],
+  [70, 130, 190],
+  [190, 70, 58],
+];
+function kitShade(img, kit) {
+	if (!kit || !ready(img) || typeof document === "undefined") return img;
+	const key = `${img.src}:shade:${kit}`;
+	const hit = groundCache.get(key);
+	if (hit) return hit;
+	const cnv = document.createElement("canvas");
+	cnv.width = img.naturalWidth;
+	cnv.height = img.naturalHeight;
+	const g = cnv.getContext("2d");
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	const tone = [[0, 0, 0], [70, 120, 220], [210, 220, 235], [50, 150, 70], [170, 210, 240], [210, 140, 40], [170, 150, 110], [30, 140, 180], [190, 50, 40]][kit] || [160, 160, 160];
+	g.globalCompositeOperation = "source-atop";
+	g.fillStyle = `rgba(${tone[0]},${tone[1]},${tone[2]},0.42)`;
+	g.fillRect(0, 0, cnv.width, cnv.height);
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function gradeWild(kit: number) {
+	if (WILD_TINT[kit]) return WILD_TINT[kit];
+	const h = ((peopleById(kit).hue % 360) + 360) % 360 / 60;
+	const x = 1 - Math.abs(h % 2 - 1);
+	const m = Math.round(255 * 0.35);
+	const v = Math.round(255 * 0.72);
+	const p = Math.round(m + (v - m) * x);
+	const sector = Math.floor(h) % 6;
+	if (sector === 0) return [v, p, m];
+	if (sector === 1) return [p, v, m];
+	if (sector === 2) return [m, v, p];
+	if (sector === 3) return [m, p, v];
+	if (sector === 4) return [p, m, v];
+	return [v, m, p];
+}
+const WOODS = [
+  [16, 48, 22],
+  [18, 52, 24],
+  [62, 66, 72],
+  [12, 42, 22],
+  [46, 58, 64],
+  [52, 44, 18],
+  [54, 48, 44],
+  [14, 36, 52],
+  [72, 32, 22],
+];
+
+const ROAD_LOOK = [
+	{ base: "#c4a36a", lite: "#e6d2a4", dark: "#7a5a38", line: "#f4e6c4", bond: 32, course: 16 },
+	{ base: "#2c3444", lite: "#4a5568", dark: "#141820", line: "#e2c56a", bond: 40, course: 14 },
+	{ base: "#9aa2ac", lite: "#d5dbe2", dark: "#3c444e", line: "#f4f7fb", bond: 48, course: 24 },
+	{ base: "#6d7b5c", lite: "#a7b596", dark: "#3a4634", line: "#d5e0c4", bond: 26, course: 14 },
+	{ base: "#d7e6f0", lite: "#f7fbff", dark: "#7f9aaf", line: "#ffffff", bond: 46, course: 22 },
+	{ base: "#c6a15a", lite: "#efd392", dark: "#6e4c24", line: "#fff1c8", bond: 34, course: 16 },
+	{ base: "#c4956a", lite: "#e6c49a", dark: "#7a5332", line: "#f3e0c8", bond: 28, course: 14 },
+	{ base: "#2f7f8c", lite: "#7ec8cc", dark: "#163e44", line: "#e7fffb", bond: 30, course: 16 },
+	{ base: "#8a4034", lite: "#c46a56", dark: "#3a1814", line: "#f0c2b0", bond: 22, course: 12 }
+];
+const LANDING_LOOK = [
+	{ kind: "pyramid", base: "#c4a36a", lite: "#ead8b0", dark: "#7a5430", line: "#f6e7c8", glow: "#e7a040" },
+	{ kind: "pyramid", base: "#3a4458", lite: "#8b97ad", dark: "#1a2030", line: "#e2c56a", glow: "#6ec0ff" },
+	{ kind: "pad", base: "#8e96a2", lite: "#d8dee6", dark: "#2e3540", line: "#f5f7fb", glow: "#8fd0ff" },
+	{ kind: "pyramid", base: "#6e7c62", lite: "#c5d2b4", dark: "#31402e", line: "#e4ecd4", glow: "#d2e06a" },
+	{ kind: "pad", base: "#d5e4ee", lite: "#f7fbff", dark: "#6e8ea6", line: "#ffffff", glow: "#bfe9ff" },
+	{ kind: "pad", base: "#c6a15a", lite: "#f0d48a", dark: "#5c3e1c", line: "#fff1c4", glow: "#ffe08a" },
+	{ kind: "pyramid", base: "#c4956a", lite: "#f0d2a8", dark: "#6e4528", line: "#f8e6cc", glow: "#e08a3c" },
+	{ kind: "pad", base: "#3e8f9a", lite: "#b7e4e4", dark: "#163e44", line: "#f3fffd", glow: "#7dffef" },
+	{ kind: "pyramid", base: "#8a4038", lite: "#d48974", dark: "#3a1816", line: "#f0c8bc", glow: "#ffb45a" }
+];
+function roadCell(zone, c, r, ch) {
+	if (zone === "cave" || zone === "crystal" || zone === "stalag" || zone === "temple") return false;
+	if (ch === "p") return true;
+	if (zone === "fields" && r === 6 && ch === "g") return true;
+	if (zone === "meadow" && r === 7 && ch === "g") return true;
+	if (zone === "beach" && r === 6 && ch === "g") return true;
+	return false;
+}
+function paintMouths() {}
+function nibiruBlue(g, w, h) {
+	const img = g.getImageData(0, 0, w, h);
+	const d = img.data;
+	for (let i = 0; i < d.length; i += 4) {
+		const r = d[i];
+		const gc = d[i + 1];
+		const b = d[i + 2];
+		if (gc > r + 8 && gc > b + 4 && gc > 34) {
+			d[i] = (r * 0.42) | 0;
+			d[i + 1] = Math.min(255, (gc * 0.58 + 16) | 0);
+			d[i + 2] = Math.min(255, (b * 0.3 + gc * 0.75) | 0);
+		}
+	}
+	g.putImageData(img, 0, 0);
+}
+function hueMatrix(deg) {
+	const a = deg * Math.PI / 180;
+	const c = Math.cos(a);
+	const s = Math.sin(a);
+	return [
+		.213 + c * .787 - s * .213, .715 - c * .715 - s * .715, .072 - c * .072 + s * .928,
+		.213 - c * .213 + s * .143, .715 + c * .285 + s * .140, .072 - c * .072 - s * .283,
+		.213 - c * .213 - s * .787, .715 - c * .715 + s * .715, .072 + c * .928 + s * .072
+	];
+}
+function recolorCanvas(g, w, h, deg) {
+	const turn = ((deg % 360) + 360) % 360;
+	if (turn < 8 || turn > 352) return;
+	const img = g.getImageData(0, 0, w, h);
+	const d = img.data;
+	const m = hueMatrix(turn);
+	for (let i = 0; i < d.length; i += 4) {
+		const r = d[i];
+		const gv = d[i + 1];
+		const b = d[i + 2];
+		d[i] = Math.max(0, Math.min(255, m[0] * r + m[1] * gv + m[2] * b));
+		d[i + 1] = Math.max(0, Math.min(255, m[3] * r + m[4] * gv + m[5] * b));
+		d[i + 2] = Math.max(0, Math.min(255, m[6] * r + m[7] * gv + m[8] * b));
+	}
+	g.putImageData(img, 0, 0);
+}
+var hueCache = /* @__PURE__ */ new Map();
+function tintHue(img, deg) {
+	const turn = ((deg % 360) + 360) % 360;
+	if (!turn || turn < 8 || turn > 352 || !ready(img) || typeof document === "undefined") return img;
+	const key = img.src + ":" + turn;
+	const hit = hueCache.get(key);
+	if (hit) return hit;
+	const cnv = document.createElement("canvas");
+	cnv.width = img.naturalWidth;
+	cnv.height = img.naturalHeight;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	recolorCanvas(g, cnv.width, cnv.height, turn);
+	hueCache.set(key, cnv);
+	return cnv;
+}
+function tintWorld(img, kit) {
+	const deg = worldTint(kit);
+	const size = bitmapSize(img);
+	if (!size || !deg || typeof document === "undefined") return img;
+	const key = `world|${img.src || ""}|${deg}|${size[0]}`;
+	const hit = hueCache.get(key);
+	if (hit) return hit;
+	const cnv = document.createElement("canvas");
+	cnv.width = size[0];
+	cnv.height = size[1];
+	const g = cnv.getContext("2d");
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	g.globalCompositeOperation = "color";
+	g.globalAlpha = 0.78;
+	g.fillStyle = `hsl(${deg} 72% 42%)`;
+	g.fillRect(0, 0, cnv.width, cnv.height);
+	g.globalCompositeOperation = "destination-in";
+	g.globalAlpha = 1;
+	g.drawImage(img, 0, 0);
+	hueCache.set(key, cnv);
+	return cnv;
+}
+const OWN_PLATES = { pad: 1, town: 1, homes: 1, sanctuary: 1, grounds: 1, hall: 1, arena: 1, lab: 1, house: 1 };
+function archKit(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	if (n <= 8) return n;
+	const towns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0];
+	return towns[(Math.abs(n) * 7 + 3) % towns.length];
+}
+function plateSource(kit, zone) {
+	const n = ((kit % 64) + 64) % 64;
+	if (zone === "base" || hasArt(n, zone)) return n;
+	if (n <= 8 && OWN_PLATES[zone]) return n;
+	if (zone === "pad") {
+		const pads = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 17, 21, 22, 26, 45, 46];
+		return pads[(Math.abs(n) * 7 + 3) % pads.length];
+	}
+	return archKit(n);
+}
+function groundPlate(kit, zone) {
+	const n = ((kit % 64) + 64) % 64;
+	const src = plateSource(n, zone);
+	const own = src === n;
+	const v = zone === "base" ? "base1" : own ? "folk1" : "pad3";
+	return pic(`/land/plates/${src}/${zone}.jpg?v=${v}`);
+}
+function usablePlate(kit, zone) {
+	const first = groundPlate(kit, zone);
+	if (!first.complete || first.naturalWidth > 8) return first;
+	const alt = pic(`/land/plates/${archKit(kit)}/${zone}.jpg?v=folk1`);
+	if (alt !== first && (!alt.complete || alt.naturalWidth > 8)) return alt;
+	const earth = pic(`/land/plates/0/${zone}.jpg?v=folk1`);
+	if (earth !== first && (!earth.complete || earth.naturalWidth > 8)) return earth;
+	return first;
+}
+function stampPlate(g, plate, kit, zone, w, h) {
+	const n = ((kit % 64) + 64) % 64;
+	const shift = plateSource(n, zone) !== n && n > 1;
+	if (plate && plate.naturalWidth > 8) g.drawImage(plate, 0, 0, w, h);
+	else {
+		g.fillStyle = "#1a222c";
+		g.fillRect(0, 0, w, h);
+	}
+	if (!shift) return;
+	g.save();
+	g.globalCompositeOperation = "color";
+	g.globalAlpha = 0.78;
+	g.fillStyle = `hsl(${worldTint(n)} 72% 42%)`;
+	g.fillRect(0, 0, w, h);
+	g.restore();
+}
+function paintLanding(g, kit, cols, rows, grid) {
+	const look = LANDING_LOOK[kit] || LANDING_LOOK[0];
+	const cells = [];
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			const ch = grid[r]?.[c];
+			if (ch === "T" || ch === "S" || ch === "X") cells.push({ c, r, ch });
+		}
+	}
+	if (!cells.length) return;
+	let minC = cols;
+	let maxC = 0;
+	let maxR = 0;
+	for (const cell of cells) {
+		if (cell.c < minC) minC = cell.c;
+		if (cell.c > maxC) maxC = cell.c;
+		if (cell.r > maxR) maxR = cell.r;
+	}
+	g.save();
+	g.fillStyle = "rgba(0,0,0,0.35)";
+	g.beginPath();
+	g.ellipse((minC + maxC + 1) * TILE / 2, (maxR + 1) * TILE + 10, (maxC - minC + 1) * TILE * 0.46, 16, 0, 0, Math.PI * 2);
+	g.fill();
+	const at = (c, r) => grid[r]?.[c] ?? "#";
+	for (const cell of cells) {
+		const x = cell.c * TILE;
+		const y = cell.r * TILE;
+		if (cell.ch === "X") {
+			g.fillStyle = look.dark;
+			g.fillRect(x, y, TILE, TILE);
+			g.strokeStyle = look.base;
+			g.lineWidth = 2;
+			const courses = look.kind === "pad" ? 2 : 5;
+			for (let k = 0; k < courses; k++) {
+				const yy = y + 6 + k * ((TILE - 8) / courses);
+				if (look.kind === "pad") {
+					g.strokeStyle = look.lite;
+					g.beginPath();
+					g.moveTo(x + 8 + (k % 2) * 10, y + 4);
+					g.lineTo(x + 8 + (k % 2) * 10, y + TILE - 4);
+					g.stroke();
+				} else {
+					g.beginPath();
+					g.moveTo(x + 3, yy);
+					g.lineTo(x + TILE - 3, yy);
+					g.stroke();
+				}
+			}
+		} else if (cell.ch === "S") {
+			g.fillStyle = cell.r <= 5 ? look.lite : look.base;
+			g.fillRect(x, y, TILE, TILE);
+			g.fillStyle = look.dark;
+			g.fillRect(x, y, TILE, 14);
+			g.fillStyle = look.line;
+			g.fillRect(x + 6, y + TILE - 7, TILE - 12, 2);
+			if (at(cell.c - 1, cell.r) !== "S") {
+				g.fillStyle = look.dark;
+				g.fillRect(x, y, 4, TILE);
+			}
+			if (at(cell.c + 1, cell.r) !== "S") {
+				g.fillStyle = look.dark;
+				g.fillRect(x + TILE - 4, y, 4, TILE);
+			}
+		} else {
+			g.fillStyle = look.lite;
+			g.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+			g.fillStyle = look.dark;
+			if (at(cell.c - 1, cell.r) !== "T") g.fillRect(x, y, 5, TILE);
+			if (at(cell.c + 1, cell.r) !== "T") g.fillRect(x + TILE - 5, y, 5, TILE);
+			if (at(cell.c, cell.r - 1) !== "T") g.fillRect(x, y, TILE, 5);
+			if (at(cell.c, cell.r + 1) !== "T") g.fillRect(x, y + TILE - 5, TILE, 5);
+		}
+	}
+	const tops = cells.filter((cell) => cell.ch === "T");
+	if (tops.length) {
+		const cx = (tops.reduce((s, cell) => s + cell.c, 0) / tops.length + 0.5) * TILE;
+		const cy = (tops.reduce((s, cell) => s + cell.r, 0) / tops.length + 0.5) * TILE;
+		if (look.kind === "pad") {
+			g.strokeStyle = look.line;
+			g.lineWidth = 4;
+			g.beginPath();
+			g.arc(cx, cy, 34, 0, Math.PI * 2);
+			g.stroke();
+			g.strokeStyle = look.glow;
+			g.lineWidth = 6;
+			g.beginPath();
+			g.arc(cx, cy, 22, 0, Math.PI * 2);
+			g.stroke();
+			const glow = g.createRadialGradient(cx, cy, 2, cx, cy, 16);
+			glow.addColorStop(0, "#ffffff");
+			glow.addColorStop(1, look.glow);
+			g.fillStyle = glow;
+			g.beginPath();
+			g.arc(cx, cy, 10, 0, Math.PI * 2);
+			g.fill();
+			for (const [dx, dy] of [[-78, -18], [78, -18], [-78, 18], [78, 18]]) {
+				g.fillStyle = look.glow;
+				g.beginPath();
+				g.arc(cx + dx, cy + dy, 4, 0, Math.PI * 2);
+				g.fill();
+			}
+		} else {
+			g.fillStyle = look.glow;
+			g.beginPath();
+			g.arc(cx, cy, 16, 0, Math.PI * 2);
+			g.fill();
+			g.fillStyle = look.line;
+			g.beginPath();
+			g.arc(cx, cy, 7, 0, Math.PI * 2);
+			g.fill();
+			if (kit === 0) {
+				g.strokeStyle = look.glow;
+				g.lineWidth = 3;
+				for (let i = 0; i < 16; i++) {
+					const a = i / 16 * Math.PI * 2;
+					g.beginPath();
+					g.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+					g.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30);
+					g.stroke();
+				}
+			}
+		}
+	}
+	g.restore();
+}
+function paintDeck(kit, zone, cols, rows, grid) {
+	if (zone === "bridge") return paintBridge(kit, cols, rows, grid);
+	const key = `deck:${kit}:${zone}`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	if (typeof document === "undefined") return null;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const tint = gradeWild(kit);
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			const ch = grid[r]?.[c] ?? "#";
+			const x = c * TILE;
+			const y = r * TILE;
+			if (ch === "#") {
+				g.fillStyle = "#10161e";
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},0.45)`;
+				g.fillRect(x + 5, y + 6, TILE - 10, 7);
+				g.strokeStyle = "rgba(190,220,255,0.28)";
+				g.strokeRect(x + 3, y + 3, TILE - 6, TILE - 6);
+			} else {
+				g.fillStyle = "#1b2633";
+				g.fillRect(x, y, TILE, TILE);
+				g.strokeStyle = "rgba(255,255,255,0.05)";
+				g.strokeRect(x + 3, y + 3, TILE - 6, TILE - 6);
+				if ((c + r) % 5 === 0) {
+					g.fillStyle = "rgba(90,180,255,0.16)";
+					g.fillRect(x + TILE * .46, y, 4, TILE);
+				}
+			}
+		}
+	}
+	if (zone === "bridge") {
+		g.fillStyle = "rgba(120,190,255,0.12)";
+		g.fillRect(6 * TILE, 3 * TILE, 4 * TILE, 3 * TILE);
+	}
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function paintBridge(kit, cols, rows, grid) {
+	const n = ((kit % 64) + 64) % 64;
+	const art = pic(`/land/craft/${n}/station.png?v=craft1`);
+	const key = `bridge:${n}:${cols}x${rows}:hull2`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	if (!art.complete || art.naturalWidth < 8 || typeof document === "undefined") return null;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const probe = document.createElement("canvas");
+	probe.width = 72;
+	probe.height = 72;
+	const pg = probe.getContext("2d", { willReadFrequently: true });
+	if (!pg) return null;
+	pg.drawImage(art, 0, 0, 72, 72);
+	const px = pg.getImageData(0, 0, 72, 72).data;
+	let hr = 0, hg = 0, hb = 0, hn = 0, ar = 0, ag = 0, ab = 0, an = 0;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 40) continue;
+		const R = px[i], G = px[i + 1], B = px[i + 2];
+		hr += R; hg += G; hb += B; hn++;
+		const max = Math.max(R, G, B), min = Math.min(R, G, B);
+		if (max - min > 36 && max > 90) { ar += R; ag += G; ab += B; an++; }
+	}
+	const hull = hn ? [hr / hn, hg / hn, hb / hn] : [70, 80, 96];
+	const accent = an ? [ar / an, ag / an, ab / an] : [Math.min(255, hull[0] + 80), Math.min(255, hull[1] + 70), Math.min(255, hull[2] + 40)];
+	const dark = (c, t) => Math.round(c * t);
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	g.fillStyle = `rgb(${dark(hull[0], .28)},${dark(hull[1], .28)},${dark(hull[2], .32)})`;
+	g.fillRect(0, 0, w, h);
+	const sx = art.naturalWidth * .3;
+	const sy = art.naturalHeight * .22;
+	const sw = art.naturalWidth * .4;
+	const sh = art.naturalHeight * .4;
+	g.globalAlpha = .5;
+	const tw = TILE * 4;
+	const th = TILE * 4;
+	for (let y = 0; y < h; y += th) {
+		for (let x = 0; x < w; x += tw) g.drawImage(art, sx, sy, sw, sh, x, y, tw, th);
+	}
+	g.globalAlpha = 1;
+	g.fillStyle = "rgba(0,0,0,0.38)";
+	g.fillRect(0, 0, w, h);
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			const ch = grid[r]?.[c] ?? "#";
+			const x = c * TILE;
+			const y = r * TILE;
+			if (ch === "#") {
+				g.fillStyle = `rgb(${dark(hull[0], .16)},${dark(hull[1], .16)},${dark(hull[2], .2)})`;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = `rgba(${accent[0] | 0},${accent[1] | 0},${accent[2] | 0},0.85)`;
+				g.fillRect(x, y + TILE - 7, TILE, 7);
+				g.strokeStyle = "rgba(0,0,0,0.45)";
+				g.strokeRect(x + 1.5, y + 1.5, TILE - 3, TILE - 3);
+			} else {
+				g.strokeStyle = `rgba(${accent[0] | 0},${accent[1] | 0},${accent[2] | 0},0.28)`;
+				g.strokeRect(x + 3, y + 3, TILE - 6, TILE - 6);
+			}
+		}
+	}
+	const vx = 4 * TILE;
+	const vy = TILE * .35;
+	const vw = 18 * TILE;
+	const vh = 4.2 * TILE;
+	g.drawImage(art, vx, vy, vw, vh);
+	g.strokeStyle = `rgb(${accent[0] | 0},${accent[1] | 0},${accent[2] | 0})`;
+	g.lineWidth = 6;
+	g.strokeRect(vx, vy, vw, vh);
+	g.lineWidth = 2;
+	g.strokeStyle = "rgba(255,255,255,0.35)";
+	g.strokeRect(vx + 8, vy + 8, vw - 16, vh - 16);
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function paintMaze(kit, cols, rows, grid) {
+	const key = `maze:${kit}:${cols}x${rows}`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	if (typeof document === "undefined") return null;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const shift = (Math.abs(kit) * 9) % 24;
+	g.fillStyle = `hsl(${26 + shift} 14% 12%)`;
+	g.fillRect(0, 0, w, h);
+	const at = (c, r) => grid[r]?.[c] ?? "#";
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			const x = c * TILE;
+			const y = r * TILE;
+			if (at(c, r) === "#") {
+				g.fillStyle = `hsl(${24 + shift} 12% 30%)`;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = `hsl(${32 + shift} 16% 40%)`;
+				g.fillRect(x + 3, y + 3, TILE - 6, TILE * 0.28);
+				g.strokeStyle = "rgba(232,197,106,0.55)";
+				g.lineWidth = 2;
+				g.beginPath();
+				if (at(c, r + 1) !== "#") { g.moveTo(x, y + TILE - 1); g.lineTo(x + TILE, y + TILE - 1); }
+				if (at(c, r - 1) !== "#") { g.moveTo(x, y + 1); g.lineTo(x + TILE, y + 1); }
+				if (at(c + 1, r) !== "#") { g.moveTo(x + TILE - 1, y); g.lineTo(x + TILE - 1, y + TILE); }
+				if (at(c - 1, r) !== "#") { g.moveTo(x + 1, y); g.lineTo(x + 1, y + TILE); }
+				g.stroke();
+			} else {
+				const tone = 16 + ((c * 3 + r * 5) % 6);
+				g.fillStyle = `hsl(${30 + shift} 10% ${tone}%)`;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = "rgba(0,0,0,0.18)";
+				g.fillRect(x, y, TILE, 2);
+				g.fillRect(x, y, 2, TILE);
+			}
+		}
+	}
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function paintGround(kit: number, zone: Zone) {
+  const { cols, rows, grid } = metrics(zone);
+  if (zone === "maze") return paintMaze(kit, cols, rows, grid);
+  const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot";
+  if (zone === "bridge" || zone === "depot") return paintDeck(kit, zone, cols, rows, grid);
+  if (zone === "station" || zone === "yard") {
+    const plate = pic(zone === "yard" ? "/land/props/station-ground.jpg?v=st1" : `/land/props/station-${kit % 4}.jpg?v=scale1`);
+    if (zone === "station") {
+      if (!plate.complete || plate.naturalWidth < 8) return null;
+      return plate;
+    }
+    const pkey = `apron:${zone}:${kit}:${cols}x${rows}:shore`;
+    const cached = groundCache.get(pkey);
+    if (cached) return cached;
+    if (!plate.complete || typeof document === "undefined") return null;
+    const w = cols * TILE;
+    const h = rows * TILE;
+    const cnv = document.createElement("canvas");
+    cnv.width = w;
+    cnv.height = h;
+    const g = cnv.getContext("2d");
+    if (!g) return null;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    stampPlate(g, plate, kit, zone, w, h);
+    paintMouths(g, kit, zone, cols, rows, grid);
+    groundCache.set(pkey, cnv);
+    return cnv;
+  }
+  const wild = zone === "fields" || zone === "meadow" || zone === "beach" || zone === "cave" || zone === "crystal" || zone === "stalag" || zone === "temple";
+  if (wild) {
+    const file = zone === "fields" && kit >= 2 ? "fieldsx" : zone;
+    const plate = pic(`/land/wild/${file}.jpg?v=pad3`);
+    if (plate.complete && plate.naturalWidth > 8) {
+      const pkey = `wild:${kit}:${file}:mouth`;
+      const cached = groundCache.get(pkey);
+      if (cached) return cached;
+      if (typeof document === "undefined") return null;
+      const w = cols * TILE;
+      const h = rows * TILE;
+      const cnv = document.createElement("canvas");
+      cnv.width = w;
+      cnv.height = h;
+      const g = cnv.getContext("2d");
+      if (!g) return null;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      stampPlate(g, plate, kit, zone, w, h);
+      if (kit === 1) nibiruBlue(g, w, h);
+      paintMouths(g, kit, zone, cols, rows, grid);
+      groundCache.set(pkey, cnv);
+      return cnv;
+    }
+    if (!plate.complete) return null;
+  }
+  if (indoor) {
+    if (zone === "arena") return paintDojoRoom(kit, cols, rows, grid);
+    const plate = usablePlate(kit, zone);
+    if (plate.complete && plate.naturalWidth > 8) {
+      const pkey = `${kit}:${zone}:rooms`;
+      const cached = groundCache.get(pkey);
+      if (cached) return cached;
+      if (typeof document === "undefined") return null;
+      const w = cols * TILE;
+      const h = rows * TILE;
+      const cnv = document.createElement("canvas");
+      cnv.width = w;
+      cnv.height = h;
+      const g = cnv.getContext("2d");
+      if (!g) return null;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      stampPlate(g, plate, kit, zone, w, h);
+      groundCache.set(pkey, cnv);
+      return cnv;
+    }
+    if (!plate.complete) return null;
+  }
+  if (!indoor) {
+    const plate = usablePlate(kit, zone);
+    if (plate.complete && plate.naturalWidth > 8) {
+      const pkey = `${kit}:${zone}:${zone === "pad" ? "plat" : "mouth"}`;
+      const cached = groundCache.get(pkey);
+      if (cached) return cached;
+      if (typeof document === "undefined") return null;
+      const w = cols * TILE;
+      const h = rows * TILE;
+      const cnv = document.createElement("canvas");
+      cnv.width = w;
+      cnv.height = h;
+      const g = cnv.getContext("2d");
+      if (!g) return null;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      stampPlate(g, plate, kit, zone, w, h);
+      if (zone === "pad") paintLanding(g, kit, cols, rows, grid);
+      if (kit === 1) nibiruBlue(g, w, h);
+      paintMouths(g, kit, zone, cols, rows, grid);
+      groundCache.set(pkey, cnv);
+      return cnv;
+    }
+    if (!plate.complete) return null;
+  }
+  const grass = tileOf(kit, "grass");
+  const path = tileOf(kit, "path");
+  const water = tileOf(kit, "water");
+  const floor = tileOf(kit, "floor");
+  const loaded = indoor ? !!floor : !!(grass && path && water);
+  const key = `${kit}:${zone}:roads2`;
+  if (loaded) {
+    const cached = groundCache.get(key);
+    if (cached) return cached;
+  }
+  if (typeof document === "undefined") return null;
+  const w = cols * TILE;
+  const h = rows * TILE;
+  const cnv = document.createElement("canvas");
+  cnv.width = w;
+  cnv.height = h;
+  const g = cnv.getContext("2d", { willReadFrequently: true });
+  if (!g) return null;
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  if (indoor) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = grid[r]?.[c] ?? "#";
+        if (ch === "." && floor) g.drawImage(floor, c * TILE, r * TILE, TILE, TILE);
+        else {
+          g.fillStyle = ch === "." ? "#6b5344" : "#1a1412";
+          g.fillRect(c * TILE, r * TILE, TILE, TILE);
+        }
+      }
+    }
+    if (zone === "house") {
+      const wall = ["#5c4030", "#3a4460", "#454b56", "#3c5340", "#607484", "#6a5430", "#6a4e3c", "#245058", "#6a342c"][kit] || "#5c4030";
+      const plaster = ["#e6d3b4", "#efe4d2", "#e4e6ec", "#e3ecd4", "#f2f6fa", "#f6e6c4", "#f0dcc6", "#e4f3f0", "#f6d0c4"][kit] || "#e6d3b4";
+      const wood = ["#4a3424", "#242c40", "#2a3038", "#2a3a2a", "#3e5264", "#4a3818", "#4a3224", "#16343c", "#4a201c"][kit] || "#4a3424";
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((grid[r]?.[c] ?? "#") !== "#") continue;
+          g.fillStyle = plaster;
+          g.fillRect(c * TILE, r * TILE, TILE, TILE);
+          g.fillStyle = wall;
+          g.fillRect(c * TILE, r * TILE + TILE * .62, TILE, TILE * .38);
+        }
+      }
+      for (const col of [4, 7]) {
+        const wx = col * TILE + 6;
+        const wy = 8;
+        g.fillStyle = "#b9d7ea";
+        g.fillRect(wx, wy, TILE - 12, TILE * .48);
+        g.fillStyle = "rgba(255,255,255,0.4)";
+        g.fillRect(wx + 3, wy + 3, TILE * .28, TILE * .14);
+        g.strokeStyle = wood;
+        g.lineWidth = 3;
+        g.strokeRect(wx - 2, wy - 2, TILE - 8, TILE * .52);
+        g.beginPath();
+        g.moveTo(wx + (TILE - 12) / 2, wy - 2);
+        g.lineTo(wx + (TILE - 12) / 2, wy + TILE * .46);
+        g.stroke();
+      }
+      g.fillStyle = wood;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((grid[r]?.[c] ?? "#") === "#") continue;
+          const x = c * TILE;
+          const y = r * TILE;
+          if ((grid[r - 1]?.[c] ?? "#") === "#") g.fillRect(x, y, TILE, 6);
+          if ((grid[r + 1]?.[c] ?? "#") === "#") g.fillRect(x, y + TILE - 6, TILE, 6);
+          if ((grid[r]?.[c - 1] ?? "#") === "#") g.fillRect(x, y, 6, TILE);
+          if ((grid[r]?.[c + 1] ?? "#") === "#") g.fillRect(x, y, 6, TILE);
+        }
+      }
+    }
+    if (loaded) groundCache.set(key, cnv);
+    return cnv;
+  }
+
+  const plate = (img: HTMLImageElement | null, fallback: string) => {
+    const layer = document.createElement("canvas");
+    layer.width = w;
+    layer.height = h;
+    const lg = layer.getContext("2d", { willReadFrequently: true });
+    if (!lg) return new ImageData(w, h);
+    lg.imageSmoothingEnabled = true;
+    if (img && img.naturalWidth > 2) cover(lg, img, w, h);
+    else {
+      lg.fillStyle = fallback;
+      lg.fillRect(0, 0, w, h);
+    }
+    return lg.getImageData(0, 0, w, h);
+  };
+  const grassPx = plate(grass, "#3f7a34");
+  const pathPx = plate(path, "#8b7048");
+  const waterPx = plate(water, "#2f6ea8");
+  const bank = BANK[kit] ?? BANK[0];
+  const br = parseInt(bank.slice(1, 3), 16);
+  const bgc = parseInt(bank.slice(3, 5), 16);
+  const bb = parseInt(bank.slice(5, 7), 16);
+  const woods = WOODS[kit] ?? WOODS[0];
+
+  const step = 8;
+  const gw = Math.ceil(w / step) + 3;
+  const gh = Math.ceil(h / step) + 3;
+  const field = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) {
+    for (let i = 0; i < gw; i++) {
+      const x = (i - 1) * step;
+      const y = (j - 1) * step;
+      field[j * gw + i] =
+        Math.sin(x * 0.067 + y * 0.041) * 9 +
+        Math.sin(y * 0.108 - x * 0.033) * 7 +
+        Math.sin((x + y * 0.65) * 0.157) * 4.5 +
+        Math.sin(x * 0.31 + 2) * Math.cos(y * 0.27) * 2.4;
+    }
+  }
+  const wobble = (x: number, y: number) => {
+    const fx = x / step + 1;
+    const fy = y / step + 1;
+    const i = Math.max(0, Math.min(gw - 2, Math.floor(fx)));
+    const j = Math.max(0, Math.min(gh - 2, Math.floor(fy)));
+    const tx = fx - Math.floor(fx);
+    const ty = fy - Math.floor(fy);
+    const a = field[j * gw + i];
+    const b = field[j * gw + i + 1];
+    const c = field[(j + 1) * gw + i];
+    const d = field[(j + 1) * gw + i + 1];
+    return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+  };
+  const sample = (x: number, y: number) => {
+    const c = Math.floor((x + wobble(x, y)) / TILE);
+    const r = Math.floor((y + wobble(y + 80, x * 0.8)) / TILE);
+    return grid[r]?.[c] ?? "#";
+  };
+
+  const G = 0;
+  const P = 1;
+  const W = 2;
+  const C = 3;
+  const mats = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const ch = sample(x + 0.5, y + 0.5);
+      mats[y * w + x] = ch === "w" ? W : ch === "p" ? P : ch === "#" ? C : G;
+    }
+  }
+
+  const out = g.createImageData(w, h);
+  const gp = grassPx.data;
+  const pp = pathPx.data;
+  const wp = waterPx.data;
+  const od = out.data;
+  const near = (x: number, y: number, rad: number) => {
+    const spots = [
+      [rad, 0],
+      [-rad, 0],
+      [0, rad],
+      [0, -rad],
+      [rad * 0.7, rad * 0.7],
+      [-rad * 0.7, rad * 0.7],
+      [rad * 0.7, -rad * 0.7],
+      [-rad * 0.7, -rad * 0.7],
+    ];
+    for (const [dx, dy] of spots) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      if (mats[(yy | 0) * w + (xx | 0)] === W) return true;
+    }
+    return false;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const m = mats[y * w + x];
+      let src = gp;
+      let tint = 0;
+      if (m === W) src = wp;
+      else if (m === P) src = pp;
+      else if (m === C) tint = 1;
+      const shore = m !== W && m !== C && near(x, y, 11);
+      const lip = shore && near(x, y, 5);
+      if (shore && m !== W) {
+        const grit = lip ? 0.72 : 0.46;
+        od[i] = (gp[i] * (1 - grit) + br * grit) | 0;
+        od[i + 1] = (gp[i + 1] * (1 - grit) + bgc * grit) | 0;
+        od[i + 2] = (gp[i + 2] * (1 - grit) + bb * grit) | 0;
+        if (m === P) {
+          od[i] = (od[i] * 0.45 + pp[i] * 0.55) | 0;
+          od[i + 1] = (od[i + 1] * 0.45 + pp[i + 1] * 0.55) | 0;
+          od[i + 2] = (od[i + 2] * 0.45 + pp[i + 2] * 0.55) | 0;
+        }
+        if (lip && ((x + y * 3) & 7) === 0) {
+          od[i] = Math.min(255, od[i] + 50);
+          od[i + 1] = Math.min(255, od[i + 1] + 54);
+          od[i + 2] = Math.min(255, od[i + 2] + 48);
+        }
+      } else if (tint) {
+        const shade = 0.78 + 0.22 * Math.sin(x * 0.05 + y * 0.02) * Math.sin(y * 0.04);
+        od[i] = (gp[i] * 0.28 + woods[0] * shade) | 0;
+        od[i + 1] = (gp[i + 1] * 0.28 + woods[1] * shade) | 0;
+        od[i + 2] = (gp[i + 2] * 0.28 + woods[2] * shade) | 0;
+      } else {
+        od[i] = src[i];
+        od[i + 1] = src[i + 1];
+        od[i + 2] = src[i + 2];
+        if (m === P && (kit === 2 || kit === 4 || kit === 6)) {
+          od[i] = Math.min(255, src[i] + 28);
+          od[i + 1] = Math.min(255, src[i + 1] + 28);
+          od[i + 2] = Math.min(255, src[i + 2] + 24);
+        }
+      }
+      let a = 255;
+      const n = wobble(x, y);
+      const lim = 16 + n * 0.45;
+      const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
+      if (edge < lim) a = Math.max(0, Math.min(255, (edge / lim) * 255));
+      od[i + 3] = a;
+    }
+  }
+  g.putImageData(out, 0, 0);
+
+  g.save();
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if ((grid[r]?.[c] ?? "#") !== "#") continue;
+      const jx = (hash(c, r) - 0.5) * TILE * 0.8;
+      const jy = (hash(r + 3, c) - 0.5) * TILE * 0.7;
+      g.fillStyle = `rgba(${woods[0]},${woods[1]},${woods[2]},0.28)`;
+      g.beginPath();
+      g.ellipse(c * TILE + TILE * 0.5 + jx, r * TILE + TILE * 0.45 + jy, TILE * (0.55 + hash(c + 2, r) * 0.45), TILE * (0.42 + hash(c, r + 5) * 0.35), hash(c, r) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.restore();
+
+  if (zone === "town") {
+    const cx = 11.15 * TILE;
+    const cy = 6.35 * TILE;
+    const rx = 3.15 * TILE;
+    const ry = 2.85 * TILE;
+    const stone = kit === 2 || kit === 4 || kit === 6;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(stone ? 0 : -0.06);
+    g.beginPath();
+    if (stone) {
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI / 8 + (i * Math.PI) / 4;
+        const x = Math.cos(a) * rx;
+        const y = Math.sin(a) * ry;
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath();
+    } else g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    g.fillStyle = stone ? "rgba(255,255,255,0.07)" : "rgba(120,86,48,0.08)";
+    g.fill();
+    g.lineWidth = stone ? 6 : 4;
+    g.strokeStyle = stone ? "rgba(86,90,98,0.55)" : "rgba(112,84,48,0.28)";
+    g.stroke();
+    g.restore();
+  }
+
+  const bloom = ["#fff4c2", "#f3e27a", "#f7f7f7", "#ffd0e8", "#f4f7ff", "#ffe08a", "#f0e2c8", "#d6fff8", "#ffd0c2"][kit] ?? "#fff4c2";
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ch = grid[r]?.[c] ?? "#";
+      if (ch === "g") {
+        const n = hash(c * 3 + 1, r * 5 + 2);
+        const floral = kit === 1 ? 0.94 : 0.9;
+        if (n > floral) {
+          const x = c * TILE + TILE * (0.2 + hash(c, r + 11) * 0.6);
+          const y = r * TILE + TILE * (0.25 + hash(c + 4, r) * 0.5);
+          g.fillStyle = n > 0.93 ? bloom : "#fffef6";
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.6 + n * 4;
+            g.beginPath();
+            g.ellipse(x + Math.cos(a) * 3.2, y + Math.sin(a) * 2.2, 2.1, 1.3, a, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.fillStyle = "rgba(70,46,24,0.8)";
+          g.beginPath();
+          g.arc(x, y, 1.1, 0, Math.PI * 2);
+          g.fill();
+        }
+        if (hash(c + 9, r + 2) > 0.96) {
+          const x = c * TILE + TILE * hash(c + 1, r);
+          const y = r * TILE + TILE * hash(r, c + 3);
+          g.fillStyle = "rgba(70,68,64,0.55)";
+          g.beginPath();
+          g.ellipse(x, y, 4 + hash(c, r) * 5, 3, hash(c, r) * 2, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "rgba(230,226,216,0.35)";
+          g.beginPath();
+          g.ellipse(x - 1, y - 1, 1.6, 1.1, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      if (ch !== "w") continue;
+      const shore = [grid[r]?.[c - 1], grid[r]?.[c + 1], grid[r - 1]?.[c], grid[r + 1]?.[c]].some((t) => t === "g" || t === "p");
+      if (!shore || hash(c, r + 20) < 0.42) continue;
+      const x = c * TILE + TILE * hash(c + 2, r);
+      const y = r * TILE + TILE * (0.35 + hash(c, r) * 0.4);
+      g.strokeStyle = "rgba(214,196,120,0.9)";
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(x, y + 6);
+      g.quadraticCurveTo(x + 2, y, x - 1, y - 8);
+      g.moveTo(x + 4, y + 5);
+      g.quadraticCurveTo(x + 6, y, x + 3, y - 6);
+      g.stroke();
+    }
+  }
+
+  if (zone === "pad") paintLanding(g, kit, cols, rows, grid);
+  paintMouths(g, kit, zone, cols, rows, grid);
+  if (loaded) groundCache.set(key, cnv);
+  return cnv;
+}
