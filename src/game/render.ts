@@ -15,6 +15,24 @@ import {
 } from "./sim";
 import { marvelsNear, skyShift } from "./places";
 
+let frameW = 800;
+let frameH = 600;
+let ringIntroAt = 0;
+const RING_MS = 560;
+export function armSelectRing() {
+  ringIntroAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+function selectRingMul(rad: number) {
+  if (!ringIntroAt) return 1;
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const u = (now - ringIntroAt) / RING_MS;
+  if (u >= 1) return 1;
+  const ease = 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
+  const normal = Math.max(8, rad * 1.28);
+  const huge = (Math.hypot(frameW, frameH) * 0.68) / normal;
+  return huge + (1 - huge) * ease;
+}
+
 function lerpBody(b: Body, alpha: number) {
   return {
     x: b.px + (b.x - b.px) * alpha,
@@ -387,6 +405,8 @@ export function renderFrame(
   frameDt: number,
 ) {
   ensureAscendFilm();
+  frameW = w;
+  frameH = h;
   const star = starOf(sim);
   const sw = lerpBody(star, alpha);
   if (sim.preview || sim.ending || sim.over) {
@@ -1467,15 +1487,17 @@ function drawStar(
     ctx.fill();
   }
   if (sim.selectedId === star.id && !sim.ending) {
+    const mul = selectRingMul(rad);
+    const weight = mul > 1.2 ? Math.min(2.6, 1 + Math.log2(mul) * 0.28) : 1;
     ctx.beginPath();
-    ctx.arc(sx, sy, rad * 1.16, 0, Math.PI * 2);
+    ctx.arc(sx, sy, rad * 1.16 * mul, 0, Math.PI * 2);
     ctx.strokeStyle = "rgba(255, 236, 190, 0.95)";
-    ctx.lineWidth = Math.max(1.05, rad * 0.028);
+    ctx.lineWidth = Math.max(1.05, rad * 0.028) * weight;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(sx, sy, rad * 1.28, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 210, 120, 0.55)";
-    ctx.lineWidth = Math.max(1.35, rad * 0.04);
+    ctx.arc(sx, sy, rad * 1.28 * mul, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 210, 120, 0.72)";
+    ctx.lineWidth = Math.max(1.35, rad * 0.04) * weight;
     ctx.stroke();
   }
   ctx.restore();

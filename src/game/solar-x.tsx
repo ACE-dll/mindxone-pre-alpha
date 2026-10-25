@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, TriangleAlert, Volume2, VolumeX } from "lucide-react";
 import { AudioEngine } from "./audio";
-import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, gazeFrameId } from "./render";
+import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId } from "./render";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
@@ -355,7 +355,7 @@ export function SolarXGame() {
   const audioRef = useRef<AudioEngine | null>(null);
   const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0 });
   const wakeRef = useRef(false);
-  const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm">("");
+  const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm" | "hand" | "ring">("");
   const wakeAt = useRef(0);
   const [wakeShade, setWakeShade] = useState(0);
   const [uiDrop, setUiDrop] = useState(false);
@@ -1021,13 +1021,9 @@ export function SolarXGame() {
       else if (e.type === "voice") record(e.line.toUpperCase(), true);
       else if (e.type === "reborn") {
         record("A new brown dwarf.");
-        window.clearTimeout(armTimer.current);
         setSealPose("");
-        setArmDown(true);
-        armTimer.current = window.setTimeout(() => {
-          setArmDown(false);
-          reachForStar();
-        }, 2000);
+        setOne("live");
+        handToStar(2000);
       } else if (e.type === "sealed") record("The black hole closed.");
       else if (e.type === "alert") record(e.name.includes("maw") ? "Warships are circling a black hole." : e.name.includes("black hole") ? "A black hole is ahead." : `Scout report: ${e.name}.`);
       else if (e.type === "theft") record("A moon is being taken.");
@@ -1277,6 +1273,18 @@ export function SolarXGame() {
     setSelectedId(star.id);
   }
 
+  function handToStar(delayMs = 2000) {
+    setUiIn(false);
+    setArmDown(true);
+    window.clearTimeout(armTimer.current);
+    armTimer.current = window.setTimeout(() => {
+      setArmDown(false);
+      reachForStar();
+      armSelectRing();
+      armTimer.current = window.setTimeout(() => setUiIn(true), 600);
+    }, delayMs);
+  }
+
   function saveLabel() {
     const sim = simRef.current;
     const star = sim?.bodies.find((b) => b.kind === "star" && !b.dead);
@@ -1365,8 +1373,8 @@ export function SolarXGame() {
     if (!riteRef.current) {
       setOne("live");
       say("I SEE A LIGHT…");
+      handToStar(2000);
     }
-    setArmDown(true);
     landRef.current.on = false;
     landRef.current.posing = false;
     landRef.current.med = 0;
@@ -1376,13 +1384,6 @@ export function SolarXGame() {
     setMedAsk(null);
     setMedHide(false);
     setMedShade(0);
-    if (!riteRef.current) {
-      window.clearTimeout(armTimer.current);
-      armTimer.current = window.setTimeout(() => {
-        setArmDown(false);
-        reachForStar();
-      }, 2000);
-    }
     setModeBoth("play");
     const active = document.activeElement;
     if (active instanceof HTMLElement) active.blur();
@@ -1422,7 +1423,7 @@ export function SolarXGame() {
       return film;
     };
     medRef.current = prime("/ui/one-meditate.mp4", true);
-    filmRef.current = prime("/ui/birth.mp4?v=4", false);
+    filmRef.current = prime("/ui/birth.mp4?v=5", false);
     setOpening(true);
   }
 
@@ -2166,13 +2167,13 @@ export function SolarXGame() {
           setWakeShade(1 - u);
           if (u >= 1) {
             setWakeShade(0);
-            setUiIn(true);
+            setUiIn(false);
             setUiDrop(false);
             say("What happened…");
-            wakePhase.current = "ui";
+            wakePhase.current = "hand";
             wakeAt.current = performance.now();
           }
-        } else if (phase === "ui" && elapsed > 1100) {
+        } else if (phase === "hand" && elapsed > 1100) {
           setArmDown(false);
           const live = simRef.current;
           if (live) {
@@ -2180,6 +2181,11 @@ export function SolarXGame() {
             live.selectedId = star.id;
             setSelectedId(star.id);
           }
+          armSelectRing();
+          wakePhase.current = "ring";
+          wakeAt.current = performance.now();
+        } else if (phase === "ring" && elapsed > 600) {
+          setUiIn(true);
           if (landRef.current.fleetLeft) {
             const kind = landRef.current.fleetKind;
             landRef.current.fleetLeft = false;
@@ -2725,8 +2731,7 @@ export function SolarXGame() {
                 </p>
               ) : phoneSide ? null : (
               <div className="text-center">
-                <p className="font-display text-lg leading-none tabular-nums text-fg">{yearLabel(hud.years)}</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-muted">Earth years</p>
+                <p className="font-display text-lg leading-none text-fg"><span className="tabular-nums">{yearLabel(hud.years)}</span> <span className="text-[0.72em] tracking-[0.08em]">Years</span></p>
               </div>
               )}
               {!phoneSide && !landed && hud.place ? (
@@ -2742,7 +2747,7 @@ export function SolarXGame() {
                   {landName || "Planet"}
                 </p>
                 <p className="mt-1 text-[10px] text-white/80">
-                  <span className="tabular-nums">{yearLabel(hud.years)}</span>
+                  <span className="tabular-nums">{yearLabel(hud.years)} Years</span>
                   <span className="mx-1">·</span>
                   {hud.score.toLocaleString()}
                 </p>
@@ -2753,7 +2758,7 @@ export function SolarXGame() {
                   <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
                 </p>
                 <p className="mt-0.5 max-w-full truncate text-center text-[10px] text-muted">
-                  <span className="tabular-nums text-fg">{yearLabel(hud.years)}</span>
+                  <span className="tabular-nums text-fg">{yearLabel(hud.years)} Years</span>
                   <span className="mx-1 text-border">·</span>
                   {hud.score.toLocaleString()}
                   {hud.place ? <span className="text-[#b7dcff]"> · {hud.place}</span> : null}
@@ -3556,6 +3561,11 @@ export function SolarXGame() {
             setSelectedId(id);
             const named = live?.bodies.find((b) => b.id === id);
             if (named) setDraft(named.name);
+            if (live?.remade) {
+              say("You deserve another chance");
+              record("YOU DESERVE ANOTHER CHANCE", true);
+              live.remade = "";
+            }
             setNameTick((n) => n + 1);
             setForgeOpen(false);
           }}
@@ -4049,13 +4059,7 @@ export function SolarXGame() {
             setBorn(true);
             setOne("live");
             say("I SEE A LIGHT…");
-            setUiIn(false);
-            requestAnimationFrame(() => requestAnimationFrame(() => setUiIn(true)));
-            window.clearTimeout(armTimer.current);
-            armTimer.current = window.setTimeout(() => {
-              setArmDown(false);
-              reachForStar();
-            }, 2000);
+            handToStar(2000);
           }}
         />
       ) : null}
@@ -4262,8 +4266,8 @@ function Opening({
       return u * u * (3 - 2 * u);
     };
     const lines = [
-      { text: "What happened?", type: 1.45, hold: 0.95, out: 0.42 },
-      { text: "What am I?", type: 1.15, hold: 1.05, out: 0.42 },
+      { text: "What happened?", type: 1.45, hold: 2.95, out: 0.42 },
+      { text: "What am I?", type: 1.15, hold: 3.05, out: 0.42 },
     ];
     const wordAt = (t: number) => {
       let cursor = 0;
@@ -4492,7 +4496,7 @@ function OneVoice({ line, onDone }: { line: string; onDone: () => void }) {
   useEffect(() => {
     const full = line.toUpperCase();
     const type = Math.min(1.7, Math.max(0.55, full.length * 0.055));
-    const hold = 1.05;
+    const hold = 3.05;
     const out = 0.42;
     const start = performance.now();
     let raf = 0;
@@ -4699,7 +4703,7 @@ function TheOneMark({
   releaseRef: { current: boolean };
   keysRef: { current: Set<string> };
   joyRef: { current: { ax: number; ay: number } };
-  simRef: { current: { warpCharge?: number; warpFlash?: number } | null };
+  simRef: { current: { warpCharge?: number; warpFlash?: number; rebirth?: string } | null };
 }) {
   const board = useRef<HTMLCanvasElement>(null);
   const restRef = useRef(rest);
@@ -4848,7 +4852,10 @@ function TheOneMark({
               : "move-l";
       }
       const posed = sealRef.current === "open" ? "seal-open" : sealRef.current === "both" ? "seal-fist" : sealRef.current === "after" ? "seal-end" : "";
-      const name = climbing
+      const collapsing = !!(live && live.rebirth === "hole");
+      const name = collapsing
+        ? "n"
+        : climbing
         ? "move-u"
         : posed
         ? posed
@@ -5848,8 +5855,8 @@ function yearLabel(years: number) {
 }
 
 function flareLabel(cool: number, massName: string) {
-  if (massName === "Brown Dwarf" || massName === "Yellow Star") return "Too dim";
-  if (cool <= 0.05) return "Swallow all";
+  if (massName === "Brown Dwarf" || massName === "Yellow Star") return "(not enough mass)";
+  if (cool <= 0.05) return "Activate";
   const s = Math.ceil(cool);
   const m = Math.floor(s / 60);
   const r = s % 60;

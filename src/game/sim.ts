@@ -132,6 +132,8 @@ export type Sim = {
   peak: number;
   flares: number;
   fallen: number;
+  lostNames?: string[];
+  remade?: string;
   prominence: number;
   forged: boolean;
   preview: boolean;
@@ -1256,6 +1258,8 @@ export function createSim(): Sim {
 		peak: 42,
 		flares: 0,
 		fallen: 0,
+		lostNames: [],
+		remade: "",
 		prominence: 0,
 		forged: false,
 		preview: false,
@@ -2421,6 +2425,7 @@ export function forgeWorld(sim, spec) {
 		b.look = 40;
 	}
 	b.banner = 5;
+	if (namedAfterLost(sim, name) || namedAfterLost(sim, b.name)) sim.remade = b.name;
 	if (moon) {
 		const gap = b.radius + 20;
 		const rock = spawnAsteroid(sim, b.x + Math.cos(ang + .7) * gap, b.y + Math.sin(ang + .7) * gap, b.vx, b.vy, false);
@@ -2739,8 +2744,13 @@ function finishSwallow(sim, best, events) {
 	if (best.kind === "asteroid") {
 		sim.ores = (sim.ores || 0) + 1;
 		if (!(sim.oreAt >= 5)) sim.oreAt = 5 + Math.floor(Math.random() * 6);
-		if (sim.ores === sim.oreAt) oneLine(sim, "one:gold", "So there's gold inside these things? …Interesting", events);
+		if (sim.ores === sim.oreAt) {
+			oneLine(sim, "one:gold", "So there's gold inside these things? …Interesting", events);
+			oneLine(sim, "one:goldmake", "Wonder what I can make with Gold…", events);
+		}
 	}
+	if (best.kind === "planet") markLost(sim, best);
+	if (best.kind === "sun") shiftProminence(sim, -0.22);
 	kill(best);
 	if (turned) sim.rings.push({
 		x: star.x,
@@ -3337,6 +3347,7 @@ function beginRebirth(sim, how, events) {
 	star.vy = 0;
 	if (how === "hole") {
 		star.anchorX = Math.max(18, star.radius);
+		shiftProminence(sim, -0.22);
 		events.push({ type: "collapse", how: "hole" });
 	}
 }
@@ -3386,6 +3397,7 @@ function pullInto(sim, star, dt) {
 		b.vy = dy / d * speed;
 		b.radius = Math.max(.15, b.radius * (1 - dt * 1.8));
 		if (d < Math.max(24, star.radius * 1.1)) {
+			if (b.kind === "planet") markLost(sim, b);
 			burst(sim, b.x, b.y, "#fff6e4", 6, 40);
 			kill(b);
 		}
@@ -3447,6 +3459,7 @@ function plantBrownDwarf(sim, events) {
 	const he3 = sim.he3 || 0;
 	const mana = sim.mana || 0;
 	const score = sim.score || 0;
+	for (const b of sim.bodies) if (b.kind === "planet" && !b.dead) markLost(sim, b);
 	sim.bodies = [];
 	sim.particles = [];
 	sim.rings = [];
@@ -3820,6 +3833,7 @@ function tendHoles(sim, dt, events) {
 			}
 			if (d < span * 1.7) b.radius = Math.max(.35, b.radius * (1 - dt * 1.1 * pull));
 			if (d < devour) {
+				if (b.kind === "planet") markLost(sim, b);
 				if (b.kind === "planet" || b.kind === "sun") events.push({ type: "collide", heavy: true });
 				else if (b.kind === "ship" || b.kind === "siege") events.push({ type: "collide", heavy: false });
 				kill(b);
@@ -3902,6 +3916,7 @@ function claimWorld(sim, planet, events) {
 	return true;
 }
 function shatterPlanet(sim, planet, events, reformable = true) {
+	markLost(sim, planet);
 	if (reformable && planet.team === 0) rememberAsh(sim, planet);
 	burst(sim, planet.x, planet.y, "#e85d4c", 16, 120);
 	ring(sim, planet.x, planet.y, "#e85d4c");
@@ -4747,6 +4762,21 @@ function ensureUfoScouts(sim, planet, n = 2) {
 		spawnUfoScout(sim, planet);
 		have++;
 	}
+}
+function markLost(sim, planet) {
+	if (!sim || !planet || planet.kind !== "planet") return;
+	const name = String(planet.name || "").trim();
+	if (name.length < 2) return;
+	if (!sim.lostNames) sim.lostNames = [];
+	const key = name.toLowerCase();
+	if (sim.lostNames.some((n) => String(n).trim().toLowerCase() === key)) return;
+	sim.lostNames.push(name);
+	if (sim.lostNames.length > 64) sim.lostNames.shift();
+}
+function namedAfterLost(sim, label) {
+	const key = String(label || "").trim().toLowerCase();
+	if (key.length < 2 || !sim?.lostNames) return false;
+	return sim.lostNames.some((n) => String(n).trim().toLowerCase() === key);
 }
 function rememberAsh(sim, planet) {
 	if (!sim.ashes) sim.ashes = [];
