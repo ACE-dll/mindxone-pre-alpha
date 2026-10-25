@@ -26,6 +26,7 @@ import {
   mintMana,
   fillConsciousness,
   flourishBody,
+  shiftProminence,
   starManaCost,
   LANES,
   STAR_UPS,
@@ -167,6 +168,7 @@ type Hud = {
   gems: number;
   he3: number;
   mana: number;
+  prominence: number;
   shieldShow: boolean;
   shieldFill: number;
   ending: string;
@@ -214,6 +216,40 @@ function artLabel(art?: string) {
   if (art === "fire") return "Fire";
   if (art === "ice") return "Ice";
   return "Push";
+}
+
+function ProminenceBar({ value }: { value: number }) {
+  const t = Math.max(-1, Math.min(1, value || 0));
+  const at = ((t + 1) / 2) * 100;
+  return (
+    <div className="pointer-events-none flex w-[min(70vw,15.5rem)] items-center gap-1.5" aria-label="Prominence">
+      <span
+        className="w-6 shrink-0 text-right font-display text-[10px] uppercase leading-none tracking-[0.12em] text-black"
+        style={{ WebkitTextStroke: "0.45px #e8c56a" }}
+      >
+        Yin
+      </span>
+      <div
+        className="relative h-[6px] min-w-0 flex-1 rounded-full"
+        style={{
+          background: "linear-gradient(90deg, #050505 0%, #2a2a2a 34%, #b9b9b9 66%, #ffffff 100%)",
+          outline: "1px solid #e8c56a",
+          outlineOffset: 0,
+        }}
+      >
+        <svg
+          viewBox="0 0 64 64"
+          className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_0_3px_rgba(232,197,106,0.85)]"
+          style={{ left: `${at}%` }}
+          aria-hidden
+        >
+          <path fill="#c9a14a" d="M32 1.5 37.2 24.2 60.5 32 37.2 39.8 32 62.5 26.8 39.8 3.5 32 26.8 24.2Z" />
+          <path fill="#fff4cf" d="M32 14 34.6 27.4 48 32 34.6 36.6 32 50 29.4 36.6 16 32 29.4 27.4Z" />
+        </svg>
+      </div>
+      <span className="w-8 shrink-0 font-display text-[10px] uppercase leading-none tracking-[0.12em] text-white">Yang</span>
+    </div>
+  );
 }
 
 function EnergyGlyph({ id, className = "" }: { id: string; className?: string }) {
@@ -518,6 +554,7 @@ export function SolarXGame() {
     gems: 0,
     he3: 0,
     mana: 0,
+    prominence: 0,
     shieldShow: false,
     shieldFill: 0,
     ending: "",
@@ -876,6 +913,7 @@ export function SolarXGame() {
     if (body.life >= 4) body.accursed = false;
     const cursedNow = !!(body.accursed && body.life < 4);
     beginLand(landRef.current, Math.abs(body.id), body.name || "", Math.floor(body.life), cursedNow);
+    landRef.current.prominence = sim.prominence || 0;
     adoptClimate(landRef.current, body.weather, body.folkEra);
     applyScars(body.name || "", body.ruins);
     restoreDojo(body.name || "", body.dojo);
@@ -1303,6 +1341,7 @@ export function SolarXGame() {
       gems: 0,
       he3: 0,
       mana: 0,
+      prominence: 0,
       shieldShow: false,
       shieldFill: 0,
       ending: "",
@@ -1669,6 +1708,11 @@ export function SolarXGame() {
           const landPre = landRef.current;
           if ((landPre.arts || []).indexOf("ice") >= 0 && (landPre.sanctMed || 0) < ICE_YEARS) rememberArts(landPre);
           landPre.year = sim.years;
+          if (landPre.promDelta) {
+            shiftProminence(sim, landPre.promDelta);
+            landPre.promDelta = 0;
+            landPre.prominence = sim.prominence || 0;
+          } else if (landPre.prominence == null) landPre.prominence = sim.prominence || 0;
           const world = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === landPre.place);
           if (world) {
             rememberDojo(world.name, world.dojo);
@@ -1894,6 +1938,8 @@ export function SolarXGame() {
             const kind = landNow.warEnd;
             landNow.warEnd = "";
             endPlanetWar(sim, landNow.place, kind === "hero");
+            shiftProminence(sim, 0.16);
+            landNow.prominence = sim.prominence || 0;
             if (kind === "hero") showHint("The Marshal has fallen. This world names you a hero.");
             else showHint("The invaders break. This world is too wounded to call you a hero.");
             record(kind === "hero" ? `${landNow.place} names you a hero.` : `${landNow.place} survives the Vant, but not as your admirers.`);
@@ -2239,6 +2285,7 @@ export function SolarXGame() {
           Math.round(prev.gems) === Math.round(snap.gems) &&
           Math.round(prev.he3) === Math.round(snap.he3) &&
           Math.round(prev.mana * 100) === Math.round(snap.mana * 100) &&
+          Math.abs((prev.prominence || 0) - snap.prominence) < 0.004 &&
           prev.focusId === snap.focusId &&
           prev.shieldShow === snap.shieldShow &&
           Math.abs(prev.shieldFill - snap.shieldFill) < 0.01 &&
@@ -2282,6 +2329,7 @@ export function SolarXGame() {
                 gems: snap.gems,
                 he3: snap.he3,
                 mana: snap.mana,
+                prominence: snap.prominence,
                 shieldShow: snap.shieldShow,
                 shieldFill: snap.shieldFill,
                 ending: snap.ending,
@@ -2627,6 +2675,9 @@ export function SolarXGame() {
       {born && mode !== "menu" && hud.ending !== "hole" && !hud.gammaOn && (
         <div ref={boardRef} className={"safe-pad pointer-events-none absolute inset-0 z-20 flex flex-col transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0 [&_*]:pointer-events-none")}>
           <header className="pointer-events-auto relative flex items-center justify-between gap-3">
+            <div className={"pointer-events-none absolute inset-x-0 z-30 flex justify-center " + (landed ? "top-[4.15rem]" : "top-[2.15rem]")}>
+              <ProminenceBar value={hud.prominence || 0} />
+            </div>
             {mode === "paused" && !flareAsk && !landed ? (
               <div
                 className={
@@ -3840,6 +3891,7 @@ export function SolarXGame() {
               const spot = next.land;
               if (spot?.on && spot.place) {
                 resumeLand(landRef.current, spot);
+                landRef.current.prominence = next.prominence || 0;
                 const body = next.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === spot.place);
                 applyScars(spot.place, body?.ruins);
                 if (body?.dojo) restoreDojo(spot.place, body.dojo);
@@ -5017,7 +5069,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
           <GuideBlock title="Invasions">
             <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black, soldiers with plasma, hooded mages who push or throw ki, and Marshal Ash Vant at the space station, south of the landing pad. Two soldiers and a mage stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
             <p>A god walks with the first invasion, in their own colors, not in black. That first pair of gods fight each other. The invader turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy. If this world already has a god, that god leaves the shrine and crosses the tiles to fight the Vant.</p>
-            <p>When the Marshal falls, the Vant on your tile run off the edge and vanish. The world names you a hero. People speak with respect, and on the landing pad and the town square one or two women follow with a fruit basket, thanking you and offering the fruit and themselves. Drop that world to zero or one star and the name can turn. You can still become The Accursed One.</p>
+            <p>When the Marshal falls, the Vant on your tile run off the edge and vanish. The world names you a hero. People speak with respect. Prominence remembers the rest. The bar at the top sits between Yin and Yang. Raising a world's stars with manna, or stopping an invasion, walks the star toward Yang. Breaking houses and lamps, killing people, stripping a world's stars, or throwing a living world away walks it toward Yin. On the Yang side, women with fruit baskets meet The One on the landing pad and in town, offer the fruit and themselves, and follow him. The closer the star sits to Yang, the more of them there are, even on a world he has never visited. On the Yin side they stay home, and soldiers follow instead.</p>
             <p>Any meditation can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Craters with small black pods mark where they landed. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
           </GuideBlock>
           <GuideBlock title="The log">

@@ -132,6 +132,7 @@ export type Sim = {
   peak: number;
   flares: number;
   fallen: number;
+  prominence: number;
   forged: boolean;
   preview: boolean;
   chronicle?: { sol: number; text: string; one?: boolean }[];
@@ -1255,6 +1256,7 @@ export function createSim(): Sim {
 		peak: 42,
 		flares: 0,
 		fallen: 0,
+		prominence: 0,
 		forged: false,
 		preview: false,
 		chronicle: [],
@@ -2463,6 +2465,12 @@ export function influenceOf(sim) {
 export function tugOf(sim) {
 	return 598 * (sim.reach > 0 ? sim.reach : 1);
 }
+export function shiftProminence(sim, delta) {
+	if (!sim || !delta) return 0;
+	const next = Math.max(-1, Math.min(1, (Number(sim.prominence) || 0) + delta));
+	sim.prominence = next;
+	return next;
+}
 export function releaseNearest(sim, events, power = 1) {
 	const star = starOf(sim);
 	const best = sim.bodies.find((b) => b.id === sim.selectedId && !b.dead);
@@ -2490,6 +2498,7 @@ export function releaseNearest(sim, events, power = 1) {
 			ny = (foe.y - best.y) / d;
 		}
 	}
+	if (best.kind === "planet" && Math.floor(best.life) >= 1) shiftProminence(sim, -0.22);
 	best.bound = false;
 	best.locked = false;
 	best.captureLock = best.kind === "planet" || best.kind === "sun" ? 24 : LOCK;
@@ -2967,6 +2976,7 @@ function settleInvasion(sim, rival, events) {
 	war.active = false;
 	war.hero = false;
 	war.fleet = false;
+	shiftProminence(sim, 0.16);
 	events.push({
 		type: "voice",
 		line: "The Vant star is broken. The invasion is over. No one on the ground saw you save them.",
@@ -3499,6 +3509,7 @@ function plantBrownDwarf(sim, events) {
 	sim.he3 = he3;
 	sim.mana = mana;
 	sim.score = score;
+	sim.prominence = Math.max(-1, Math.min(1, Number(sim.prominence) || 0));
 	const sky = freshSky();
 	sim.skySalt = sky.salt;
 	sim.skyOx = sky.ox;
@@ -5468,6 +5479,7 @@ export function fillConsciousness(sim, id) {
 	const cost = starManaCost(stars);
 	if ((sim.mana || 0) + 1e-6 < cost) return false;
 	sim.mana -= cost;
+	shiftProminence(sim, 0.16);
 	const stage = stars + 1;
 	b.life = stage;
 	b.mark = stage;
@@ -6069,9 +6081,17 @@ function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) 
 			return;
 		}
 		hit.hp -= (apex ? 240 : 90) * mul;
+		const starsBefore = Math.floor(hit.life);
 		hit.life = Math.max(0, hit.life - (apex ? .8 : .4) * (god ? 2 : 1));
+		const playerHit = !!(from && from.team === 0);
 		burst(sim, hit.x, hit.y, "#b6ffd0", 14, 90);
-		if (hit.hp <= 0) shatterPlanet(sim, hit, events);
+		if (hit.hp <= 0) {
+			if (playerHit) shiftProminence(sim, -0.22);
+			shatterPlanet(sim, hit, events);
+		} else if (playerHit) {
+			const lost = starsBefore - Math.floor(hit.life);
+			if (lost > 0) shiftProminence(sim, -0.14 * lost);
+		}
 		return;
 	}
 	if (hit.kind === "rival") {
@@ -7427,8 +7447,11 @@ function advanceFlare(sim, dt, events) {
 		if (sim.once.includes(key)) continue;
 		let hit = false;
 		if (b.kind === "planet" && b.team === 0 && b.bound && b.locked && b.parent !== -4) {
+			const before = Math.floor(b.life);
 			b.life = Math.max(0, b.life - 2);
 			b.mark = Math.min(b.mark, Math.floor(b.life));
+			const lost = before - Math.floor(b.life);
+			if (lost > 0) shiftProminence(sim, -0.14 * lost);
 			b.surge = false;
 			if (b.life < 4) b.affinityLock = false;
 			if (b.life < 1) b.shipsOn = false;
@@ -8825,6 +8848,7 @@ export function snapshotHud(sim) {
 		gems: sim.gems,
 		he3: sim.he3,
 		mana: sim.mana || 0,
+		prominence: Math.max(-1, Math.min(1, Number(sim.prominence) || 0)),
 		shieldShow: sim.shieldHad,
 		shieldFill: sim.shieldHad ? Math.max(0, Math.min(1, sim.shieldHp / 800)) : 0
 	};

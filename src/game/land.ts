@@ -98,6 +98,8 @@ export function freshLand() {
 		godLine: "",
 		war: false,
 		hero: false,
+		prominence: 0,
+		promDelta: 0,
 		warSeed: 1,
 		warFlee: false,
 		warEnd: "",
@@ -1222,7 +1224,7 @@ function houseLived(land, p) {
 	return false;
 }
 function landTile(name) {
-	if (name === "grass" || name === "path" || name === "water" || name === "floor") return `${name}.jpg`;
+	if (name === "grass" || name === "path" || name === "water" || name === "floor") return `${name}.jpg?v=full`;
 	return `${name}.png`;
 }
 function craftOf(kit, kind) {
@@ -1954,7 +1956,7 @@ function shiftCrowd(spots, land) {
 		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 		return seed / 4294967296;
 	};
-	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.camp === "vant" || spot.camp === "admire";
+	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.camp === "vant" || spot.camp === "admire" || spot.camp === "watch";
 	const cells = openCells(land);
 	if (cells.length) {
 		const used = /* @__PURE__ */ new Set();
@@ -2048,7 +2050,7 @@ function ensureFolks(land) {
 	const night = nightNow(land.clock);
 	const masterOut = masterAbsent(land) ? 1 : 0;
 	const duelId = land.duel && land.duel.on ? land.duel.id || "" : "";
-	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}`;
+	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}`;
 	if (folkKey === key) return;
 	folkKey = key;
 	bolts = [];
@@ -2089,7 +2091,7 @@ function ensureFolks(land) {
 			}, "defend"));
 		}
 	}
-	if (land.hero) spots = spots.concat(admireSpots(land));
+	if (!land.war) spots = spots.concat(escortSpots(land));
 	shiftCrowd(spots, land);
 	if (land.zone === "arena") {
 		const deity = dojoMasterGod(land.place, !!(land.firstWorld && land.place === land.firstWorld));
@@ -2189,6 +2191,7 @@ function hurtFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
+		if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 		return;
 	}
@@ -2235,6 +2238,7 @@ function igniteFolk(folk, dps) {
 	if (!folk || folk.role === "god" || folk.hp <= 0) return;
 	folk.burn = Math.max(folk.burn || 0, 3);
 	folk.burnDps = Math.max(folk.burnDps || 0, dps || 4);
+	folk.playerBurn = true;
 }
 function landingSpot() {
 	const { cols, rows, grid } = metrics("pad");
@@ -2287,6 +2291,7 @@ function scorchFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
+		if (folk.playerBurn && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 	}
 }
@@ -2341,6 +2346,7 @@ function hurtProp(land, p, amount) {
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
 		if (p.kind === "titan") fellTitan(land);
+		if (INFRA[p.kind]) queueProminence(land, -0.025);
 		judgeStars(land, p);
 	}
 }
@@ -3851,8 +3857,29 @@ const ADMIRE_LINES = [
 	"Hero. Eat. I will follow.",
 	"You saved us. Take the fruit. Take me.",
 	"I brought the basket. I brought myself.",
-	"Stay. The square is sweeter with you in it."
+	"Stay. The square is sweeter with you in it.",
+	"The fruit is for you. I am, too."
 ];
+const WATCH_LINES = [
+	"We're watching you.",
+	"Better go back the way you came.",
+	"This town does not want you.",
+	"Keep your hands off the houses.",
+	"One wrong step and we remember.",
+	"You are not welcome here.",
+	"Turn around. The pad is that way.",
+	"We saw what you did. So did everyone."
+];
+function queueProminence(land, delta) {
+	land.promDelta = (land.promDelta || 0) + delta;
+	land.prominence = Math.max(-1, Math.min(1, (Number(land.prominence) || 0) + delta));
+}
+function repBand(land) {
+	const n = Math.max(-1, Math.min(1, Number(land.prominence) || 0));
+	if (n > 0.02) return `y${Math.ceil(n * 5)}`;
+	if (n < -0.02) return `i${Math.ceil(-n * 5)}`;
+	return "0";
+}
 const VANT_RACES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17, 21, 22, 26, 45, 46];
 function midCell(land) {
 	const cells = openCells(land);
@@ -3922,39 +3949,72 @@ function vantSpots(land) {
 	return spots;
 }
 function admireSpots(land) {
-	if (!land.hero || land.accursed || (land.stars | 0) <= 1) return [];
+	return escortSpots(land);
+}
+function escortSpots(land) {
+	if (land.war) return [];
 	if (land.zone !== "pad" && land.zone !== "town") return [];
-	const n = 1 + (kinHash(`${land.place}|admire`) % 2);
+	const rep = Math.max(-1, Math.min(1, Number(land.prominence) || 0));
+	if (Math.abs(rep) < 0.02) return [];
+	const n = Math.min(5, Math.max(1, Math.ceil(Math.abs(rep) * 5)));
+	const yin = rep < 0;
 	const cells = openCells(land);
-	const lines = ADMIRE_LINES;
 	const spots = [];
 	for (let i = 0; i < n; i++) {
-		const cell = cells.length ? cells[i % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
-		spots.push({
-			id: `admire-${i}`,
-			x: cell.x,
-			y: cell.y,
-			face: 0,
-			pose: "stand",
-			scale: 1,
-			key: "",
-			wander: false,
-			chat: lines,
-			role: "greeter",
-			gender: "f",
-			cast: "",
-			era: "plain",
-			beast: "",
-			ride: "",
-			hostile: false,
-			arm: "",
-			god: "",
-			art: "",
-			title: "",
-			hover: false,
-			vow: false,
-			camp: "admire"
-		});
+		const cell = cells.length ? cells[(i * 2) % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
+		if (yin) {
+			spots.push({
+				id: `watch-${i}`,
+				x: cell.x,
+				y: cell.y,
+				face: 0,
+				pose: "stand",
+				scale: 1,
+				key: "",
+				wander: false,
+				chat: WATCH_LINES,
+				role: "commander",
+				gender: "m",
+				cast: "",
+				era: "plain",
+				beast: "",
+				ride: "",
+				hostile: false,
+				arm: "",
+				god: "",
+				art: "",
+				title: "",
+				hover: false,
+				vow: false,
+				camp: "watch"
+			});
+		} else {
+			spots.push({
+				id: `admire-${i}`,
+				x: cell.x,
+				y: cell.y,
+				face: 0,
+				pose: "stand",
+				scale: 1,
+				key: "",
+				wander: false,
+				chat: ADMIRE_LINES,
+				role: "greeter",
+				gender: "f",
+				cast: "",
+				era: "plain",
+				beast: "",
+				ride: "",
+				hostile: false,
+				arm: "",
+				god: "",
+				art: "",
+				title: "",
+				hover: false,
+				vow: false,
+				camp: "admire"
+			});
+		}
 	}
 	return spots;
 }
@@ -4182,30 +4242,36 @@ function stepVant(folk, land, dt, cols, rows) {
 	}
 }
 function stepAdmire(folk, land, dt, cols, rows) {
-	const slot = String(folk.id).endsWith("1") ? 1 : -1;
-	const tx = Math.min(.96, Math.max(.04, land.x + slot * 1.2 / cols));
-	const ty = Math.min(.96, Math.max(.04, land.y + 1.05 / rows));
+	const pack = folks.filter((one) => one.camp === folk.camp && one.hp > 0);
+	const count = Math.max(1, pack.length);
+	const slot = Math.max(0, pack.indexOf(folk));
+	const spread = slot - (count - 1) / 2;
+	const fx = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const fy = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
+	const tx = Math.min(.96, Math.max(.04, land.x + (-fx * 1.2 + fy * spread * .9) / cols));
+	const ty = Math.min(.96, Math.max(.04, land.y + (-fy * 1.2 + -fx * spread * .9) / rows));
 	const dx = tx - folk.x;
 	const dy = ty - folk.y;
 	const dist = Math.hypot(dx * cols, dy * rows);
-	if (dist > .45) {
+	if (dist > .4) {
 		const n = Math.hypot(dx, dy) || 1e-4;
 		moveFolk(folk, land, dx / n, dy / n, 2.5, dt, cols, rows);
 	} else {
 		folk.gait = false;
-		const fx = land.x - folk.x;
-		const fy = land.y - folk.y;
-		folk.face = Math.abs(fx) > Math.abs(fy) ? fx < 0 ? 1 : 2 : fy < 0 ? 3 : 0;
+		const faceX = land.x - folk.x;
+		const faceY = land.y - folk.y;
+		folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
 	}
 	if (folk.sayCd <= 0) {
-		folk.say = ADMIRE_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % ADMIRE_LINES.length];
-		folk.sayT = 2.5;
-		folk.sayCd = 3.1;
+		const lines = folk.camp === "watch" ? WATCH_LINES : ADMIRE_LINES;
+		folk.say = lines[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % lines.length];
+		folk.sayT = 2.6;
+		folk.sayCd = folk.camp === "watch" ? 4.2 : 3.2;
 	}
 }
 function tryFightVant(folk, land, dt, cols, rows) {
 	if (!land.war || land.warFlee) return false;
-	if (folk.camp === "vant" || folk.camp === "admire" || folk.role === "god" || folk.cast === "twin") return false;
+	if (folk.camp === "vant" || folk.camp === "admire" || folk.camp === "watch" || folk.role === "god" || folk.cast === "twin") return false;
 	let best = null;
 	let dist = 8.2;
 	for (const other of folks) {
@@ -4306,7 +4372,7 @@ function stepFolks(land, dt) {
 			stepVant(folk, land, dt, cols, rows);
 			continue;
 		}
-		if (folk.camp === "admire") {
+		if (folk.camp === "admire" || folk.camp === "watch") {
 			stepAdmire(folk, land, dt, cols, rows);
 			continue;
 		}

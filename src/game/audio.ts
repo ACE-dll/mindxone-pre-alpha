@@ -34,7 +34,14 @@ export class AudioEngine {
   private loot: GainNode | null = null;
   private index = 0;
   private order: number[] = [0];
-  private readonly rotation: string[] = [];
+  private readonly rotation: string[] = [
+    "/music/track-2.mp3",
+    "/music/track-3.mp3",
+    "/music/track-4.mp3",
+    "/music/track-5.mp3",
+    "/music/track-6.mp3",
+    "/music/track-7.mp3",
+  ];
   private musicLevel = 1;
   private musicTarget = 1;
   private musicEase = 3.6;
@@ -220,6 +227,13 @@ export class AudioEngine {
     this.index = 0;
   }
 
+  private playDeal() {
+    const rest = this.tracks().map((_, i) => i).filter((i) => i > 0);
+    this.order = rest.length ? this.shuffled(rest) : [0];
+    this.index = this.order[0] ?? 0;
+    if (this.signature) this.signature.loop = this.index === 0;
+  }
+
   private solo() {
     const songs = this.tracks();
     const gains = [this.sigGain, ...this.restGain];
@@ -321,7 +335,7 @@ export class AudioEngine {
     this.unlock();
     if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
     this.wireGraph();
-    this.deal();
+    this.playDeal();
     for (const song of this.tracks()) {
       try {
         song.pause();
