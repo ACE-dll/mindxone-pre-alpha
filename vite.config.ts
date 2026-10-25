@@ -145,7 +145,18 @@ function authPopupPlugin(): Plugin {
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see
 // AGENTS.md § "First scaffold".
-export default defineConfig(({ command, isPreview }) => ({
+// Default production builds stay on the Vercel Nitro preset. `DEPLOY_TARGET=cloudflare`
+// (see `npm run build:cloudflare`) swaps in the Cloudflare Vite plugin instead.
+export default defineConfig(async ({ command, isPreview }) => {
+  const forCloudflare = process.env.DEPLOY_TARGET === "cloudflare";
+  const cloudflarePlugin = forCloudflare
+    ? (
+        (await import("@cloudflare/vite-plugin")) as {
+          cloudflare: (opts: { viteEnvironment: { name: string } }) => Plugin;
+        }
+      ).cloudflare({ viteEnvironment: { name: "ssr" } })
+    : null;
+  return {
   server: {
     host: "0.0.0.0",
     port: 8080,
@@ -158,6 +169,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    ...(cloudflarePlugin ? [cloudflarePlugin] : []),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
@@ -167,7 +179,7 @@ export default defineConfig(({ command, isPreview }) => ({
     grokPwaPlugin(),
     tailwindcss(),
     tanstackStart(),
-    ...(command === "build" || isPreview
+    ...(!forCloudflare && (command === "build" || isPreview)
       ? [
           nitro({
             preset: "vercel",
@@ -180,4 +192,5 @@ export default defineConfig(({ command, isPreview }) => ({
       : []),
     viteReact(),
   ],
-}));
+  };
+});

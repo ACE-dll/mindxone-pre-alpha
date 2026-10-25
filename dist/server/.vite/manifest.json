@@ -1,0 +1,417 @@
+{
+  "/workspace/src/styles.css": {
+    "file": "assets/styles-Ca6BZeu6.css",
+    "src": "/workspace/src/styles.css"
+  },
+  "_Match-DUvk3fHw.js": {
+    "file": "assets/Match-DUvk3fHw.js",
+    "name": "Match",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_redirect-jkG3vMHM.js",
+      "_jsx-runtime-jFalHeq5.js",
+      "_useRouter-B3-b4d5V.js"
+    ]
+  },
+  "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js": {
+    "file": "assets/__23tanstack-start-server-fn-resolver-Bm2kakGJ.js",
+    "name": "__23tanstack-start-server-fn-resolver",
+    "dynamicImports": [
+      "src/game/saves.ts?tss-serverfn-split"
+    ]
+  },
+  "_chunk-DDJLRBDX-kCCydrcu.js": {
+    "file": "assets/chunk-DDJLRBDX-kCCydrcu.js",
+    "name": "chunk-DDJLRBDX"
+  },
+  "_client-Cb0S1Eu3.js": {
+    "file": "assets/client-Cb0S1Eu3.js",
+    "name": "client",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_dist-Lv26d7Ah.js",
+      "_string-DmMxG8W_.js"
+    ]
+  },
+  "_compiled-query-DKmwzK5a.js": {
+    "file": "assets/compiled-query-DKmwzK5a.js",
+    "name": "compiled-query",
+    "imports": [
+      "_default-query-compiler-CTqlnp46.js"
+    ]
+  },
+  "_createMiddleware-B5AsAWfi.js": {
+    "file": "assets/createMiddleware-B5AsAWfi.js",
+    "name": "createMiddleware",
+    "imports": [
+      "_redirect-jkG3vMHM.js"
+    ]
+  },
+  "_db-Btwx8MMd.js": {
+    "file": "assets/db-Btwx8MMd.js",
+    "name": "db",
+    "dynamicImports": [
+      "_esm-D9fIy9TO.js",
+      "node_modules/@electric-sql/pglite/dist/index.js"
+    ]
+  },
+  "_default-query-compiler-CTqlnp46.js": {
+    "file": "assets/default-query-compiler-CTqlnp46.js",
+    "name": "default-query-compiler"
+  },
+  "_dist-CfIwFH7M.js": {
+    "file": "assets/dist-CfIwFH7M.js",
+    "name": "dist",
+    "imports": [
+      "_default-query-compiler-CTqlnp46.js",
+      "_compiled-query-DKmwzK5a.js",
+      "_sqlite-adapter-BXkqSiKr.js",
+      "_factory-GpTDL8dR.js",
+      "_string-DmMxG8W_.js"
+    ],
+    "dynamicImports": [
+      "node_modules/@better-auth/kysely-adapter/dist/bun-sqlite-dialect-BW9W1_Ps.mjs",
+      "node_modules/@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs",
+      "node_modules/@better-auth/kysely-adapter/dist/d1-sqlite-dialect-BLC8LXE6.mjs"
+    ]
+  },
+  "_dist-Lv26d7Ah.js": {
+    "file": "assets/dist-Lv26d7Ah.js",
+    "name": "dist",
+    "imports": [
+      "_env-impl-CLSey1QN.js"
+    ]
+  },
+  "_enter-account-m7ItKE-8.js": {
+    "file": "assets/enter-account-m7ItKE-8.js",
+    "name": "enter-account",
+    "imports": [
+      "_client-Cb0S1Eu3.js"
+    ]
+  },
+  "_env-impl-CLSey1QN.js": {
+    "file": "assets/env-impl-CLSey1QN.js",
+    "name": "env-impl"
+  },
+  "_esm-D9fIy9TO.js": {
+    "file": "assets/esm-D9fIy9TO.js",
+    "name": "esm",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js"
+    ]
+  },
+  "_factory-GpTDL8dR.js": {
+    "file": "assets/factory-GpTDL8dR.js",
+    "name": "factory",
+    "imports": [
+      "_env-impl-CLSey1QN.js"
+    ]
+  },
+  "_jsx-runtime-jFalHeq5.js": {
+    "file": "assets/jsx-runtime-jFalHeq5.js",
+    "name": "jsx-runtime",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js"
+    ]
+  },
+  "_kysely-migration-tables-JkVUjPF_-D0gtDzmR.js": {
+    "file": "assets/kysely-migration-tables-JkVUjPF_-D0gtDzmR.js",
+    "name": "kysely-migration-tables-JkVUjPF_"
+  },
+  "_middleware-C1sgC_FK.js": {
+    "file": "assets/middleware-C1sgC_FK.js",
+    "name": "middleware",
+    "imports": [
+      "_createMiddleware-B5AsAWfi.js"
+    ],
+    "dynamicImports": [
+      "_client-Cb0S1Eu3.js",
+      "src/lib/auth/isolation.server.ts",
+      "src/lib/auth/verify.server.ts"
+    ]
+  },
+  "_react-BDhxiwV5.js": {
+    "file": "assets/react-BDhxiwV5.js",
+    "name": "react",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js"
+    ]
+  },
+  "_redirect-jkG3vMHM.js": {
+    "file": "assets/redirect-jkG3vMHM.js",
+    "name": "redirect"
+  },
+  "_rolldown-runtime-7_rZTKki.js": {
+    "file": "assets/rolldown-runtime-7_rZTKki.js",
+    "name": "rolldown-runtime"
+  },
+  "_server-BZhWiXTa.js": {
+    "file": "assets/server-BZhWiXTa.js",
+    "name": "server",
+    "imports": [
+      "_dist-CfIwFH7M.js",
+      "_compiled-query-DKmwzK5a.js",
+      "_dist-Lv26d7Ah.js",
+      "_env-impl-CLSey1QN.js",
+      "_factory-GpTDL8dR.js",
+      "_esm-D9fIy9TO.js",
+      "_db-Btwx8MMd.js"
+    ],
+    "dynamicImports": [
+      "node_modules/@better-auth/memory-adapter/dist/index.mjs",
+      "node_modules/better-auth/dist/adapters/kysely-adapter/index.mjs",
+      "_server-C1N3B-rZ.js"
+    ]
+  },
+  "_server-C1N3B-rZ.js": {
+    "file": "assets/server-C1N3B-rZ.js",
+    "name": "server",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js"
+    ]
+  },
+  "_sqlite-adapter-BXkqSiKr.js": {
+    "file": "assets/sqlite-adapter-BXkqSiKr.js",
+    "name": "sqlite-adapter",
+    "imports": [
+      "_default-query-compiler-CTqlnp46.js"
+    ]
+  },
+  "_string-DmMxG8W_.js": {
+    "file": "assets/string-DmMxG8W_.js",
+    "name": "string"
+  },
+  "_triangle-alert-3O5KzrVw.js": {
+    "file": "assets/triangle-alert-3O5KzrVw.js",
+    "name": "triangle-alert",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js"
+    ]
+  },
+  "_useNavigate-C3de7D2A.js": {
+    "file": "assets/useNavigate-C3de7D2A.js",
+    "name": "useNavigate",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_useRouter-B3-b4d5V.js"
+    ]
+  },
+  "_useRouter-B3-b4d5V.js": {
+    "file": "assets/useRouter-B3-b4d5V.js",
+    "name": "useRouter",
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js"
+    ]
+  },
+  "node_modules/@better-auth/kysely-adapter/dist/bun-sqlite-dialect-BW9W1_Ps.mjs": {
+    "file": "assets/bun-sqlite-dialect-BW9W1_Ps-cOfZvSz3.js",
+    "name": "bun-sqlite-dialect-BW9W1_Ps",
+    "src": "node_modules/@better-auth/kysely-adapter/dist/bun-sqlite-dialect-BW9W1_Ps.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_kysely-migration-tables-JkVUjPF_-D0gtDzmR.js",
+      "_default-query-compiler-CTqlnp46.js",
+      "_compiled-query-DKmwzK5a.js"
+    ]
+  },
+  "node_modules/@better-auth/kysely-adapter/dist/d1-sqlite-dialect-BLC8LXE6.mjs": {
+    "file": "assets/d1-sqlite-dialect-BLC8LXE6-1tzsQUCj.js",
+    "name": "d1-sqlite-dialect-BLC8LXE6",
+    "src": "node_modules/@better-auth/kysely-adapter/dist/d1-sqlite-dialect-BLC8LXE6.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_kysely-migration-tables-JkVUjPF_-D0gtDzmR.js",
+      "_sqlite-adapter-BXkqSiKr.js"
+    ]
+  },
+  "node_modules/@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs": {
+    "file": "assets/node-sqlite-dialect-zLOQ_GHl.js",
+    "name": "node-sqlite-dialect",
+    "src": "node_modules/@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_kysely-migration-tables-JkVUjPF_-D0gtDzmR.js",
+      "_default-query-compiler-CTqlnp46.js",
+      "_compiled-query-DKmwzK5a.js"
+    ]
+  },
+  "node_modules/@better-auth/memory-adapter/dist/index.mjs": {
+    "file": "assets/dist-C48D_oAe.js",
+    "name": "dist",
+    "src": "node_modules/@better-auth/memory-adapter/dist/index.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_factory-GpTDL8dR.js"
+    ]
+  },
+  "node_modules/@electric-sql/pglite/dist/fs/nodefs.js": {
+    "file": "assets/nodefs-MBQuoz7f.js",
+    "name": "nodefs",
+    "src": "node_modules/@electric-sql/pglite/dist/fs/nodefs.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-DDJLRBDX-kCCydrcu.js"
+    ]
+  },
+  "node_modules/@electric-sql/pglite/dist/fs/opfs-ahp.js": {
+    "file": "assets/opfs-ahp-CH---bLN.js",
+    "name": "opfs-ahp",
+    "src": "node_modules/@electric-sql/pglite/dist/fs/opfs-ahp.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-DDJLRBDX-kCCydrcu.js"
+    ]
+  },
+  "node_modules/@electric-sql/pglite/dist/index.js": {
+    "file": "assets/dist-CMWEgXMH.js",
+    "name": "dist",
+    "src": "node_modules/@electric-sql/pglite/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-DDJLRBDX-kCCydrcu.js"
+    ],
+    "dynamicImports": [
+      "node_modules/@electric-sql/pglite/dist/fs/nodefs.js",
+      "node_modules/@electric-sql/pglite/dist/fs/opfs-ahp.js"
+    ]
+  },
+  "node_modules/@tanstack/react-start/dist/plugin/default-entry/start.ts": {
+    "file": "assets/start-5Z2QO8AU.js",
+    "name": "start",
+    "src": "node_modules/@tanstack/react-start/dist/plugin/default-entry/start.ts",
+    "isDynamicEntry": true
+  },
+  "node_modules/@tanstack/start-server-core/dist/esm/empty-plugin-adapters.js": {
+    "file": "assets/empty-plugin-adapters-D9UWiqvJ.js",
+    "name": "empty-plugin-adapters",
+    "src": "node_modules/@tanstack/start-server-core/dist/esm/empty-plugin-adapters.js",
+    "isDynamicEntry": true
+  },
+  "node_modules/better-auth/dist/adapters/kysely-adapter/index.mjs": {
+    "file": "assets/kysely-adapter-2s8RxR6M.js",
+    "name": "kysely-adapter",
+    "src": "node_modules/better-auth/dist/adapters/kysely-adapter/index.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-CfIwFH7M.js"
+    ]
+  },
+  "src/game/saves.ts?tss-serverfn-split": {
+    "file": "assets/saves-Bf6W7-EY.js",
+    "name": "saves",
+    "src": "src/game/saves.ts?tss-serverfn-split",
+    "isDynamicEntry": true,
+    "imports": [
+      "_createMiddleware-B5AsAWfi.js",
+      "_db-Btwx8MMd.js",
+      "_middleware-C1sgC_FK.js"
+    ]
+  },
+  "src/lib/auth/isolation.server.ts": {
+    "file": "assets/isolation.server-BrJZO3Mw.js",
+    "name": "isolation.server",
+    "src": "src/lib/auth/isolation.server.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_server-C1N3B-rZ.js"
+    ]
+  },
+  "src/lib/auth/verify.server.ts": {
+    "file": "assets/verify.server-BqqzMiWj.js",
+    "name": "verify.server",
+    "src": "src/lib/auth/verify.server.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_server-C1N3B-rZ.js",
+      "_server-BZhWiXTa.js"
+    ]
+  },
+  "src/router.tsx": {
+    "file": "assets/router-BzBhCa3m.js",
+    "name": "router",
+    "src": "src/router.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_Match-DUvk3fHw.js",
+      "_redirect-jkG3vMHM.js",
+      "_jsx-runtime-jFalHeq5.js",
+      "_useRouter-B3-b4d5V.js",
+      "_useNavigate-C3de7D2A.js",
+      "_server-BZhWiXTa.js",
+      "_triangle-alert-3O5KzrVw.js"
+    ],
+    "dynamicImports": [
+      "src/routes/index.tsx?tsr-split=component",
+      "src/routes/login.tsx?tsr-split=component"
+    ],
+    "assets": [
+      "assets/styles-Ca6BZeu6.css"
+    ]
+  },
+  "src/routes/index.tsx?tsr-split=component": {
+    "file": "assets/routes-Dvn3tdDF.js",
+    "name": "routes",
+    "src": "src/routes/index.tsx?tsr-split=component",
+    "isDynamicEntry": true,
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_jsx-runtime-jFalHeq5.js",
+      "_createMiddleware-B5AsAWfi.js",
+      "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js",
+      "_middleware-C1sgC_FK.js",
+      "_client-Cb0S1Eu3.js",
+      "_triangle-alert-3O5KzrVw.js",
+      "_enter-account-m7ItKE-8.js"
+    ]
+  },
+  "src/routes/login.tsx?tsr-split=component": {
+    "file": "assets/login-BW2GvDAT.js",
+    "name": "login",
+    "src": "src/routes/login.tsx?tsr-split=component",
+    "isDynamicEntry": true,
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_jsx-runtime-jFalHeq5.js",
+      "_useNavigate-C3de7D2A.js",
+      "_enter-account-m7ItKE-8.js"
+    ]
+  },
+  "tanstack-start-manifest:v": {
+    "file": "assets/_tanstack-start-manifest_v-Bo3wYQT1.js",
+    "name": "_tanstack-start-manifest_v",
+    "src": "tanstack-start-manifest:v",
+    "isDynamicEntry": true
+  },
+  "virtual:cloudflare/worker-entry": {
+    "file": "index.js",
+    "name": "index",
+    "src": "virtual:cloudflare/worker-entry",
+    "isEntry": true,
+    "imports": [
+      "_rolldown-runtime-7_rZTKki.js",
+      "_react-BDhxiwV5.js",
+      "_Match-DUvk3fHw.js",
+      "_redirect-jkG3vMHM.js",
+      "_jsx-runtime-jFalHeq5.js",
+      "_useRouter-B3-b4d5V.js",
+      "_createMiddleware-B5AsAWfi.js",
+      "_server-C1N3B-rZ.js",
+      "___23tanstack-start-server-fn-resolver-Bm2kakGJ.js"
+    ],
+    "dynamicImports": [
+      "tanstack-start-manifest:v",
+      "src/router.tsx",
+      "node_modules/@tanstack/react-start/dist/plugin/default-entry/start.ts",
+      "node_modules/@tanstack/start-server-core/dist/esm/empty-plugin-adapters.js"
+    ]
+  }
+}
