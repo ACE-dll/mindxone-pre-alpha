@@ -6,5 +6,8 @@
   "main": "@tanstack/react-start/server-entry",
   "observability": {
     "enabled": true
+  },
+  "vars": {
+    "BETTER_AUTH_URL": "https://alpha.mindxone.com"
   }
 }
