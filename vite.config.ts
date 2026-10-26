@@ -12,7 +12,40 @@ import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
 
-/** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */
+function obfuscateSeatPlugin(): Plugin {
+  return {
+    name: "obfuscate-seat",
+    apply: "build",
+    enforce: "post",
+    async generateBundle(_options, bundle) {
+      const { default: JavaScriptObfuscator } = await import("javascript-obfuscator");
+      for (const item of Object.values(bundle)) {
+        if (item.type !== "chunk" || item.code.length > 120_000) continue;
+        if (!item.code.includes("seat-client")) continue;
+        item.code = JavaScriptObfuscator.obfuscate(item.code, {
+          compact: true,
+          controlFlowFlattening: true,
+          controlFlowFlatteningThreshold: 1,
+          deadCodeInjection: true,
+          deadCodeInjectionThreshold: 0.25,
+          identifierNamesGenerator: "hexadecimal",
+          renameGlobals: false,
+          reservedNames: ["^hostAllowed$"],
+          selfDefending: false,
+          debugProtection: false,
+          simplify: true,
+          splitStrings: true,
+          splitStringsChunkLength: 4,
+          stringArray: true,
+          stringArrayEncoding: ["base64"],
+          stringArrayThreshold: 1,
+          target: "browser",
+          unicodeEscapeSequence: false,
+        }).getObfuscatedCode();
+      }
+    },
+  };
+}
 function hasGlobbedMigrations(root: string): boolean {
   try {
     return readdirSync(join(root, "migrations")).some(isMigrationFile);
@@ -191,6 +224,10 @@ export default defineConfig(async ({ command, isPreview }) => {
         ]
       : []),
     viteReact(),
+    obfuscateSeatPlugin(),
   ],
+  build: {
+    sourcemap: false,
+  },
   };
 });
