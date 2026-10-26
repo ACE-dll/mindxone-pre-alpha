@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, portalAt, portalCells, propBlocks, propsFor, rocketLook, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
+import { centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, portalAt, portalCells, propBlocks, propsFor, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
 import { hasArt, peopleById, peopleFor } from "./land-peoples";
 import { folkName, vantName } from "./land-names";
 
@@ -52,6 +52,9 @@ export function freshLand() {
 		ouchT: 0,
 		zone: "pad",
 		clock: 180,
+		moons: 0,
+		starEdge: [255, 186, 64],
+		starCore: [255, 244, 214],
 		med: 0,
 		medYears: 0,
 		medGrant: 0,
@@ -674,7 +677,19 @@ var LAND_ZONES = {
 	stalag: 1,
 	temple: 1,
 	maze: 1,
-	station: 1
+	station: 1,
+	base: 1,
+	yard: 1,
+	bridge: 1,
+	depot: 1,
+	bank: 1,
+	scenic: 1,
+	side: 1,
+	tech: 1,
+	road: 1,
+	lane: 1,
+	ark: 1,
+	vista: 1
 };
 export function rememberArts(land) {
 	const ok = (name) => name === "push" || name === "ki" || name === "fire" || name === "ice";
@@ -1180,8 +1195,8 @@ export function judgeStars(land, p) {
 }
 var gone = /* @__PURE__ */ new Set();
 var looted = /* @__PURE__ */ new Set();
-var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220 };
-var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest" };
+var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 140 };
+var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
 var folkHp = /* @__PURE__ */ new Map();
 var angered = /* @__PURE__ */ new Set();
 var shrineWrath = /* @__PURE__ */ new Set();
@@ -1613,7 +1628,7 @@ function ensureProps(land) {
 	const key = `${land.place}:${land.zone}:${land.kit}:${land.door}`;
 	if (propKey === key) return;
 	propKey = key;
-	props = propsFor(land.zone, land.kit).map((p) => ({
+	props = propsFor(land.zone, land.kit, land.door | 0).map((p) => ({
 		...p,
 		hpNow: p.hp === 0 ? 0 : broken.has(saveKey(land, p.id)) ? 0 : p.hp,
 		hurt: 0,
@@ -1625,14 +1640,15 @@ function ensureProps(land) {
 	if (land.zone === "town") {
 		const plant = titanPlant(land.place);
 		if (plant) {
+			const n = scaleOf("town");
 			const goneTree = broken.has(saveKey(land, "titan"));
 			props.push({
 				id: "titan",
 				kind: "titan",
-				c: plant.c,
-				r: plant.r,
-				cw: 1,
-				ch: 1,
+				c: plant.c * n,
+				r: plant.r * n,
+				cw: n,
+				ch: n,
 				block: "all",
 				hp: 160,
 				tall: 14,
@@ -1660,17 +1676,21 @@ function ensureProps(land) {
 	}
 }
 function lootAmount(kind) {
+	if (kind === "crop-tree" || kind === "crop-bush") return 0;
 	return LOOT_GOLD[kind] || 0;
 }
+function lootable(kind) {
+	return kind === "crop-tree" || kind === "crop-bush" || !!LOOT_GOLD[kind];
+}
 export function lootNear(land) {
-	if (!land?.on || land.zone !== "maze" || land.veilPhase) return null;
+	if (!land?.on || land.veilPhase) return null;
+	if (land.zone !== "maze" && land.zone !== "ark" && land.zone !== "fields") return null;
 	ensureProps(land);
-	const { cols, rows } = metrics("maze");
+	const { cols, rows } = metrics(land.zone);
 	let best = null;
-	let bestD = 1.2;
+	let bestD = 1.35;
 	for (const p of props) {
-		const amount = lootAmount(p.kind);
-		if (!amount || p.taken) continue;
+		if (!lootable(p.kind) || p.taken || (p.hp > 0 && p.hpNow <= 0)) continue;
 		const cx = (p.c + p.cw / 2) / cols;
 		const cy = (p.r + p.ch / 2) / rows;
 		const d = Math.hypot((land.x - cx) * cols, (land.y - cy) * rows);
@@ -1680,17 +1700,19 @@ export function lootNear(land) {
 		}
 	}
 	if (!best) return null;
-	return { id: best.id, kind: best.kind, amount: lootAmount(best.kind), name: LOOT_NAME[best.kind] || "relic" };
+	const fruit = best.kind === "crop-tree" || best.kind === "crop-bush";
+	return { id: best.id, kind: best.kind, amount: fruit ? 0 : lootAmount(best.kind), name: fruit ? "fruit" : (LOOT_NAME[best.kind] || "relic") };
 }
 export function takeLoot(land, id) {
 	if (!land?.on) return 0;
 	ensureProps(land);
 	const p = props.find((item) => item.id === id);
-	if (!p || p.taken || !lootAmount(p.kind)) return 0;
+	if (!p || p.taken || !lootable(p.kind)) return 0;
 	const near = lootNear(land);
 	if (!near || near.id !== id) return 0;
 	p.taken = true;
 	looted.add(saveKey(land, id));
+	if (p.kind === "crop-tree" || p.kind === "crop-bush") return -1;
 	return lootAmount(p.kind);
 }
 function propGone(p) {
@@ -1761,7 +1783,7 @@ function solid(land, x, y, flying) {
 	const c = Math.floor(x * cols);
 	const r = Math.floor(y * rows);
 	const ch = groundAt(land.zone, c, r, land.kit);
-	if (ch === "#" || ch === "X") return true;
+	if (ch === "#" || ch === "X" || ch === "H") return true;
 	const dead = deadIds();
 	for (const p of props) {
 		if (dead.has(p.id)) continue;
@@ -1801,7 +1823,7 @@ function openWalk(land, x, y, flying) {
 	return !solid(land, x, y, flying) && !probeSolid(land, x - rx, y, flying) && !probeSolid(land, x + rx, y, flying) && !probeSolid(land, x, y - ry, flying) && !probeSolid(land, x, y + ry, flying);
 }
 function indoorZone(zone) {
-	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze";
+	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "bank" || zone === "ark";
 }
 function enter(land, zone, x, y) {
 	land.zone = zone;
@@ -2268,6 +2290,10 @@ function builtOfStone(p, kit) {
 function igniteProp(p, kit) {
 	if (!p || p.hp <= 0 || builtOfStone(p, kit)) return;
 	const kind = p.kind;
+	if (String(kind).indexOf("crop-") === 0) {
+		p.burn = Math.max(p.burn || 0, 8);
+		return;
+	}
 	if (kind !== "house" && kind !== "hall" && kind !== "lab" && kind !== "arena" && kind !== "station" && kind !== "fuel" && kind !== "silo" && kind !== "rocket" && kind !== "arch" && kind !== "spire" && kind !== "ufo" && kind !== "titan") return;
 	p.burn = Math.max(p.burn || 0, 10);
 }
@@ -5480,6 +5506,25 @@ function drawLoot(ctx, item) {
 			ctx.arc(x, y - TILE * 0.5, TILE * 0.34, 0, Math.PI * 2);
 			ctx.fill();
 		}
+	} else if (kind === "ark") {
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.46, y - TILE * 0.7, TILE * 0.92, TILE * 0.42);
+		ctx.fillStyle = gold;
+		ctx.fillRect(x - TILE * 0.4, y - TILE * 0.78, TILE * 0.8, TILE * 0.16);
+		ctx.fillRect(x - TILE * 0.42, y - TILE * 0.58, TILE * 0.84, TILE * 0.28);
+		ctx.fillStyle = shine;
+		ctx.beginPath();
+		ctx.moveTo(x - TILE * 0.34, y - TILE * 0.7);
+		ctx.lineTo(x - TILE * 0.16, y - TILE * 1.05);
+		ctx.lineTo(x - TILE * 0.02, y - TILE * 0.7);
+		ctx.fill();
+		ctx.beginPath();
+		ctx.moveTo(x + TILE * 0.02, y - TILE * 0.7);
+		ctx.lineTo(x + TILE * 0.16, y - TILE * 1.05);
+		ctx.lineTo(x + TILE * 0.34, y - TILE * 0.7);
+		ctx.fill();
+		ctx.fillStyle = deep;
+		ctx.fillRect(x - TILE * 0.03, y - TILE * 0.95, TILE * 0.06, TILE * 0.22);
 	} else {
 		ctx.fillStyle = gold;
 		ctx.beginPath();
@@ -7544,10 +7589,12 @@ export function renderLand(ctx, w, h, land) {
 	const focusY = heroY * ah;
 	let camX = land.x * aw - viewW / 2;
 	let camY = focusY - viewH * .46;
+	if (land.zone === "side") camY -= viewH * 0.22;
+	if (land.zone === "vista") camY += viewH * 0.16;
 	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
 	camY = ah < viewH ? (ah - viewH) / 2 : Math.min(Math.max(0, ah - viewH), Math.max(0, camY));
 	const sky = skyLook(land.clock);
-	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze";
+	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze" || land.zone === "bank" || land.zone === "ark";
 	ctx.clearRect(0, 0, w, h);
 	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, w, h);
@@ -7577,6 +7624,7 @@ export function renderLand(ctx, w, h, land) {
 		if (land.zone === "station") ctx.drawImage(ground, 0, 0, aw, ah);
 		else ctx.drawImage(ground, 0, 0);
 	}
+	drawHorizonSky(ctx, land, aw, ah);
 	const coat = weatherCoat(land);
 	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
 	drawGroundFx(ctx, aw, ah);
@@ -7900,6 +7948,7 @@ export function renderLand(ctx, w, h, land) {
 					}
 					return;
 				}
+				if (item.p.taken && String(item.p.kind).indexOf("crop-") === 0) return;
 				if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 				else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item);
@@ -8272,9 +8321,10 @@ const LANDING_LOOK = [
 function roadCell(zone, c, r, ch) {
 	if (zone === "cave" || zone === "crystal" || zone === "stalag" || zone === "temple") return false;
 	if (ch === "p") return true;
-	if (zone === "fields" && r === 6 && ch === "g") return true;
-	if (zone === "meadow" && r === 7 && ch === "g") return true;
-	if (zone === "beach" && r === 6 && ch === "g") return true;
+	const lr = Math.floor(r / Math.max(1, scaleOf(zone)));
+	if (zone === "fields" && lr === 6 && ch === "g") return true;
+	if (zone === "meadow" && lr === 7 && ch === "g") return true;
+	if (zone === "beach" && lr === 6 && ch === "g") return true;
 	return false;
 }
 function paintMouths() {}
@@ -8705,8 +8755,200 @@ function paintMaze(kit, cols, rows, grid) {
 	groundCache.set(key, cnv);
 	return cnv;
 }
+function drawHorizonSky(ctx, land, aw, ah) {
+	if (land.zone !== "side" && land.zone !== "vista") return;
+	const { rows, grid } = metrics(land.zone);
+	let top = rows;
+	let bot = -1;
+	for (let r = 0; r < rows; r++) {
+		if ((grid[r] || "").indexOf("H") < 0) continue;
+		if (r < top) top = r;
+		if (r > bot) bot = r;
+	}
+	if (bot < 0) return;
+	const y0 = top * TILE;
+	const y1 = (bot + 1) * TILE;
+	const night = nightNow(land.clock || 0);
+	if (night) {
+		ctx.fillStyle = "rgba(5, 8, 22, 0.55)";
+		ctx.fillRect(0, y0, aw, y1 - y0);
+	}
+	const edge = land.starEdge || [255, 186, 64];
+	const core = land.starCore || [255, 244, 214];
+	const shoreSouth = land.zone === "vista";
+	const band = Math.min(TILE * 7, Math.max(TILE * 3, (y1 - y0) * 0.45));
+	const bandY = shoreSouth ? y0 : y1 - band;
+	const sx = aw * 0.72;
+	const sy = bandY + band * 0.42;
+	const rad = TILE * (night ? 1.7 : 2.15);
+	if (!night) {
+		const halo = ctx.createRadialGradient(sx, sy, rad * 0.2, sx, sy, rad * 3.1);
+		halo.addColorStop(0, `rgba(${edge[0]},${edge[1]},${edge[2]},0.55)`);
+		halo.addColorStop(0.45, `rgba(${edge[0]},${edge[1]},${edge[2]},0.16)`);
+		halo.addColorStop(1, `rgba(${edge[0]},${edge[1]},${edge[2]},0)`);
+		ctx.fillStyle = halo;
+		ctx.beginPath();
+		ctx.arc(sx, sy, rad * 3.1, 0, Math.PI * 2);
+		ctx.fill();
+		const body = ctx.createRadialGradient(sx - rad * 0.28, sy - rad * 0.32, rad * 0.08, sx, sy, rad);
+		body.addColorStop(0, `rgb(${core[0]},${core[1]},${core[2]})`);
+		body.addColorStop(0.5, `rgb(${edge[0]},${edge[1]},${edge[2]})`);
+		body.addColorStop(1, `rgba(${edge[0]},${edge[1]},${edge[2]},0.92)`);
+		ctx.fillStyle = body;
+		ctx.beginPath();
+		ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+		ctx.fill();
+	} else if ((land.moons | 0) > 0) {
+		ctx.fillStyle = "rgba(236, 232, 214, 0.96)";
+		ctx.beginPath();
+		ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = "rgba(48, 56, 72, 0.38)";
+		ctx.beginPath();
+		ctx.arc(sx - rad * 0.28, sy - rad * 0.18, rad * 0.22, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.beginPath();
+		ctx.arc(sx + rad * 0.24, sy + rad * 0.16, rad * 0.14, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	const hz = pic("/land/chart/horizon.jpg");
+	if (hz.complete && hz.naturalWidth > 8) {
+		ctx.save();
+		ctx.globalAlpha = night ? 0.34 : 0.55;
+		ctx.drawImage(hz, 0, bandY, aw, band);
+		ctx.restore();
+	}
+}
+function paintRoute(kit, zone, cols, rows, grid) {
+	const chart = {
+		scenic: "/land/chart/scenic.jpg?v=px2",
+		tech: "/land/chart/tech.jpg?v=px2",
+		road: "/land/chart/road.jpg?v=px2",
+		lane: "/land/chart/farm.jpg?v=px2",
+		bank: "/land/chart/bank.jpg?v=px2",
+		ark: "/land/chart/ark.jpg?v=px2",
+		vista: "/land/chart/beach.jpg?v=px2",
+		side: "/land/chart/side.jpg?v=px2"
+	};
+	const art = chart[zone] ? pic(chart[zone]) : null;
+	const got = !!(art && art.complete && art.naturalWidth > 8);
+	const key = `route:${kit}:${zone}:${cols}x${rows}:${got ? 1 : 0}:px3`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	if (typeof document === "undefined") return null;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
+	const road = ROAD_LOOK[kit] || ROAD_LOOK[0];
+	g.fillStyle = `hsl(${hue} 26% 24%)`;
+	g.fillRect(0, 0, w, h);
+	if (got) {
+		g.save();
+		g.globalAlpha = zone === "ark" || zone === "bank" ? 0.96 : 0.9;
+		g.drawImage(art, 0, 0, w, h);
+		g.restore();
+		if (zone !== "bank" && zone !== "ark") {
+			g.save();
+			g.globalCompositeOperation = "color";
+			g.globalAlpha = 0.12;
+			g.fillStyle = `hsl(${hue} 58% 44%)`;
+			g.fillRect(0, 0, w, h);
+			g.restore();
+		}
+	}
+	for (let r = 0; r < rows; r++) {
+		const row = grid[r] || "";
+		for (let c = 0; c < cols; c++) {
+			const ch = row[c] || "#";
+			const x = c * TILE;
+			const y = r * TILE;
+			if (ch === "H") {
+				const light = 22 + (1 - r / Math.max(1, rows - 1)) * 20;
+				g.fillStyle = `hsl(${hue} 46% ${light}%)`;
+				g.fillRect(x, y, TILE, TILE);
+				const below = grid[r + 1]?.[c];
+				if (below && below !== "H") {
+					g.fillStyle = `hsl(${(hue + 28) % 360} 22% ${Math.max(14, light - 14)}%)`;
+					g.fillRect(x, y + TILE * 0.7, TILE, TILE * 0.3);
+				}
+			} else if (ch === "#") {
+				g.fillStyle = zone === "tech" ? "#1b2430" : zone === "ark" ? "#5c3e12" : "#2e2a26";
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = zone === "ark" ? "rgba(232,197,106,0.45)" : "rgba(255,255,255,0.07)";
+				g.fillRect(x + 3, y + 3, TILE - 6, 5);
+			} else if (ch === "w") {
+				const waterHue = (200 + ((hue % 28) - 14) + 360) % 360;
+				g.fillStyle = `hsl(${waterHue} 48% 38%)`;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = `hsl(${waterHue} 42% 28%)`;
+				g.fillRect(x, y + TILE * 0.55, TILE, TILE * 0.45);
+				g.fillStyle = "rgba(255,255,255,0.35)";
+				g.fillRect(x + 4, y + TILE * 0.32, TILE - 8, 3);
+				if ((c + r) % 2 === 0) {
+					g.fillStyle = `hsl(${(waterHue + 40) % 360} 36% 30%)`;
+					g.beginPath();
+					g.ellipse(x + TILE * 0.58, y + TILE * 0.46, 8, 4.5, 0, 0, Math.PI * 2);
+					g.fill();
+				}
+			} else if (ch === "p") {
+				const tech = zone === "tech";
+				const stone = tech ? "#c5ced8" : road.base;
+				const lite = tech ? "#f3f6fa" : road.lite;
+				const dark = tech ? "#5a6572" : road.dark;
+				const line = tech ? "#e2c56a" : road.line;
+				const n = (c * 13 + r * 7) % 4;
+				g.fillStyle = n === 0 ? lite : n === 1 ? stone : n === 2 ? dark : stone;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = dark;
+				g.fillRect(x, y, TILE, 3);
+				g.fillRect(x, y, 3, TILE);
+				g.fillStyle = n % 2 === 0 ? lite : stone;
+				g.fillRect(x + 5, y + 5, TILE - 11, TILE * 0.4);
+				g.fillStyle = n % 2 === 0 ? stone : line;
+				g.fillRect(x + 6, y + TILE * 0.52, TILE - 13, TILE * 0.28);
+				if (tech && (c + r) % 3 === 0) {
+					g.fillStyle = "#2c7f98";
+					g.fillRect(x + TILE * 0.3, y + TILE * 0.3, TILE * 0.4, TILE * 0.18);
+				}
+				if (!tech && (c * 3 + r) % 8 === 0) {
+					g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4"][(c + r) % 4];
+					g.beginPath();
+					g.arc(x + 9, y + TILE - 9, 2.6, 0, Math.PI * 2);
+					g.fill();
+				}
+				g.fillStyle = line;
+				g.fillRect(x + TILE * 0.46, y + 6, 2, TILE - 12);
+			} else if (!got) {
+				const shift = (c * 3 + r * 5) % 6;
+				g.fillStyle = `hsl(${(hue + 78) % 360} 34% ${24 + shift}%)`;
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = `hsl(${(hue + 140) % 360} 28% ${18 + (shift % 3)}%)`;
+				g.fillRect(x, y + TILE * 0.72, TILE, TILE * 0.28);
+				if ((c * 5 + r * 7) % 9 === 0) {
+					g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4", "#c8d4ff"][(c + r) % 5];
+					g.beginPath();
+					g.arc(x + TILE * 0.62, y + TILE * 0.4, 3.4, 0, Math.PI * 2);
+					g.fill();
+				}
+			} else if ((c * 5 + r * 7) % 13 === 0 && ch !== ".") {
+				g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4"][(c + r) % 4];
+				g.beginPath();
+				g.arc(x + TILE * 0.55, y + TILE * 0.48, 3.2, 0, Math.PI * 2);
+				g.fill();
+			}
+		}
+	}
+	groundCache.set(key, cnv);
+	return cnv;
+}
 function paintGround(kit: number, zone: Zone) {
   const { cols, rows, grid } = metrics(zone);
+  if (zone === "scenic" || zone === "side" || zone === "tech" || zone === "road" || zone === "lane" || zone === "bank" || zone === "ark" || zone === "vista") return paintRoute(kit, zone, cols, rows, grid);
   if (zone === "maze") return paintMaze(kit, cols, rows, grid);
   const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot";
   if (zone === "bridge" || zone === "depot") return paintDeck(kit, zone, cols, rows, grid);

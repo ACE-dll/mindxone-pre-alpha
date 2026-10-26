@@ -33,6 +33,7 @@ import {
   WORLD_UPS,
   SHIP_UPS,
   massReadout,
+  massForm,
   viewZoom,
   warpUniverse,
   beginGamma,
@@ -918,6 +919,12 @@ export function SolarXGame() {
     if (body.life >= 4) body.accursed = false;
     const cursedNow = !!(body.accursed && body.life < 4);
     beginLand(landRef.current, Math.abs(body.id), body.name || "", Math.floor(body.life), cursedNow);
+    let moons = 0;
+    for (const b of sim.bodies) if (!b.dead && b.kind === "asteroid" && b.parent === body.id) moons += 1;
+    landRef.current.moons = moons;
+    const form = massForm(sim.mass);
+    landRef.current.starEdge = form.edge;
+    landRef.current.starCore = form.core;
     landRef.current.prominence = sim.prominence || 0;
     adoptClimate(landRef.current, body.weather, body.folkEra);
     applyScars(body.name || "", body.ruins);
@@ -3131,7 +3138,13 @@ export function SolarXGame() {
                         const sim = simRef.current;
                         const found = lootAsk;
                         const gained = takeLoot(landRef.current, found.id);
-                        if (sim && gained > 0) {
+                        if (found.name === "fruit") {
+                          if (gained < 0) {
+                            landRef.current.hp = Math.min(1, (landRef.current.hp || 0) + 0.34);
+                            ensureAudio().play("coins");
+                            showHint("The fruit is sweet. You feel steadier.");
+                          }
+                        } else if (sim && gained > 0) {
                           sim.gold += gained;
                           ensureAudio().play("coins");
                           showHint(`+${gained} gold from the ${found.name}.`);
@@ -3140,7 +3153,7 @@ export function SolarXGame() {
                         setLootAsk(null);
                       }}
                     >
-                      Loot
+                      {lootAsk.name === "fruit" ? "Eat" : "Loot"}
                     </button>
                   ) : null}
                   <div className="relative flex w-full max-w-[9rem] justify-center">
@@ -5072,9 +5085,10 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
+            <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The middle stair of the pyramid is a door. Inside is a gold room, and the Ark can be taken or broken. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
+            <p>Farm fruit can be eaten. Crops burn if a fire attack hits them. The banker stands behind the counter.</p>
             <p>A few worlds grow one sky-tree, in the town square or on a quiet tile. Three to five monks kneel to it at all times. Cut it down and those monks stand, fight, and never forget who destroyed it. At the station, rockets stand on painted launch pads. Some are too tall for the screen. Some worlds keep a large exotic ship there instead.</p>
             <p>Ancient temples open into labyrinths. Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays far more. A Loot button appears when you are close.</p>
-            <p>Paths at the edge of a tile lead to the next place: town, homes, sanctuary, grounds, station, base, or labyrinth.</p>
           </GuideBlock>
           <GuideBlock title="Consciousness">
             <p>On the ground the thin rainbow bar is The One’s consciousness. It empties when he is hit, and every blow lands a fifth lighter than it would have. An unbroken spire slowly restores it while he stands nearby. At zero he does not die for good. The controls drop off the screen and the world fades to black, while the people around him keep fighting and moving. Star Lord mode then fades in. The controls come back, and only then does he take his star again and ask what happened. The system, the inventory, and his abilities are unchanged.</p>
