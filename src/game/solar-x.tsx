@@ -1757,7 +1757,7 @@ export function SolarXGame() {
           if (audioNow) {
             const onLand = modeNow === "play" && landNow.on;
             const aloft = onLand && !landNow.dropping && landNow.gear === "fly";
-            audioNow.setFly(aloft ? 1 : 0);
+            audioNow.setFly(aloft ? landNow.sonic ? 1 : 0.55 : 0);
             audioNow.setPower(onLand && landNow.powering ? 0.35 + (landNow.energy || 0) * 0.65 : 0);
             const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= 1.15 && landNow.dropT < 4.15;
             const quake = onLand && (landNow.quake || 0) > 0;
@@ -5081,7 +5081,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. Flight crosses water. Standing still over water hovers in place. Walking does not cross water.</p>
+            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>

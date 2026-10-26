@@ -1823,6 +1823,31 @@ function openWalk(land, x, y, flying) {
 	const ry = .12 / rows;
 	return !solid(land, x, y, flying) && !probeSolid(land, x - rx, y, flying) && !probeSolid(land, x + rx, y, flying) && !probeSolid(land, x, y - ry, flying) && !probeSolid(land, x, y + ry, flying);
 }
+function folkNear(land, x, y, pad = 0.58) {
+	const { cols, rows } = metrics(land.zone);
+	for (const folk of folks) {
+		if (!folk || folk.hp <= 0) continue;
+		if (Math.hypot((x - folk.x) * cols, (y - folk.y) * rows) < pad) return folk;
+	}
+	return null;
+}
+function ramFolks(land) {
+	const { cols, rows } = metrics(land.zone);
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
+	const now = land.clock || 0;
+	for (const folk of folks) {
+		if (!folk || folk.hp <= 0) continue;
+		if (Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows) > 0.9) continue;
+		if ((folk.ramAt || 0) > now - 0.42) continue;
+		folk.ramAt = now;
+		const tiles = 8;
+		folk.kx = dc * (tiles / cols * 3.1 + 0.2);
+		folk.ky = dr * (tiles / rows * 3.1 + 0.2);
+		folk.tx = folk.x;
+		folk.ty = folk.y;
+	}
+}
 function indoorZone(zone) {
 	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "bank" || zone === "ark";
 }
@@ -4572,6 +4597,20 @@ function stepFolks(land, dt) {
 			}
 			continue;
 		}
+		if (!land.sonic && folk.hp > 0) {
+			const dx = (folk.x - land.x) * cols;
+			const dy = (folk.y - land.y) * rows;
+			const dist = Math.hypot(dx, dy);
+			if (dist < 0.58 && dist > 0.001) {
+				const need = 0.58 - dist;
+				const ux = dx / dist;
+				const uy = dy / dist;
+				const nx = folk.x + ux * need / cols;
+				const ny = folk.y + uy * need / rows;
+				if (!solid(land, nx, folk.y)) folk.x = nx;
+				if (!solid(land, folk.x, ny)) folk.y = ny;
+			}
+		}
 		if (folk.camp === "vant") {
 			stepVant(folk, land, dt, cols, rows);
 			continue;
@@ -5388,18 +5427,31 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			const wasFly = land.gear === "fly";
 			land.gear = rush >= 2 ? "fly" : "walk";
 			if (!wasFly && land.gear === "fly") land.boom = .4;
+			if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
+			else land.flyTime = 0;
+			const wasSonic = !!land.sonic;
+			land.sonic = land.gear === "fly" && (land.flyTime || 0) >= 3;
+			if (land.sonic && !wasSonic) {
+				land.boom = Math.max(land.boom || 0, .55);
+				land.cone = 2.6;
+				hear(land, "boom");
+			}
+			if (land.sonic) land.cone = Math.max(0, (land.cone || 0) - dt);
+			else land.cone = 0;
 			land.pose = land.gear;
 			const flying = land.gear === "fly" || land.skim;
-			const pace = land.gear === "fly" ? 7.1 : 2.5;
+			const pace = land.gear === "fly" ? land.sonic ? 10.65 : 7.1 : 2.5;
+			const room = (x, y) => openWalk(land, x, y, flying) && (land.sonic || !folkNear(land, x, y));
 			const nx = land.x + ax * pace * dt / cols;
 			const ny = land.y - ay * pace * dt / rows;
-			if (openWalk(land, nx, ny, flying)) {
+			if (room(nx, ny)) {
 				land.x = nx;
 				land.y = ny;
-			} else if (openWalk(land, nx, land.y, flying)) land.x = nx;
-			else if (openWalk(land, land.x, ny, flying)) land.y = ny;
+			} else if (room(nx, land.y)) land.x = nx;
+			else if (room(land.x, ny)) land.y = ny;
 			land.x = Math.min(0.999, Math.max(0.0008, land.x));
 			land.y = Math.min(0.999, Math.max(0.0008, land.y));
+			if (land.sonic) ramFolks(land);
 			land.skim = (land.gear === "fly" || land.skim) && overWater(land, land.x, land.y);
 			if (land.skim) {
 				land.gear = "fly";
@@ -5407,7 +5459,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			}
 			if (land.gear === "walk") stampSand(land, land.x, land.y, land.face, "one", false);
 			land.anim += dt;
-			const stepEvery = land.gear === "fly" ? .12 : .46;
+			const stepEvery = land.sonic ? .08 : land.gear === "fly" ? .12 : .46;
 			if (land.anim >= stepEvery) {
 				land.anim = 0;
 				land.step = (land.step + 1) % 4;
@@ -5418,13 +5470,19 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			door(land);
 		} else if (land.skim || overWater(land, land.x, land.y)) {
 			land.skim = true;
+			land.sonic = false;
+			land.cone = 0;
+			land.flyTime = 0;
 			land.gear = "fly";
 			land.pose = "hover";
-			land.rush = Math.max(5, land.rush || 0);
+			land.rush = Math.min(4.2, Math.max(2.4, land.rush || 2.4));
 			land.step = 0;
 			land.anim = 0;
 		} else {
 			land.skim = false;
+			land.sonic = false;
+			land.cone = 0;
+			land.flyTime = 0;
 			land.rush = 0;
 			land.gear = "walk";
 			land.pose = "walk";
@@ -5432,6 +5490,10 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.anim = 0;
 			door(land);
 		}
+	} else {
+		land.sonic = false;
+		land.cone = 0;
+		land.flyTime = 0;
 	}
 	const here = metrics(land.zone);
 	land.seat = land.med <= 0 && !land.accursed && seatHere(land.zone, Math.floor(land.x * here.cols), Math.floor(land.y * here.rows)) && !broken.has(`${land.place}:sanctuary:seat-arch`);
@@ -6538,10 +6600,12 @@ function backTile(face) {
 }
 function moteKind(mat) {
 	if (mat === "grass" || mat === "moss") return "grass";
-	if (mat === "soil") return "dirt";
+	if (mat === "soil" || mat === "gravel") return "dirt";
 	if (mat === "water") return "water";
 	if (mat === "sand") return "sand";
-	return "";
+	if (mat === "wood") return "wood";
+	if (mat === "stone" || mat === "cut" || mat === "crystal" || mat === "metal" || mat === "deck") return "stone";
+	return "dirt";
 }
 function stepMotes(land, dt) {
 	for (let i = motes.length - 1; i >= 0; i--) {
@@ -6556,28 +6620,31 @@ function stepMotes(land, dt) {
 	const mat = footGround(land.zone, land.x, land.y, land.kit | 0);
 	const kind = moteKind(mat);
 	if (!kind) return;
+	const sonic = !!land.sonic;
 	land.moteT = (land.moteT || 0) + dt;
-	if (land.moteT < 0.04) return;
+	if (land.moteT < (sonic ? 0.02 : 0.04)) return;
 	land.moteT = 0;
 	const { cols, rows } = metrics(land.zone);
 	const b = backTile(land.face);
-	for (let n = 0; n < 3; n++) {
-		const side = (Math.random() - 0.5) * 0.55;
+	const count = sonic ? 8 : 3;
+	for (let n = 0; n < count; n++) {
+		const side = (Math.random() - 0.5) * (sonic ? 0.9 : 0.55);
 		const sx = b.y * side;
 		const sy = -b.x * side;
+		const kick = sonic ? 1.7 : 1;
 		motes.push({
-			x: land.x + (b.x * 0.28 + sx) / cols,
-			y: land.y + (b.y * 0.28 + sy) / rows,
-			vx: (b.x * (0.35 + Math.random() * 0.45) + (Math.random() - 0.5) * 0.2) / cols,
-			vy: (b.y * (0.35 + Math.random() * 0.45) + (Math.random() - 0.5) * 0.2) / rows,
-			life: 0.28 + Math.random() * 0.22,
+			x: land.x + (b.x * (sonic ? 0.42 : 0.28) + sx) / cols,
+			y: land.y + (b.y * (sonic ? 0.42 : 0.28) + sy) / rows,
+			vx: (b.x * (0.35 + Math.random() * 0.45) * kick + (Math.random() - 0.5) * 0.2) / cols,
+			vy: (b.y * (0.35 + Math.random() * 0.45) * kick + (Math.random() - 0.5) * 0.2) / rows,
+			life: (sonic ? 0.48 : 0.28) + Math.random() * (sonic ? 0.36 : 0.22),
 			kind,
-			blue: mat === "moss",
-			size: 0.55 + Math.random() * 0.9,
+			blue: mat === "moss" || mat === "crystal",
+			size: (sonic ? 0.9 : 0.55) + Math.random() * (sonic ? 1.4 : 0.9),
 			blade: Math.random() < 0.55
 		});
 	}
-	if (motes.length > 80) motes.splice(0, motes.length - 80);
+	if (motes.length > (sonic ? 140 : 80)) motes.splice(0, motes.length - (sonic ? 140 : 80));
 }
 function stepPrints(dt) {
 	for (let i = prints.length - 1; i >= 0; i--) {
@@ -6648,6 +6715,17 @@ function drawGroundFx(ctx, aw, ah) {
 			ctx.beginPath();
 			ctx.arc(0.6, 0.4, 0.7 * m.size, 0, Math.PI * 2);
 			ctx.fill();
+		} else if (m.kind === "stone") {
+			ctx.fillStyle = m.blue ? "#d7e4ff" : "#b7b1a6";
+			ctx.beginPath();
+			ctx.moveTo(0, -2.4 * m.size);
+			ctx.lineTo(2.1 * m.size, 1.4 * m.size);
+			ctx.lineTo(-1.8 * m.size, 1.6 * m.size);
+			ctx.closePath();
+			ctx.fill();
+		} else if (m.kind === "wood") {
+			ctx.fillStyle = "#a56a3a";
+			ctx.fillRect(-2.2 * m.size, -0.7 * m.size, 4.4 * m.size, 1.4 * m.size);
 		} else {
 			ctx.fillStyle = m.blade ? "#f0ddb0" : "#c4a56a";
 			ctx.fillRect(-1.1 * m.size, -1.1 * m.size, 2.2 * m.size, 2.2 * m.size);
@@ -6657,16 +6735,17 @@ function drawGroundFx(ctx, aw, ah) {
 }
 function stepWake(land, dt) {
 	for (let i = wake.length - 1; i >= 0; i--) {
-		wake[i].life -= dt * 2.6;
+		wake[i].life -= dt * (wake[i].sonic ? 1.05 : 2.6);
 		if (wake[i].life <= 0) wake.splice(i, 1);
 	}
 	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
 	if (!flying) return;
 	const last = wake[wake.length - 1];
 	if (last && Math.hypot(land.x - last.x, land.y - last.y) > .12) wake.length = 0;
-	if (!last || Math.hypot(land.x - last.x, land.y - last.y) > .018) {
-		wake.push({ x: land.x, y: land.y, life: 1, face: land.face });
-		if (wake.length > 7) wake.shift();
+	const gap = land.sonic ? 0.008 : 0.018;
+	if (!last || Math.hypot(land.x - last.x, land.y - last.y) > gap) {
+		wake.push({ x: land.x, y: land.y, life: land.sonic ? 1.45 : 1, face: land.face, sonic: !!land.sonic });
+		if (wake.length > (land.sonic ? 20 : 7)) wake.shift();
 	}
 }
 function heading(face) {
@@ -6690,15 +6769,55 @@ function drawWake(ctx, land, aw, ah, height) {
 	const aspect = trailFx.naturalHeight / Math.max(1, trailFx.naturalWidth);
 	ctx.save();
 	for (const p of wake) {
-		const w = height * (.72 + .28 * p.life);
-		const h = w * aspect;
+		const stretch = p.sonic ? 1.85 : 1;
+		const w = height * (.72 + .28 * p.life) * stretch;
+		const h = w * aspect * (p.sonic ? 0.72 : 1);
 		ctx.save();
-		ctx.globalAlpha = .22 * p.life;
+		ctx.globalAlpha = (p.sonic ? 0.5 : 0.22) * p.life;
 		ctx.translate(p.x * aw, p.y * ah - height * .42);
 		ctx.rotate(heading(p.face));
 		ctx.drawImage(trailFx, -w * .96, -h / 2, w, h);
+		if (p.sonic) {
+			ctx.globalAlpha = 0.55 * p.life;
+			ctx.fillStyle = "#ffffff";
+			ctx.fillRect(-w, -2.2, w * 0.92, 4.4);
+		}
 		ctx.restore();
 	}
+	ctx.restore();
+}
+function drawSonicCone(ctx, land, aw, ah, height) {
+	const left = land.cone || 0;
+	if (left <= 0 || land.dropping) return;
+	const fade = Math.min(1, left / 0.5);
+	const x = land.x * aw;
+	const y = land.y * ah - height * 0.46;
+	const len = height * 1.55;
+	const half = height * 0.78;
+	ctx.save();
+	ctx.globalAlpha = fade;
+	ctx.translate(x, y);
+	ctx.rotate(heading(land.face));
+	const veil = ctx.createLinearGradient(-len, 0, height * 0.2, 0);
+	veil.addColorStop(0, "rgba(255,255,255,0)");
+	veil.addColorStop(0.45, "rgba(214,236,255,0.22)");
+	veil.addColorStop(1, "rgba(255,255,255,0.78)");
+	ctx.fillStyle = veil;
+	ctx.beginPath();
+	ctx.moveTo(height * 0.22, 0);
+	ctx.lineTo(-len, -half);
+	ctx.lineTo(-len * 0.62, 0);
+	ctx.lineTo(-len, half);
+	ctx.closePath();
+	ctx.fill();
+	ctx.strokeStyle = "rgba(255,255,255,0.92)";
+	ctx.lineWidth = Math.max(2, height * 0.012);
+	ctx.beginPath();
+	ctx.moveTo(height * 0.22, 0);
+	ctx.lineTo(-len, -half);
+	ctx.moveTo(height * 0.22, 0);
+	ctx.lineTo(-len, half);
+	ctx.stroke();
 	ctx.restore();
 }
 function drawBoom(ctx, x, y, face, height, age) {
@@ -8070,6 +8189,7 @@ export function renderLand(ctx, w, h, land) {
 		const hy = feetY + oy;
 		const bodyW = spanOf(pose.img, height);
 		drawWake(ctx, land, aw, ah, height);
+		drawSonicCone(ctx, land, aw, ah, height);
 		if (land.powering && land.powerStill) {
 			drawAura(ctx, hx, hy - lift - height * .46, height, land.clock || 0, land.energy || 0);
 			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone);
@@ -8659,68 +8779,7 @@ function stampPlate(g, plate, kit, zone, w, h) {
 	g.fillRect(0, 0, w, h);
 	g.restore();
 }
-function paintLanding(g, kit, cols, rows, grid) {
-	const look = LANDING_LOOK[kit] || LANDING_LOOK[0];
-	const cells = [];
-	for (let r = 0; r < rows; r++) {
-		for (let c = 0; c < cols; c++) {
-			const ch = grid[r]?.[c];
-			if (ch === "T" || ch === "S" || ch === "X") cells.push({ c, r, ch });
-		}
-	}
-	if (!cells.length) return;
-	g.save();
-	const tops = cells.filter((cell) => cell.ch === "T");
-	if (tops.length) {
-		const cx = (tops.reduce((s, cell) => s + cell.c, 0) / tops.length + 0.5) * TILE;
-		const cy = (tops.reduce((s, cell) => s + cell.r, 0) / tops.length + 0.5) * TILE;
-		if (look.kind === "pad") {
-			g.strokeStyle = look.line;
-			g.lineWidth = 4;
-			g.beginPath();
-			g.arc(cx, cy, 34, 0, Math.PI * 2);
-			g.stroke();
-			g.strokeStyle = look.glow;
-			g.lineWidth = 6;
-			g.beginPath();
-			g.arc(cx, cy, 22, 0, Math.PI * 2);
-			g.stroke();
-			const glow = g.createRadialGradient(cx, cy, 2, cx, cy, 16);
-			glow.addColorStop(0, "#ffffff");
-			glow.addColorStop(1, look.glow);
-			g.fillStyle = glow;
-			g.beginPath();
-			g.arc(cx, cy, 10, 0, Math.PI * 2);
-			g.fill();
-			for (const [dx, dy] of [[-78, -18], [78, -18], [-78, 18], [78, 18]]) {
-				g.fillStyle = look.glow;
-				g.beginPath();
-				g.arc(cx + dx, cy + dy, 4, 0, Math.PI * 2);
-				g.fill();
-			}
-		} else {
-			g.fillStyle = look.glow;
-			g.beginPath();
-			g.arc(cx, cy, 16, 0, Math.PI * 2);
-			g.fill();
-			g.fillStyle = look.line;
-			g.beginPath();
-			g.arc(cx, cy, 7, 0, Math.PI * 2);
-			g.fill();
-			if (kit === 0) {
-				g.strokeStyle = look.glow;
-				g.lineWidth = 3;
-				for (let i = 0; i < 16; i++) {
-					const a = i / 16 * Math.PI * 2;
-					g.beginPath();
-					g.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
-					g.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30);
-					g.stroke();
-				}
-			}
-		}
-	}
-	g.restore();
+function paintLanding(_g, _kit, _cols, _rows, _grid) {
 }
 function paintDeck(kit, zone, cols, rows, grid) {
 	if (zone === "bridge") return paintBridge(kit, cols, rows, grid);
@@ -9000,7 +9059,7 @@ function paintRoute(kit, zone, cols, rows, grid) {
 			g.restore();
 		}
 	}
-	for (let r = 0; r < rows; r++) {
+	if (!got) for (let r = 0; r < rows; r++) {
 		const row = grid[r] || "";
 		for (let c = 0; c < cols; c++) {
 			const ch = row[c] || "#";
@@ -9020,21 +9079,11 @@ function paintRoute(kit, zone, cols, rows, grid) {
 				g.fillRect(x, y, TILE, TILE);
 				g.fillStyle = zone === "ark" ? "rgba(232,197,106,0.45)" : "rgba(255,255,255,0.07)";
 				g.fillRect(x + 3, y + 3, TILE - 6, 5);
-			} else if (ch === "w") {
+			} else if (ch === "w" && !got) {
 				const waterHue = (200 + ((hue % 28) - 14) + 360) % 360;
-				g.fillStyle = `hsl(${waterHue} 48% 38%)`;
+				g.fillStyle = `hsl(${waterHue} 42% 32%)`;
 				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = `hsl(${waterHue} 42% 28%)`;
-				g.fillRect(x, y + TILE * 0.55, TILE, TILE * 0.45);
-				g.fillStyle = "rgba(255,255,255,0.35)";
-				g.fillRect(x + 4, y + TILE * 0.32, TILE - 8, 3);
-				if ((c + r) % 2 === 0) {
-					g.fillStyle = `hsl(${(waterHue + 40) % 360} 36% 30%)`;
-					g.beginPath();
-					g.ellipse(x + TILE * 0.58, y + TILE * 0.46, 8, 4.5, 0, 0, Math.PI * 2);
-					g.fill();
-				}
-			} else if (ch === "p" && (!got || zone === "side")) {
+			} else if (ch === "p" && !got) {
 				g.fillStyle = zone === "tech" ? "#c5ced8" : road.base;
 				g.fillRect(x, y, TILE, TILE);
 			} else if (!got) {
@@ -9043,24 +9092,157 @@ function paintRoute(kit, zone, cols, rows, grid) {
 				g.fillRect(x, y, TILE, TILE);
 				g.fillStyle = `hsl(${(hue + 140) % 360} 28% ${18 + (shift % 3)}%)`;
 				g.fillRect(x, y + TILE * 0.72, TILE, TILE * 0.28);
-				if ((c * 5 + r * 7) % 9 === 0) {
-					g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4", "#c8d4ff"][(c + r) % 5];
-					g.beginPath();
-					g.arc(x + TILE * 0.62, y + TILE * 0.4, 3.4, 0, Math.PI * 2);
-					g.fill();
-				}
-			} else if ((c * 5 + r * 7) % 13 === 0 && ch !== ".") {
-				g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4"][(c + r) % 4];
-				g.beginPath();
-				g.arc(x + TILE * 0.55, y + TILE * 0.48, 3.2, 0, Math.PI * 2);
-				g.fill();
 			}
 		}
 	}
 	groundCache.set(key, cnv);
 	return cnv;
 }
+function paintMaster(kit, zone) {
+	const file = {
+		scenic: "scenic", side: "side", tech: "tech", road: "road", lane: "farm",
+		bank: "bank", ark: "ark", vista: "vista", pad: "pad", town: "town",
+		homes: "homes", sanctuary: "sanctuary", grounds: "grounds", fields: "fields",
+		meadow: "meadow", beach: "beach", temple: "temple", station: "station",
+		yard: "station", base: "base", cave: "cave"
+	}[zone];
+	if (!file) return undefined;
+	const art = pic(`/land/paint/${file}.jpg?v=paint2`);
+	if (!art.complete) return null;
+	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
+	const { cols, rows } = metrics(zone);
+	const key = `paint2:${zone}:${cols}x${rows}`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return undefined;
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	g.drawImage(art, 0, 0, w, h);
+	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
+	if (zone !== "ark" && zone !== "bank") {
+		g.save();
+		g.globalCompositeOperation = "color";
+		g.globalAlpha = 0.1;
+		g.fillStyle = `hsl(${hue} 46% 46%)`;
+		g.fillRect(0, 0, w, h);
+		g.restore();
+	}
+	groundCache.set(key, cnv);
+	return cnv;
+}
+function styleOf(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	if (n === 1) return 1;
+	if (n === 2 || n === 5) return 2;
+	if (n === 4) return 4;
+	if (n === 3 || n === 6) return 6;
+	if (n === 7 || n === 8) return 8;
+	if (n === 0) return 0;
+	const hue = ((peopleById(n).hue % 360) + 360) % 360;
+	if (hue < 25) return 4;
+	if (hue < 45) return 2;
+	if (hue < 90) return 6;
+	if (hue < 150) return 0;
+	if (hue < 210) return 8;
+	if (hue < 250) return 1;
+	return 0;
+}
+function stampRepeat(g, img, w, h, period) {
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	for (let y = 0; y < h; y += period) {
+		for (let x = 0; x < w; x += period) g.drawImage(img, x, y, period, period);
+	}
+}
+function cellMask(cols, rows, grid, take, w, h, blur) {
+	const mask = document.createElement("canvas");
+	mask.width = w;
+	mask.height = h;
+	const mg = mask.getContext("2d");
+	if (!mg) return mask;
+	mg.fillStyle = "#fff";
+	for (let r = 0; r < rows; r++) {
+		const row = grid[r] || "";
+		for (let c = 0; c < cols; c++) {
+			if (take(row[c] || "#")) mg.fillRect(c * TILE, r * TILE, TILE, TILE);
+		}
+	}
+	if (!blur) return mask;
+	const soft = document.createElement("canvas");
+	soft.width = w;
+	soft.height = h;
+	const sg = soft.getContext("2d");
+	if (!sg) return mask;
+	sg.filter = `blur(${blur}px)`;
+	sg.drawImage(mask, 0, 0);
+	return soft;
+}
+function layMasked(g, tex, mask, w, h, period) {
+	const layer = document.createElement("canvas");
+	layer.width = w;
+	layer.height = h;
+	const lg = layer.getContext("2d");
+	if (!lg) return;
+	stampRepeat(lg, tex, w, h, period);
+	lg.globalCompositeOperation = "destination-in";
+	lg.filter = "none";
+	lg.drawImage(mask, 0, 0);
+	g.drawImage(layer, 0, 0);
+}
+function paintFromTiles(kit, zone) {
+	const style = styleOf(kit);
+	const grass = pic(`/land/tiles/${style}/grass.jpg?v=tile1`);
+	const path = pic(`/land/tiles/${style}/path.jpg?v=tile1`);
+	const water = pic(`/land/tiles/${style}/water.jpg?v=tile1`);
+	const floor = pic(`/land/tiles/floor.jpg?v=tile1`);
+	const rock = pic(`/land/tiles/2/path.jpg?v=tile1`);
+	const pending = [grass, path, water, floor, rock].some((img) => !img.complete);
+	if (pending) return null;
+	if (!(grass.naturalWidth > 8 && path.naturalWidth > 8 && water.naturalWidth > 8 && rock.naturalWidth > 8) || typeof document === "undefined") return undefined;
+	const { cols, rows, grid } = metrics(zone);
+	const key = `tile1:${style}:${kit}:${zone}:${cols}x${rows}`;
+	const cached = groundCache.get(key);
+	if (cached) return cached;
+	const w = cols * TILE;
+	const h = rows * TILE;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = h;
+	const g = cnv.getContext("2d");
+	if (!g) return undefined;
+	const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bank" || zone === "ark" || zone === "maze" || zone === "bridge" || zone === "depot";
+	const period = TILE * 3;
+	const base = indoor && floor.naturalWidth > 8 ? floor : grass;
+	stampRepeat(g, base, w, h, period);
+	const sky = cellMask(cols, rows, grid, (ch) => ch === "H", w, h, 0);
+	g.save();
+	g.globalCompositeOperation = "destination-out";
+	g.drawImage(sky, 0, 0);
+	g.restore();
+	const walkStone = (ch) => ch === "p" || ch === "T" || ch === "S" || ch === "X";
+	layMasked(g, path, cellMask(cols, rows, grid, walkStone, w, h, 10), w, h, period);
+	layMasked(g, water, cellMask(cols, rows, grid, (ch) => ch === "w", w, h, 10), w, h, period);
+	layMasked(g, rock, cellMask(cols, rows, grid, (ch) => ch === "#", w, h, 0), w, h, period);
+	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
+	const baseHue = { 0: 110, 1: 205, 2: 24, 4: 12, 6: 46, 8: 222 }[style] ?? 110;
+	let turn = hue - baseHue;
+	if (turn > 180) turn -= 360;
+	if (turn < -180) turn += 360;
+	if (Math.abs(turn) > 18) recolorCanvas(g, w, h, turn);
+	groundCache.set(key, cnv);
+	return cnv;
+}
 function paintGround(kit: number, zone: Zone) {
+  const tiled = paintFromTiles(kit, zone);
+  if (tiled !== undefined) return tiled;
+  const painted = paintMaster(kit, zone);
+  if (painted !== undefined) return painted;
   const { cols, rows, grid } = metrics(zone);
   if (zone === "scenic" || zone === "side" || zone === "tech" || zone === "road" || zone === "lane" || zone === "bank" || zone === "ark" || zone === "vista") return paintRoute(kit, zone, cols, rows, grid);
   if (zone === "maze") return paintMaze(kit, cols, rows, grid);
