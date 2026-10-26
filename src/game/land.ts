@@ -5040,6 +5040,49 @@ function stepLunge(land, dt) {
 	land.x = Math.min(0.999, Math.max(0.0008, land.x));
 	land.y = Math.min(0.999, Math.max(0.0008, land.y));
 }
+function tapArt(land) {
+	land.strike = false;
+	land.stance = 0;
+	land.attackT = 0;
+	land.charging = false;
+	const art = land.art || "push";
+	const rank = energyRank(land.energy);
+	if (art === "push") {
+		land.fireBeam = false;
+		land.iceBeam = false;
+		land.firing = .24;
+		land.beamLen = .045 * rank.range;
+		land.hitDmg = Math.round(4 * rank.dmg);
+		land.pushTap = true;
+		land.beamTravel = 0;
+		land.swing += 1;
+		hear(land, "push");
+	} else if (art === "fire") {
+		land.fireBeam = false;
+		land.iceBeam = false;
+		land.pushTap = false;
+		land.hitDmg = Math.round(7 * rank.dmg);
+		launchBall(land, "fire");
+		land.ball *= rank.range;
+		hear(land, "fire");
+	} else if (art === "ice") {
+		land.fireBeam = false;
+		land.iceBeam = false;
+		land.pushTap = false;
+		land.hitDmg = Math.round(7 * rank.dmg);
+		launchBall(land, "ice");
+		land.ball *= rank.range;
+		hear(land, "ice");
+	} else {
+		land.fireBeam = false;
+		land.iceBeam = false;
+		land.pushTap = false;
+		land.hitDmg = Math.round(dmg() * rank.dmg);
+		launchBall(land);
+		land.ball *= rank.range;
+		hear(land, "ki");
+	}
+}
 function holster(land, keepCharge) {
 	land.firing = 0;
 	land.fireBeam = false;
@@ -5236,6 +5279,42 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.dropT += dt;
 			if (land.dropT >= 4.15) land.dropping = false;
 		}
+	} else if (land.gear === "fly" && land.pose !== "hover") {
+		if (attack) {
+			if (!land.airTap && land.jab <= 0 && !(land.firing > 0)) {
+				land.airTap = true;
+				tapArt(land);
+			}
+		} else land.airTap = false;
+		if (melee) {
+			if (!land.airPunch && land.jab <= 0) {
+				land.airPunch = true;
+				startPunch(land);
+			}
+		} else land.airPunch = false;
+		land.attackT = 0;
+		land.charging = false;
+		land.meleeT = 0;
+		land.winding = false;
+		if (energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0) {
+			land.strike = false;
+			land.charge = Math.min(12, land.charge + dt);
+			if (land.charge >= TAP) {
+				land.powering = true;
+				land.powerHeld = (land.powerHeld || 0) + dt;
+				const before = land.energy || 0;
+				land.energy = Math.min(1, before + dt / 10);
+				if (before < 1 && land.energy >= 1) land.energyFilled = true;
+			}
+			land.powerStill = false;
+		} else if (land.charge > 0) {
+			land.powering = false;
+			land.powerStill = false;
+			land.powerHeld = 0;
+			land.charge = 0;
+			land.energyFilled = false;
+		}
+		moving = true;
 	} else if (land.firing > 0 || land.shot > 0) moving = false;
 	else if (attack && land.jab <= 0 && (land.stance <= 0 || (land.art || "push") === "fire")) {
 		land.strike = false;
@@ -6754,6 +6833,9 @@ function heading(face) {
 var boomFx = null;
 var ringFx = null;
 var trailFx = null;
+var coneFx = null;
+var vaporFx = null;
+var shockFx = null;
 function fxArt() {
 	if (boomFx) return;
 	boomFx = new Image();
@@ -6762,6 +6844,12 @@ function fxArt() {
 	ringFx.src = "/land/fx/ring.png?v=fx2";
 	trailFx = new Image();
 	trailFx.src = "/land/fx/trail.png?v=fx2";
+	coneFx = new Image();
+	coneFx.src = "/land/fx/cone.png?v=sonic1";
+	vaporFx = new Image();
+	vaporFx.src = "/land/fx/vapor.png?v=sonic1";
+	shockFx = new Image();
+	shockFx.src = "/land/fx/shock.png?v=sonic1";
 }
 function drawWake(ctx, land, aw, ah, height) {
 	fxArt();
@@ -6773,14 +6861,16 @@ function drawWake(ctx, land, aw, ah, height) {
 		const w = height * (.72 + .28 * p.life) * stretch;
 		const h = w * aspect * (p.sonic ? 0.72 : 1);
 		ctx.save();
-		ctx.globalAlpha = (p.sonic ? 0.5 : 0.22) * p.life;
+		ctx.globalAlpha = (p.sonic ? 0.62 : 0.22) * p.life;
 		ctx.translate(p.x * aw, p.y * ah - height * .42);
 		ctx.rotate(heading(p.face));
-		ctx.drawImage(trailFx, -w * .96, -h / 2, w, h);
-		if (p.sonic) {
-			ctx.globalAlpha = 0.55 * p.life;
-			ctx.fillStyle = "#ffffff";
-			ctx.fillRect(-w, -2.2, w * 0.92, 4.4);
+		if (p.sonic && ready(vaporFx)) {
+			const vw = height * (2.8 + 0.5 * p.life);
+			const vh = height * (0.55 + 0.22 * p.life);
+			ctx.globalCompositeOperation = "lighter";
+			ctx.drawImage(vaporFx, -vw * 0.98, -vh / 2, vw, vh);
+		} else {
+			ctx.drawImage(trailFx, -w * .96, -h / 2, w, h);
 		}
 		ctx.restore();
 	}
@@ -6789,35 +6879,29 @@ function drawWake(ctx, land, aw, ah, height) {
 function drawSonicCone(ctx, land, aw, ah, height) {
 	const left = land.cone || 0;
 	if (left <= 0 || land.dropping) return;
-	const fade = Math.min(1, left / 0.5);
+	fxArt();
+	const fade = Math.min(1, left / 0.55);
+	const age = 1 - Math.min(1, left / 2.6);
 	const x = land.x * aw;
 	const y = land.y * ah - height * 0.46;
-	const len = height * 1.55;
-	const half = height * 0.78;
 	ctx.save();
-	ctx.globalAlpha = fade;
 	ctx.translate(x, y);
 	ctx.rotate(heading(land.face));
-	const veil = ctx.createLinearGradient(-len, 0, height * 0.2, 0);
-	veil.addColorStop(0, "rgba(255,255,255,0)");
-	veil.addColorStop(0.45, "rgba(214,236,255,0.22)");
-	veil.addColorStop(1, "rgba(255,255,255,0.78)");
-	ctx.fillStyle = veil;
-	ctx.beginPath();
-	ctx.moveTo(height * 0.22, 0);
-	ctx.lineTo(-len, -half);
-	ctx.lineTo(-len * 0.62, 0);
-	ctx.lineTo(-len, half);
-	ctx.closePath();
-	ctx.fill();
-	ctx.strokeStyle = "rgba(255,255,255,0.92)";
-	ctx.lineWidth = Math.max(2, height * 0.012);
-	ctx.beginPath();
-	ctx.moveTo(height * 0.22, 0);
-	ctx.lineTo(-len, -half);
-	ctx.moveTo(height * 0.22, 0);
-	ctx.lineTo(-len, half);
-	ctx.stroke();
+	ctx.globalCompositeOperation = "lighter";
+	if (ready(coneFx)) {
+		const w = height * 3.15;
+		const h = height * 1.72;
+		ctx.globalAlpha = 0.92 * fade;
+		ctx.drawImage(coneFx, -w * 0.9, -h / 2, w, h);
+		ctx.globalAlpha = 0.34 * fade;
+		ctx.drawImage(coneFx, -w * 1.08, -h * 0.7, w * 1.2, h * 1.35);
+	}
+	if (ready(shockFx)) {
+		const s = height * (1.15 + age * 2.8);
+		const sh = s * (shockFx.naturalHeight / Math.max(1, shockFx.naturalWidth));
+		ctx.globalAlpha = 0.62 * (1 - age) * fade;
+		ctx.drawImage(shockFx, -s * 0.22, -sh / 2, s, sh);
+	}
 	ctx.restore();
 }
 function drawBoom(ctx, x, y, face, height, age) {
@@ -9107,11 +9191,15 @@ function paintMaster(kit, zone) {
 		yard: "station", base: "base", cave: "cave"
 	}[zone];
 	if (!file) return undefined;
-	const art = pic(`/land/paint/${file}.jpg?v=paint2`);
+	const style = styleOf(kit);
+	const styled = pic(`/land/paint/${style}/${file}.jpg?v=paint3`);
+	const plain = pic(`/land/paint/${file}.jpg?v=paint3`);
+	const art = styled.complete && styled.naturalWidth > 8 ? styled : plain;
 	if (!art.complete) return null;
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
-	const key = `paint2:${zone}:${cols}x${rows}`;
+	const own = art === styled;
+	const key = `paint3:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	const w = cols * TILE;
@@ -9124,17 +9212,48 @@ function paintMaster(kit, zone) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.drawImage(art, 0, 0, w, h);
-	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
-	if (zone !== "ark" && zone !== "bank") {
-		g.save();
-		g.globalCompositeOperation = "color";
-		g.globalAlpha = 0.1;
-		g.fillStyle = `hsl(${hue} 46% 46%)`;
-		g.fillRect(0, 0, w, h);
-		g.restore();
-	}
+	if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
 	groundCache.set(key, cnv);
 	return cnv;
+}
+function styleHue(style) {
+	return { 0: 118, 1: 205, 2: 28, 4: 8, 6: 42, 8: 232 }[style] ?? 118;
+}
+function gradeFoliage(g, w, h, target) {
+	const img = g.getImageData(0, 0, w, h);
+	const d = img.data;
+	const th = ((target % 360) + 360) % 360 / 360;
+	for (let i = 0; i < d.length; i += 4) {
+		const r = d[i] / 255;
+		const gv = d[i + 1] / 255;
+		const b = d[i + 2] / 255;
+		const max = Math.max(r, gv, b);
+		const min = Math.min(r, gv, b);
+		const sat = max - min;
+		if (sat < 0.12 || gv < r || gv < b) continue;
+		let h = 0;
+		if (max === gv) h = ((b - r) / (sat || 1) + 2) / 6;
+		else if (max === r) h = ((gv - b) / (sat || 1)) / 6;
+		else h = ((r - gv) / (sat || 1) + 4) / 6;
+		if (h < 0) h += 1;
+		const next = h * 0.22 + th * 0.78;
+		const v = max;
+		const c = v * sat;
+		const x = c * (1 - Math.abs((next * 6) % 2 - 1));
+		const m = v - c;
+		let rr = 0, gg = 0, bb = 0;
+		const hp = next * 6;
+		if (hp < 1) { rr = c; gg = x; }
+		else if (hp < 2) { rr = x; gg = c; }
+		else if (hp < 3) { gg = c; bb = x; }
+		else if (hp < 4) { gg = x; bb = c; }
+		else if (hp < 5) { rr = x; bb = c; }
+		else { rr = c; bb = x; }
+		d[i] = Math.round((rr + m) * 255);
+		d[i + 1] = Math.round((gg + m) * 255);
+		d[i + 2] = Math.round((bb + m) * 255);
+	}
+	g.putImageData(img, 0, 0);
 }
 function styleOf(kit) {
 	const n = ((kit % 64) + 64) % 64;
@@ -9239,8 +9358,6 @@ function paintFromTiles(kit, zone) {
 	return cnv;
 }
 function paintGround(kit: number, zone: Zone) {
-  const tiled = paintFromTiles(kit, zone);
-  if (tiled !== undefined) return tiled;
   const painted = paintMaster(kit, zone);
   if (painted !== undefined) return painted;
   const { cols, rows, grid } = metrics(zone);

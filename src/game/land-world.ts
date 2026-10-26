@@ -559,11 +559,6 @@ fillRect(SCENIC, 20, 2, 4, 3, "w");
 fillRect(SCENIC, 24, 13, 3, 3, "w");
 
 const SIDE = blank(22, 36);
-for (let r = 0; r < 20; r++) {
-  const row = SIDE[r].split("");
-  for (let c = 0; c < row.length; c++) if (c < 8 || c > 15) row[c] = "H";
-  SIDE[r] = row.join("");
-}
 fillRect(SIDE, 0, 9, 4, 36, "p");
 fillRect(SIDE, 26, 2, 5, 3, "w");
 fillRect(SIDE, 30, 15, 5, 3, "w");

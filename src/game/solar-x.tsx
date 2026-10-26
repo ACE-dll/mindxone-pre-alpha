@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyScars, armLandArt, beginLand, beginLandClip, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, nextSanctArt, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, renderLandClip, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLandClip, takeLoot } from "./land";
+import { ICE_YEARS, adoptClimate, answerDuel, applyScars, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, nextSanctArt, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -318,7 +318,6 @@ export function SolarXGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const simRef = useRef<Sim | null>(null);
-  const previewMark = useRef(0);
   const threatHold = useRef(0);
   const modeRef = useRef<Mode>("menu");
   const riteRef = useRef(false);
@@ -1448,7 +1447,6 @@ export function SolarXGame() {
   useEffect(() => {
     const sim = previewSim();
     simRef.current = sim;
-    previewMark.current = sim.time;
     const score = ensureAudio();
     score.startScore(true);
     const kickScore = () => {
@@ -2062,13 +2060,8 @@ export function SolarXGame() {
             absorbDownRef.current = false;
             joyRef.current = { ax: 0, ay: 0 };
           }
-        } else if (modeNow === "menu" && landClipActive()) {
-          if (!stepLandClip(frameDt)) {
-            endLandClip();
-            const next = previewSim();
-            previewMark.current = next.time;
-            simRef.current = next;
-          }
+        } else if (modeNow === "menu") {
+          if (landClipActive()) endLandClip();
           accRef.current = 0;
         } else {
         accRef.current += frameDt;
@@ -2083,17 +2076,7 @@ export function SolarXGame() {
             b.py = b.y;
           }
           let input: Input;
-          if (modeNow === "menu") {
-            const spin = sim.time * 0.45;
-            input = {
-              ax: Math.cos(spin) * 0.72,
-              ay: Math.sin(spin * 0.8) * 0.62,
-              releaseEdge: false,
-              absorbEdge: Math.random() < 0.008,
-              flareEdge: false,
-              pick: null,
-            };
-          } else if (modeNow === "play" && (riteRef.current || wakeRef.current || veilRef.current.on)) {
+          if (modeNow === "play" && (riteRef.current || wakeRef.current || veilRef.current.on)) {
             input = { ax: 0, ay: 0, releaseEdge: false, absorbEdge: false, flareEdge: false, pick: null };
           } else if (modeNow === "play") {
             const axes = readAxes();
@@ -2115,10 +2098,6 @@ export function SolarXGame() {
           sim.viewH = h;
           const events = stepSim(sim, STEP, input);
           if (modeNow === "play") onEvents(events);
-          if (modeNow === "menu" && (sim.over || sim.ending || sim.time - previewMark.current > 3.4)) {
-            beginLandClip();
-            break;
-          }
           accRef.current -= STEP;
           steps++;
           edgeLeft = false;
@@ -2214,8 +2193,9 @@ export function SolarXGame() {
       if (w > 2 && h > 2) {
         try {
         const live = simRef.current ?? sim;
-        if (modeNow === "menu" && landClipActive()) {
-          renderLandClip(ctx, w, h);
+        if (modeNow === "menu") {
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, w, h);
         } else if (landRef.current.on && modeNow !== "menu") {
           renderLand(ctx, w, h, landRef.current);
         } else if (modeNow === "paused") {
@@ -3350,6 +3330,19 @@ export function SolarXGame() {
           )}
         </div>
       )}
+
+      {mode === "menu" ? (
+        <video
+          className="pointer-events-none absolute inset-0 h-full w-full bg-black object-cover"
+          src="/ui/launch-hole.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden
+        />
+      ) : null}
 
       {mode === "menu" && (
         <div className={"safe-pad absolute inset-x-0 bottom-0 " + (phoneSide ? "" : "max-h-full overflow-y-auto")}>
