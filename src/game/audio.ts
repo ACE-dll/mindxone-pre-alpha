@@ -14,6 +14,11 @@ export class AudioEngine {
   private rumbleGain: GainNode | null = null;
   private rumbleSources: AudioScheduledSourceNode[] = [];
   private rumbleOn = false;
+  private jetLevel = 0;
+  private jetOn = false;
+  private jetStop = 0;
+  private jetGain: GainNode | null = null;
+  private jetSources: AudioScheduledSourceNode[] = [];
   private flyGain: GainNode | null = null;
   private flySources: AudioScheduledSourceNode[] = [];
   private powerLevel = 0;
@@ -1504,7 +1509,7 @@ export class AudioEngine {
     this.ringBed(gain, sources, 1.8);
   }
 
-  rumble(power: number, loud = false) {
+  rumble(power: number, loud: boolean | "land" = false) {
     const amount = Math.max(0, Math.min(1, power));
     if (amount <= 0.02) {
       this.stopRumble();
@@ -1512,7 +1517,8 @@ export class AudioEngine {
     }
     this.startRumble();
     if (this.rumbleGain && this.ctx) {
-      this.rumbleGain.gain.setTargetAtTime(amount * (loud ? 0.62 : 0.2), this.ctx.currentTime, 0.06);
+      const scale = loud === "land" ? 1.05 : loud ? 0.62 : 0.2;
+      this.rumbleGain.gain.setTargetAtTime(amount * scale, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -1573,6 +1579,90 @@ export class AudioEngine {
     const sources = this.rumbleSources;
     this.rumbleGain = null;
     this.rumbleSources = [];
+    this.hushBed(gain, sources);
+  }
+
+  jet(level: number) {
+    const next = Math.max(0, Math.min(1, level));
+    this.jetLevel = next;
+    if (next > 0.02) {
+      if (this.jetStop) {
+        window.clearTimeout(this.jetStop);
+        this.jetStop = 0;
+      }
+      this.startJet();
+    }
+    if (this.jetGain && this.ctx) {
+      this.jetGain.gain.setTargetAtTime(Math.max(0.0001, next * 0.78), this.ctx.currentTime, 0.08);
+    }
+    if (next <= 0.02 && this.jetOn) {
+      if (this.jetStop) window.clearTimeout(this.jetStop);
+      this.jetStop = window.setTimeout(() => {
+        this.jetStop = 0;
+        if (this.jetLevel <= 0.02) this.stopJet();
+      }, 180);
+    }
+  }
+
+  private startJet() {
+    if (this.jetOn || this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.noise) return;
+    this.jetOn = true;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.connect(this.sfx);
+    const sources: AudioScheduledSourceNode[] = [];
+    const roar = ctx.createBufferSource();
+    const hp = ctx.createBiquadFilter();
+    const bp = ctx.createBiquadFilter();
+    roar.buffer = this.noise;
+    roar.loop = true;
+    hp.type = "highpass";
+    hp.frequency.value = 280;
+    bp.type = "bandpass";
+    bp.frequency.value = 1400;
+    bp.Q.value = 0.45;
+    roar.connect(hp);
+    hp.connect(bp);
+    bp.connect(gain);
+    roar.start();
+    sources.push(roar);
+    const howl = ctx.createOscillator();
+    const howlGain = ctx.createGain();
+    howl.type = "sawtooth";
+    howl.frequency.value = 186;
+    howlGain.gain.value = 0.08;
+    const howlLp = ctx.createBiquadFilter();
+    howlLp.type = "lowpass";
+    howlLp.frequency.value = 520;
+    howl.connect(howlLp);
+    howlLp.connect(howlGain);
+    howlGain.connect(gain);
+    howl.start();
+    sources.push(howl);
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = "sine";
+    body.frequency.value = 62;
+    bodyGain.gain.value = 0.22;
+    body.connect(bodyGain);
+    bodyGain.connect(gain);
+    body.start();
+    sources.push(body);
+    this.jetGain = gain;
+    this.jetSources = sources;
+  }
+
+  private stopJet() {
+    if (!this.jetOn && !this.jetGain) return;
+    this.jetOn = false;
+    const gain = this.jetGain;
+    const sources = this.jetSources;
+    this.jetGain = null;
+    this.jetSources = [];
     this.hushBed(gain, sources);
   }
 

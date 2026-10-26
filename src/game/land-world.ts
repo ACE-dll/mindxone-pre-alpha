@@ -93,12 +93,12 @@ const PAD = `
 #gggggggggggggggppppggggggggggggggg#
 #gggggggggggggggppppggggggggggggggg#
 #gggggggggggggggppppggggggggggggggg#
-#ggggggggggggggXSSSSXgggggggggggggg#
-#ggggggggggggggXXTTXXgggggggggggggg#
-#ggggggggggggggXXTTXXgggggggggggggg#
-#ggggggggggggggXSSSSXgggggggggggggg#
-#gggggggggggggggppppggggggggggggggg#
-#gggggggggggggggppppggggggggggggggg#
+#ggggggggggggXXXSSSSXXXgggggggggggg#
+#ggggggggggggXXXTTTTXXXgggggggggggg#
+#ggggggggggggXXXTTTTXXXgggggggggggg#
+#ggggggggggggXXXSSSSXXXgggggggggggg#
+#ggggggggggggXXXSSSSXXXgggggggggggg#
+#ggggggggggggXXXSSSSXXXgggggggggggg#
 #gggggggggggggggppppggggggggggggggg#
 #gggggggggggggggppppggggggggggggggg#
 #gggppppppppppppppppppppppppppppggg#
@@ -1249,9 +1249,9 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "pad") {
     if (hit("pad", c, r, 16, 19, 0)) return { zone: "side", c: 10, r: 34, door: 0 };
     if (hit("pad", c, r, 16, 19, 21)) return { zone: "tech", c: 11, r: 1, door: 0 };
-    if (hit("pad", c, r, 18, 18, 7)) return { zone: "ark", c: 10, r: 12, door: 0 };
+    if (hit("pad", c, r, 17, 18, 9)) return { zone: "ark", c: 10, r: 12, door: 0 };
   } else if (zone === "ark") {
-    if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 16, door: 0 };
+    if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 20, door: 0 };
   } else if (zone === "tech") {
     if (r === 0 && c >= 10 && c <= 13) return { zone: "pad", ...arrive("pad", 17, 21, "s"), door: 0 };
     if (r === 27 && c >= 10 && c <= 13) return { zone: "station", c: 34, r: 2, door: 0 };
@@ -2124,7 +2124,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
   }
   if (zone === "pad") {
     if (night) return [at("pad", "night", 18, 11, 3, { role: "greeter", gender: "f", wander: false, chat: ["The pad is quiet. The basket can wait until morning.", "We waited. The cloak was worth it."] })];
-    const greet = (id: string, c: number, r: number, line: string) => at("pad", id, c, r, 3, { role: "greeter", gender: "f", wander: false, pose: "stand", chat: [line, ...hey, "North is the side-view road, back to town. South is the high-tech road to the station. The center stair of the pyramid is a door."] });
+    const greet = (id: string, c: number, r: number, line: string) => at("pad", id, c, r, 3, { role: "greeter", gender: "f", wander: false, pose: "stand", chat: [line, ...hey, "North is the side-view road, back to town. South is the high-tech road to the station. The door is cut into the base of the pyramid. The stairs are the only way down to it."] });
     return [
       greet("g0", 12, 9, "You landed. The basket is grain, not a gift I will drop."),
       greet("g1", 23, 9, "The stairs are short. The welcome is not."),

@@ -185,6 +185,10 @@ var flyDown = null;
 var flyUp = null;
 var flySide = null;
 var flyLeft = null;
+var cruiseDown = null;
+var cruiseUp = null;
+var cruiseSide = null;
+var cruiseLeft = null;
 var walkDownA = null;
 var walkDownB = null;
 var walkUpA = null;
@@ -428,6 +432,14 @@ export function armLandArt() {
 		flySide.src = "/land/one/fly-side.png?v=fly4";
 		flyLeft = new Image();
 		flyLeft.src = "/land/one/fly-left.png?v=fly4";
+		cruiseDown = new Image();
+		cruiseDown.src = "/land/one/cruise-down.png?v=cruise1";
+		cruiseUp = new Image();
+		cruiseUp.src = "/land/one/cruise-up.png?v=cruise1";
+		cruiseSide = new Image();
+		cruiseSide.src = "/land/one/cruise-side.png?v=cruise1";
+		cruiseLeft = new Image();
+		cruiseLeft.src = "/land/one/cruise-left.png?v=cruise1";
 		walkDownA = new Image();
 		walkDownA.src = "/land/one/walk-down-a.png?v=walk3";
 		walkDownB = new Image();
@@ -636,6 +648,7 @@ export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false)
 	next.on = true;
 	next.dropping = true;
 	next.dropWait = true;
+	next.face = 0;
 	const spot = landingSpot();
 	next.x = spot.x;
 	next.y = spot.y;
@@ -2798,7 +2811,7 @@ function landView(land, w, h) {
 	const scale = h * .078 / charPx * zoom;
 	const viewW = w / scale;
 	const viewH = h / scale;
-	const heroY = worldY(land);
+	const heroY = worldY(land, viewH, ah);
 	let camX = land.x * aw - viewW / 2;
 	let camY = heroY * ah - viewH * .46;
 	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
@@ -5275,6 +5288,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	}
 	if (Math.hypot(ax, ay) <= .16 && (melee || energy || land.jab > 0 || land.firing > 0 || land.charging)) aimMark(land);
 	if (land.dropping) {
+		if (!land.dropWait && (land.dropT || 0) < 1.15) land.face = 0;
 		if (!land.dropWait) {
 			land.dropT += dt;
 			if (land.dropT >= 4.15) land.dropping = false;
@@ -5632,67 +5646,52 @@ function stageOne(img) {
 		sample.height = sampleH;
 		const sg = sample.getContext("2d", { willReadFrequently: true });
 		if (!sg) return img;
+		sg.imageSmoothingEnabled = false;
 		sg.drawImage(img, 0, 0, sampleW, sampleH);
 		const data = sg.getImageData(0, 0, sampleW, sampleH);
 		const px = data.data;
-		let y1 = -1;
 		let top = sampleH;
+		let bot = -1;
 		let minX = sampleW;
-		let maxX = 0;
+		let maxX = -1;
 		for (let y = 0; y < sampleH; y++) {
 			for (let x = 0; x < sampleW; x++) {
 				if (px[(y * sampleW + x) * 4 + 3] <= 24) continue;
 				if (y < top) top = y;
-				if (y > y1) y1 = y;
+				if (y > bot) bot = y;
 				if (x < minX) minX = x;
 				if (x > maxX) maxX = x;
 			}
 		}
-		if (y1 < 0) {
+		if (bot < 0) {
 			stageMemo.set(img, img);
 			return img;
 		}
-		let footSum = 0;
-		let footN = 0;
-		for (let y = Math.max(0, y1 - 2); y <= y1; y++) {
-			for (let x = 0; x < sampleW; x++) {
+		let mass = 0;
+		let massX = 0;
+		const cut = top + Math.max(1, bot - top) * 0.42;
+		for (let y = top; y <= cut; y++) {
+			for (let x = minX; x <= maxX; x++) {
 				if (px[(y * sampleW + x) * 4 + 3] <= 24) continue;
-				footSum += x;
-				footN++;
+				massX += x;
+				mass++;
 			}
 		}
-		const fx = footN ? footSum / footN : sampleW / 2;
-		const span = Math.max(1, y1 - top);
-		const reach = Math.max(2, span * 0.16);
-		let hy = y1;
-		for (let y = 0; y <= y1; y++) {
-			let found = false;
-			for (let x = 0; x < sampleW; x++) {
-				if (Math.abs(x - fx) >= reach) continue;
-				if (px[(y * sampleW + x) * 4 + 3] > 24) {
-					hy = y;
-					found = true;
-					break;
-				}
-			}
-			if (found) break;
-		}
-		const body = Math.max(1, (y1 - hy) / sampleScale);
-		const drawScale = STAGE_BODY / body;
-		const origFootX = fx / sampleScale;
-		const origFootY = y1 / sampleScale;
-		const left = (fx - minX) / sampleScale * drawScale;
-		const right = (maxX - fx) / sampleScale * drawScale;
-		const half = Math.min(420, Math.max(left, right) + 8);
+		const anchorX = ((mass ? massX / mass : (minX + maxX) / 2)) / sampleScale;
+		const anchorY = bot / sampleScale;
+		const drawScale = STAGE_BODY / Math.max(1, (bot - top + 1) / sampleScale);
+		const left = (anchorX - minX / sampleScale) * drawScale;
+		const right = (maxX / sampleScale - anchorX) * drawScale;
+		const half = Math.min(560, Math.max(left, right) + 10);
 		const W = Math.max(32, Math.ceil(half * 2));
 		const canvas = document.createElement("canvas");
 		canvas.width = W;
 		canvas.height = STAGE_H;
 		const cg = canvas.getContext("2d", { willReadFrequently: true });
 		if (!cg) return img;
-		cg.imageSmoothingEnabled = size[1] > 520;
-		const ox = Math.round(W / 2 - origFootX * drawScale);
-		const oy = Math.round(STAGE_FOOT - origFootY * drawScale);
+		cg.imageSmoothingEnabled = false;
+		const ox = Math.round(W / 2 - anchorX * drawScale);
+		const oy = Math.round(STAGE_FOOT - anchorY * drawScale);
 		cg.drawImage(img, ox, oy, Math.max(1, Math.ceil(size[0] * drawScale)), Math.max(1, Math.ceil(size[1] * drawScale)));
 		const out = cg.getImageData(0, 0, W, STAGE_H);
 		const sp = out.data;
@@ -6270,11 +6269,15 @@ function pickOnePose(state) {
 		if (ready(hoverSide)) return { img: hoverSide, flip: state.face === 2, mul: 1, beam: false };
 	}
 	if (state.gear === "fly") {
-		if (state.face === 0 && ready(flyDown)) return { img: flyDown, flip: false, mul: 0.86, beam: false };
-		if (state.face === 3 && ready(flyUp)) return { img: flyUp, flip: false, mul: 0.86, beam: false };
-		if (state.face === 1 && ready(flyLeft)) return { img: flyLeft, flip: false, mul: 0.86, beam: false };
-		const fly = flySide;
-		if (ready(fly)) return { img: fly, flip: state.face === 1, mul: 0.86, beam: false };
+		const sonic = !!state.sonic;
+		const down = sonic ? flyDown : cruiseDown;
+		const up = sonic ? flyUp : cruiseUp;
+		const side = sonic ? flySide : cruiseSide;
+		const left = sonic ? flyLeft : cruiseLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: sonic && state.face === 1, mul: 1, beam: false };
 	}
 	const pace = state.step % 2;
 	if (state.face === 0 && ready(walkDownA) && ready(walkDownB)) return {
@@ -6642,11 +6645,13 @@ function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
 	const y = -height + fy * height;
 	return [feetX + x, feetY + y];
 }
-function worldY(land) {
-	if (!land.dropping || land.dropT >= 1.15) return land.y;
+function worldY(land, viewH, ah) {
+	if (!land.dropping || land.dropWait || (land.dropT || 0) >= 1.15) return land.y;
 	const fall = Math.min(1, land.dropT / 1.15);
-	const eased = 1 - (1 - fall) * (1 - fall);
-	return -.08 + (land.y + .08) * eased;
+	const eased = fall * fall;
+	const span = viewH && ah ? (viewH * 0.3) / ah : 0.16;
+	const start = Math.max(0.012, land.y - span);
+	return start + (land.y - start) * eased;
 }
 function beamOrigin(face, feetX, feetY, bodyW, height, flip) {
 	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .42, false);
@@ -6694,17 +6699,19 @@ function stepMotes(land, dt) {
 		m.life -= dt;
 		if (m.life <= 0) motes.splice(i, 1);
 	}
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.15;
 	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
-	if (!flying) return;
-	const mat = footGround(land.zone, land.x, land.y, land.kit | 0);
+	if (!flying && !falling) return;
+	const mat = falling ? "stone" : footGround(land.zone, land.x, land.y, land.kit | 0);
 	const kind = moteKind(mat);
 	if (!kind) return;
-	const sonic = !!land.sonic;
+	const sonic = falling || !!land.sonic;
 	land.moteT = (land.moteT || 0) + dt;
 	if (land.moteT < (sonic ? 0.02 : 0.04)) return;
 	land.moteT = 0;
 	const { cols, rows } = metrics(land.zone);
-	const b = backTile(land.face);
+	const b = falling ? { x: 0, y: -1 } : backTile(land.face);
+	const hereY = falling ? worldY(land) : land.y;
 	const count = sonic ? 8 : 3;
 	for (let n = 0; n < count; n++) {
 		const side = (Math.random() - 0.5) * (sonic ? 0.9 : 0.55);
@@ -6713,7 +6720,7 @@ function stepMotes(land, dt) {
 		const kick = sonic ? 1.7 : 1;
 		motes.push({
 			x: land.x + (b.x * (sonic ? 0.42 : 0.28) + sx) / cols,
-			y: land.y + (b.y * (sonic ? 0.42 : 0.28) + sy) / rows,
+			y: hereY + (b.y * (sonic ? 0.42 : 0.28) + sy) / rows,
 			vx: (b.x * (0.35 + Math.random() * 0.45) * kick + (Math.random() - 0.5) * 0.2) / cols,
 			vy: (b.y * (0.35 + Math.random() * 0.45) * kick + (Math.random() - 0.5) * 0.2) / rows,
 			life: (sonic ? 0.48 : 0.28) + Math.random() * (sonic ? 0.36 : 0.22),
@@ -6817,14 +6824,16 @@ function stepWake(land, dt) {
 		wake[i].life -= dt * (wake[i].sonic ? 1.05 : 2.6);
 		if (wake[i].life <= 0) wake.splice(i, 1);
 	}
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.15;
 	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
-	if (!flying) return;
+	if (!flying && !falling) return;
+	const hereY = falling ? worldY(land) : land.y;
 	const last = wake[wake.length - 1];
-	if (last && Math.hypot(land.x - last.x, land.y - last.y) > .12) wake.length = 0;
-	const gap = land.sonic ? 0.008 : 0.018;
-	if (!last || Math.hypot(land.x - last.x, land.y - last.y) > gap) {
-		wake.push({ x: land.x, y: land.y, life: land.sonic ? 1.45 : 1, face: land.face, sonic: !!land.sonic });
-		if (wake.length > (land.sonic ? 20 : 7)) wake.shift();
+	if (last && Math.hypot(land.x - last.x, hereY - last.y) > .12) wake.length = 0;
+	const gap = falling || land.sonic ? 0.008 : 0.018;
+	if (!last || Math.hypot(land.x - last.x, hereY - last.y) > gap) {
+		wake.push({ x: land.x, y: hereY, life: falling || land.sonic ? 1.45 : 1, face: falling ? 0 : land.face, sonic: falling || !!land.sonic });
+		if (wake.length > (falling || land.sonic ? 20 : 7)) wake.shift();
 	}
 }
 function heading(face) {
@@ -6875,20 +6884,21 @@ function drawWake(ctx, land, aw, ah, height) {
 	}
 	ctx.restore();
 }
-function drawSonicCone(ctx, land, aw, ah, height) {
-	const left = land.cone || 0;
-	if (left <= 0 || land.dropping) return;
+function drawSonicCone(ctx, land, aw, ah, height, viewH) {
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.25;
+	const left = falling ? Math.max(land.cone || 0, 1.6) : land.cone || 0;
+	if (left <= 0) return;
 	fxArt();
 	const fade = Math.min(1, left / 0.55);
 	const age = 1 - Math.min(1, left / 2.6);
 	const x = land.x * aw;
-	const y = land.y * ah - height * 0.46;
+	const y = worldY(land, viewH, ah) * ah - height * 0.46;
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.rotate(heading(land.face));
 	if (ready(coneFx)) {
-		const w = height * 3.15;
-		const h = height * 1.72;
+		const w = height * (falling ? 4.6 : 3.15);
+		const h = height * (falling ? 2.15 : 1.72);
 		ctx.globalAlpha = 0.38 * fade;
 		ctx.drawImage(coneFx, -w * 0.9, -h / 2, w, h);
 		ctx.globalAlpha = 0.14 * fade;
@@ -6900,6 +6910,31 @@ function drawSonicCone(ctx, land, aw, ah, height) {
 		ctx.globalAlpha = 0.26 * (1 - age) * fade;
 		ctx.drawImage(shockFx, -s * 0.22, -sh / 2, s, sh);
 	}
+	ctx.restore();
+}
+function drawPyramidDoor(ctx, land) {
+	if (land.zone !== "pad") return;
+	const n = scaleOf("pad");
+	const x = 16.35 * n * TILE;
+	const y = 7.05 * n * TILE;
+	const w = 3.3 * n * TILE;
+	const h = 2.95 * n * TILE;
+	ctx.save();
+	ctx.fillStyle = "rgba(42, 28, 16, 0.96)";
+	ctx.fillRect(x, y, w, h * 0.16);
+	ctx.fillStyle = "#1a120c";
+	ctx.fillRect(x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.9);
+	ctx.fillStyle = "#070604";
+	ctx.fillRect(x + w * 0.2, y + h * 0.16, w * 0.6, h * 0.84);
+	const glow = ctx.createLinearGradient(x, y, x, y + h);
+	glow.addColorStop(0, "rgba(232, 186, 74, 0.05)");
+	glow.addColorStop(0.35, "rgba(232, 176, 64, 0.28)");
+	glow.addColorStop(1, "rgba(0, 0, 0, 0.15)");
+	ctx.fillStyle = glow;
+	ctx.fillRect(x + w * 0.22, y + h * 0.2, w * 0.56, h * 0.78);
+	ctx.strokeStyle = "#e8c56a";
+	ctx.lineWidth = 3;
+	ctx.strokeRect(x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.86);
 	ctx.restore();
 }
 function drawBoom(ctx, x, y, face, height, age) {
@@ -7965,8 +8000,8 @@ export function renderLand(ctx, w, h, land) {
 	const scale = h * .078 / charPx * zoom;
 	const viewW = w / scale;
 	const viewH = h / scale;
-	const heroY = worldY(land);
-	const focusY = heroY * ah;
+	const heroY = worldY(land, viewH, ah);
+	const focusY = (land.dropping ? land.y : heroY) * ah;
 	let camX = land.x * aw - viewW / 2;
 	let camY = focusY - viewH * .46;
 	if (land.zone === "side") camY -= viewH * 0.22;
@@ -8009,6 +8044,7 @@ export function renderLand(ctx, w, h, land) {
 	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
 	drawGroundFx(ctx, aw, ah);
 	drawGates(ctx, land, aw, ah);
+	drawPyramidDoor(ctx, land);
 	ctx.imageSmoothingEnabled = false;
 	const tall = (TALL[kit] ?? 1) * charPx;
 	const placed = [];
@@ -8271,7 +8307,7 @@ export function renderLand(ctx, w, h, land) {
 		const hy = feetY + oy;
 		const bodyW = spanOf(pose.img, height);
 		drawWake(ctx, land, aw, ah, height);
-		drawSonicCone(ctx, land, aw, ah, height);
+		drawSonicCone(ctx, land, aw, ah, height, viewH);
 		if (land.powering && land.powerStill) {
 			drawAura(ctx, hx, hy - lift - height * .46, height, land.clock || 0, land.energy || 0);
 			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone);

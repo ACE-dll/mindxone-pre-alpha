@@ -441,7 +441,7 @@ export function SolarXGame() {
   const [medHide, setMedHide] = useState(false);
   const [medShade, setMedShade] = useState(0);
   const medShadeRef = useRef(0);
-  const veilRef = useRef({ on: false, t: 0, applied: false });
+  const veilRef = useRef({ on: false, t: 0, applied: false, hidUi: false });
   const veilApply = useRef<null | (() => void)>(null);
   const washShown = useRef(0);
   const [wash, setWash] = useState(0);
@@ -851,7 +851,7 @@ export function SolarXGame() {
 
   function beginVeil(apply: () => void) {
     if (veilRef.current.on) return;
-    veilRef.current = { on: true, t: 0, applied: false };
+    veilRef.current = { on: true, t: 0, applied: false, hidUi: true };
     veilApply.current = apply;
     washShown.current = 0;
     setWash(0);
@@ -1579,7 +1579,7 @@ export function SolarXGame() {
         const t = veil.t;
         const rise = 0.9;
         const fadeIn = 0.55;
-        const hold = 2.16;
+        const hold = 1.16;
         const fadeOut = 0.85;
         const peak = rise + fadeIn;
         let nextWash = 0;
@@ -1598,19 +1598,21 @@ export function SolarXGame() {
           veil.applied = true;
           veilApply.current?.();
         }
-        if (t >= peak + hold && landRef.current.dropWait) landRef.current.dropWait = false;
+        if (t >= peak + hold + fadeOut * 0.92 && landRef.current.dropWait) landRef.current.dropWait = false;
         if (Math.abs(nextWash - washShown.current) > 0.025 || nextWash === 0 || nextWash === 1) {
           washShown.current = nextWash;
           setWash(nextWash);
         }
-        const waiting = veil.applied && landRef.current.on && !!landRef.current.dropping;
         const whiteDone = t >= peak + hold + fadeOut && nextWash <= 0.02;
-        if ((whiteDone && !waiting) || t > 12) {
+        if (whiteDone || t > 12) {
           veil.on = false;
           washShown.current = 0;
           setWash(0);
-          setUiGone(false);
         }
+      }
+      if (veilRef.current.hidUi && !veilRef.current.on && !(landRef.current.on && landRef.current.dropping)) {
+        veilRef.current.hidUi = false;
+        setUiGone(false);
       }
       const sim = simRef.current;
       const view = canvasRef.current;
@@ -1633,6 +1635,7 @@ export function SolarXGame() {
       const modeNow = modeRef.current;
       if (!(landRef.current.on && modeNow === "play")) {
         audioRef.current?.setFly(0);
+        audioRef.current?.jet(0);
         audioRef.current?.rumble(0);
         audioRef.current?.setPower(0);
         audioRef.current?.setFlame(0);
@@ -1760,8 +1763,13 @@ export function SolarXGame() {
             const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= 1.15 && landNow.dropT < 4.15;
             const quake = onLand && (landNow.quake || 0) > 0;
             const charging = onLand && !!landNow.powering;
-            if (quake) audioNow.rumble(landNow.quake);
-            else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3);
+            const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < 1.15);
+            if (inbound) {
+              const rush = landNow.dropWait ? 0.62 : 0.72 + Math.min(1, (landNow.dropT || 0) / 1.15) * 0.28;
+              audioNow.jet(rush);
+            } else audioNow.jet(0);
+            if (quake) audioNow.rumble(landNow.quake, "land");
+            else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
             else audioNow.rumble(0);
             if (onLand && (landNow.shock || 0) > 0 && gaitRef.current.shock === 0) {
@@ -5078,7 +5086,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
-            <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The middle stair of the pyramid is a door. Inside is a gold room, and the Ark can be taken or broken. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
+            <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The slopes are solid. The stairs are the way down, and the door is cut into the base. Inside is a gold room, and the Ark can be taken or broken. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
             <p>Farm fruit can be eaten. Crops burn if a fire attack hits them. The banker stands behind the counter.</p>
             <p>A few worlds grow one sky-tree, in the town square or on a quiet tile. Three to five monks kneel to it at all times. Cut it down and those monks stand, fight, and never forget who destroyed it. At the station, rockets stand on painted launch pads. Some are too tall for the screen. Some worlds keep a large exotic ship there instead.</p>
             <p>Ancient temples open into labyrinths. Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays far more. A Loot button appears when you are close.</p>
