@@ -6861,13 +6861,12 @@ function drawWake(ctx, land, aw, ah, height) {
 		const w = height * (.72 + .28 * p.life) * stretch;
 		const h = w * aspect * (p.sonic ? 0.72 : 1);
 		ctx.save();
-		ctx.globalAlpha = (p.sonic ? 0.62 : 0.22) * p.life;
+		ctx.globalAlpha = (p.sonic ? 0.12 : 0.22) * Math.min(1, p.life);
 		ctx.translate(p.x * aw, p.y * ah - height * .42);
 		ctx.rotate(heading(p.face));
 		if (p.sonic && ready(vaporFx)) {
 			const vw = height * (2.8 + 0.5 * p.life);
 			const vh = height * (0.55 + 0.22 * p.life);
-			ctx.globalCompositeOperation = "lighter";
 			ctx.drawImage(vaporFx, -vw * 0.98, -vh / 2, vw, vh);
 		} else {
 			ctx.drawImage(trailFx, -w * .96, -h / 2, w, h);
@@ -6887,19 +6886,18 @@ function drawSonicCone(ctx, land, aw, ah, height) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.rotate(heading(land.face));
-	ctx.globalCompositeOperation = "lighter";
 	if (ready(coneFx)) {
 		const w = height * 3.15;
 		const h = height * 1.72;
-		ctx.globalAlpha = 0.92 * fade;
+		ctx.globalAlpha = 0.38 * fade;
 		ctx.drawImage(coneFx, -w * 0.9, -h / 2, w, h);
-		ctx.globalAlpha = 0.34 * fade;
+		ctx.globalAlpha = 0.14 * fade;
 		ctx.drawImage(coneFx, -w * 1.08, -h * 0.7, w * 1.2, h * 1.35);
 	}
 	if (ready(shockFx)) {
 		const s = height * (1.15 + age * 2.8);
 		const sh = s * (shockFx.naturalHeight / Math.max(1, shockFx.naturalWidth));
-		ctx.globalAlpha = 0.62 * (1 - age) * fade;
+		ctx.globalAlpha = 0.26 * (1 - age) * fade;
 		ctx.drawImage(shockFx, -s * 0.22, -sh / 2, s, sh);
 	}
 	ctx.restore();
