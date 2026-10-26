@@ -232,31 +232,12 @@ var flameFrames = [null, null, null, null];
 var burnFrames = [null, null, null];
 var podImg = null;
 var guardPose = null;
-export let ICE_YEARS = 1e15;
+export const ICE_YEARS = 10800;
 var heroArt = "push";
 var heroArts = ["push"];
 var heroSanct = 0;
 var sanctGifts = new Map();
-let ART_GATES: [string, number][] = [["fire", 1e15], ["ice", ICE_YEARS], ["ki", 1e15]];
-const ART_NAMES = ["fire", "ice", "ki"];
-/** Sanctuary year gates stay locked until /api/seat seats them. */
-export function seatArts(gates: unknown) {
-  if (!Array.isArray(gates)) return false;
-  const next: [string, number][] = [];
-  for (const row of gates) {
-    if (!Array.isArray(row)) continue;
-    const name = String(row[0] || "");
-    const need = Number(row[1]);
-    if (!ART_NAMES.includes(name)) continue;
-    if (!Number.isFinite(need) || need < 1000 || need > 500000) continue;
-    next.push([name, need]);
-  }
-  if (next.length < ART_NAMES.length) return false;
-  ART_GATES = next;
-  const ice = next.find((gate) => gate[0] === "ice");
-  if (ice) ICE_YEARS = ice[1];
-  return true;
-}
+const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", 100000]];
 function artDue(years, arts) {
 	const owned = Array.isArray(arts) ? arts : [];
 	for (let i = 0; i < ART_GATES.length; i++) {
