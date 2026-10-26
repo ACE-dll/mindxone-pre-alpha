@@ -3726,7 +3726,7 @@ function tendHoles(sim, dt, events) {
 			hole.radius = Math.max(.3, base * (1 - shut) * (1 - shut));
 			if (sim.particles.length < 240) {
 				for (let i = 0; i < 8; i++) {
-					const jet = i < 2 ? (i === 0 ? 0 : Math.PI) : rand(0, Math.PI * 2);
+					const jet = i < 2 ? (i === 0 ? -Math.PI / 2 : Math.PI / 2) : rand(0, Math.PI * 2);
 					const ang = jet + rand(-.18, .18);
 					sim.particles.push({
 						x: hole.x + Math.cos(ang) * base * rand(.05, .45),
@@ -3736,7 +3736,7 @@ function tendHoles(sim, dt, events) {
 						life: rand(.22, .65),
 						max: .65,
 						radius: rand(1.5, 3.6),
-						color: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#b9e4ff" : "#ffe7c2",
+						color: i % 3 === 0 ? "#fff6dc" : i % 3 === 1 ? "#ffb43a" : "#ffe08a",
 						hot: true
 					});
 				}

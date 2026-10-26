@@ -181,10 +181,10 @@ function drawMarvels(ctx: CanvasRenderingContext2D, sim: Sim, w: number, h: numb
   }
 }
 
-function drawSky(ctx: CanvasRenderingContext2D, sim: Sim, w: number, h: number) {
+function drawSky(ctx: CanvasRenderingContext2D, sim: Sim, w: number, h: number, camX = sim.camX, camY = sim.camY) {
   for (const s of sim.starField) {
-    const x = ((s.sx * w - sim.camX * s.d * 0.55) % w + w) % w;
-    const y = ((s.sy * h + sim.camY * s.d * 0.55) % h + h) % h;
+    const x = ((s.sx * w - camX * s.d * 0.55) % w + w) % w;
+    const y = ((s.sy * h + camY * s.d * 0.55) % h + h) % h;
     ctx.globalAlpha = s.a;
     ctx.fillStyle = s.c || (s.d > 0.6 ? "#efeae0" : "#9a958a");
     ctx.beginPath();
@@ -248,6 +248,50 @@ function easeGaze(sim: Sim, x: number, y: number, mul: number, dt: number) {
   gazeMul += (mul - gazeMul) * k;
 }
 
+let pauseDots: { u: number; v: number; d: number; r: number; a: number }[] | null = null;
+
+function pauseStarfield() {
+  if (pauseDots) return pauseDots;
+  const dots: { u: number; v: number; d: number; r: number; a: number }[] = [];
+  let seed = 0x9e3779b9;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 720; i++) {
+    const near = rnd();
+    dots.push({
+      u: rnd(),
+      v: rnd(),
+      d: 0.12 + near * 0.88,
+      r: near > 0.94 ? 1.55 : near > 0.78 ? 1.05 : 0.55,
+      a: 0.32 + rnd() * 0.68,
+    });
+  }
+  pauseDots = dots;
+  return dots;
+}
+
+function drawPauseStars(ctx: CanvasRenderingContext2D, w: number, h: number, view: DioramaView) {
+  const dots = pauseStarfield();
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  for (const s of dots) {
+    const slide = s.d;
+    const x = ((s.u * w + view.yaw * w * 0.15 * slide) % w + w) % w;
+    const y = ((s.v * h + view.pitch * h * 0.19 * slide) % h + h) % h;
+    ctx.globalAlpha = s.a;
+    if (s.r < 0.8) ctx.fillRect(x, y, 1, 1);
+    else {
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 export function renderDiorama(
   ctx: CanvasRenderingContext2D,
   sim: Sim,
@@ -258,7 +302,8 @@ export function renderDiorama(
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#07080c";
   ctx.fillRect(0, 0, w, h);
-  drawSky(ctx, sim, w, h);
+  drawPauseStars(ctx, w, h, view);
+  drawSky(ctx, sim, w, h, -view.yaw * w * 0.35, view.pitch * h * 0.35);
 
   const star = starOf(sim);
   const planets = sim.bodies.filter((b) => canZoomBody(b) && b.kind === "planet");
@@ -516,13 +561,33 @@ export function renderFrame(
     const sel = sim.bodies.find((b) => b.id === sim.selectedId && !b.dead);
     if (sel && sel.kind !== "star") {
       const p = lerpBody(sel, alpha);
-      const [x, y] = project(p.x, p.y);
+      let [x, y] = project(p.x, p.y);
+      const bodyRad = sel.kind === "ship" || sel.kind === "raider"
+        ? Math.max(1.04, sel.radius * zoom) / 2.5
+        : sel.kind === "planet"
+          ? sel.radius * zoom
+          : Math.max(1.5, sel.radius * zoom);
       const rad = sel.radius * zoom * (sel.kind === "sun" ? 0.85 : 1);
-      ctx.beginPath();
-      ctx.arc(x, y, Math.max(8, rad + 7), 0, Math.PI * 2);
+      const ring = Math.max(8, rad + 7);
+      const warp = sel.kind === "hole" || sel.kind === "bolt" || sel.kind === "beam" ? null : tidalAt(sim, p.x, p.y);
+      ctx.save();
+      if (warp && warp.fall > 0.08) {
+        const lead = (warp.stretch - 1) * bodyRad * 0.46;
+        x += Math.cos(warp.ang) * lead;
+        y += Math.sin(warp.ang) * lead;
+        ctx.translate(x, y);
+        ctx.rotate(warp.ang);
+        ctx.scale(warp.stretch, warp.squash);
+        ctx.beginPath();
+        ctx.arc(0, 0, ring, 0, Math.PI * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, ring, 0, Math.PI * 2);
+      }
       ctx.strokeStyle = sel.kind === "asteroid" ? "rgba(214, 228, 236, 0.95)" : "rgba(255, 244, 220, 0.95)";
       ctx.lineWidth = 1.6;
       ctx.stroke();
+      ctx.restore();
     }
   }
   drawWarpCharge(ctx, sim, zoom, project, w, h);
@@ -530,11 +595,6 @@ export function renderFrame(
     for (const hole of sim.bodies) {
       if (hole.dead || hole.kind !== "hole") continue;
       drawHoleStreaks(ctx, sim, hole, zoom, project, w, h);
-      const [hx, hy] = project(hole.x, hole.y);
-      ctx.beginPath();
-      ctx.arc(hx, hy, Math.max(8, hole.radius * zoom), 0, Math.PI * 2);
-      ctx.fillStyle = "#000";
-      ctx.fill();
     }
     for (const hole of sim.bodies) {
       if (hole.dead || hole.kind !== "hole") continue;
@@ -969,52 +1029,47 @@ function drawHoleStreaks(
 ) {
   const [hx, hy] = project(hole.x, hole.y);
   const screenR = hole.radius * 60 * zoom;
-  if (screenR < 12) return;
+  const disk = Math.max(12, hole.radius * zoom) * 3.15;
+  if (screenR < disk + 18) return;
   if (hx < -screenR || hy < -screenR || hx > w + screenR || hy > h + screenR) return;
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(-w, -h, w * 3, h * 3);
+  ctx.arc(hx, hy, disk, 0, Math.PI * 2, true);
+  ctx.clip("evenodd");
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const count = 26;
+  ctx.globalCompositeOperation = "lighter";
+  const count = 16;
   for (let i = 0; i < count; i++) {
-    const period = 0.32 + (i % 4) * 0.05;
+    const period = 0.7 + (i % 4) * 0.12;
     const headT = ((sim.time / period) + i * 0.173) % 1;
-    const tailT = Math.max(0, headT - 0.14);
-    const ang = i * 2.399963 + hole.angle * 0.15;
-    const bow = (i % 2 === 0 ? 1 : -1) * screenR * (0.22 + (i % 5) * 0.06);
-    const sx = hx + Math.cos(ang) * screenR;
-    const sy = hy + Math.sin(ang) * screenR;
-    const dx = hx - sx;
-    const dy = hy - sy;
-    const dist = Math.hypot(dx, dy) || 1;
-    const cx = (sx + hx) / 2 + (-dy / dist) * bow;
-    const cy = (sy + hy) / 2 + (dx / dist) * bow;
+    const tailT = Math.max(0, headT - 0.22);
+    const ang0 = i * 2.399963 + hole.angle;
     const point = (t: number) => {
-      const u = 1 - t;
+      const ang = ang0 + t * 2.8 + sim.time * 0.45;
+      const rr = screenR + (disk - screenR) * t;
+      const bow = Math.sin(ang * 2 + i) * screenR * 0.03 * (1 - t);
       return {
-        x: u * u * sx + 2 * u * t * cx + t * t * hx,
-        y: u * u * sy + 2 * u * t * cy + t * t * hy,
+        x: hx + Math.cos(ang) * (rr + bow),
+        y: hy + Math.sin(ang) * (rr + bow) * DISK_OPEN,
       };
     };
     const tail = point(tailT);
     const head = point(headT);
     ctx.beginPath();
-    const steps = 7;
+    const steps = 8;
     for (let s = 0; s <= steps; s++) {
       const p = point(tailT + ((headT - tailT) * s) / steps);
       if (s === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
-    const shift = (i * 53) % 360;
     const ink = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-    ink.addColorStop(0, `hsla(${shift}, 100%, 64%, 0)`);
-    ink.addColorStop(0.28, `hsla(${(shift + 48) % 360}, 100%, 66%, 0.22)`);
-    ink.addColorStop(0.55, `hsla(${(shift + 130) % 360}, 100%, 68%, 0.4)`);
-    ink.addColorStop(0.8, `hsla(${(shift + 210) % 360}, 100%, 70%, 0.5)`);
-    ink.addColorStop(1, `hsla(${(shift + 285) % 360}, 100%, 78%, 0.72)`);
+    ink.addColorStop(0, "rgba(255, 170, 40, 0)");
+    ink.addColorStop(0.45, "rgba(255, 186, 64, 0.18)");
+    ink.addColorStop(1, "rgba(255, 236, 190, 0.55)");
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.7;
-    ctx.stroke();
-    ctx.lineWidth = 0.75;
+    ctx.lineWidth = 1.35;
     ctx.stroke();
   }
   ctx.restore();
@@ -1349,13 +1404,22 @@ function drawStar(
     const maw = sim.bodies.find((b) => b.id === sim.voidId && b.kind === "hole");
     if (maw) spin = Math.atan2(-(maw.y - star.y), maw.x - star.x);
   }
+  const nearHole = sim.ending !== "void" && !collapsing ? tidalAt(sim, star.x, star.y) : null;
   ctx.save();
   if (sim.ending === "void") {
-    const stretch = 1 + sim.endingTime * 2.1;
-    const squash = Math.max(0.12, 1 - sim.endingTime * 0.32);
+    const stretch = 1 + sim.endingTime * 3.6;
+    const squash = Math.max(0.07, 1 - sim.endingTime * 0.46);
     ctx.translate(sx, sy);
     ctx.rotate(spin);
+    ctx.translate((stretch - 1) * rad * 0.42, 0);
     ctx.scale(stretch, squash);
+    ctx.translate(-sx, -sy);
+  } else if (nearHole && nearHole.fall > 0.08) {
+    ctx.translate(sx, sy);
+    ctx.rotate(nearHole.ang);
+    ctx.translate((nearHole.stretch - 1) * rad * 0.42, 0);
+    ctx.scale(nearHole.stretch, nearHole.squash);
+    ctx.rotate(-nearHole.ang);
     ctx.translate(-sx, -sy);
   }
 
@@ -1501,68 +1565,58 @@ function drawStar(
     ctx.stroke();
   }
   ctx.restore();
-}
-
-function diskArc(
-  ctx: CanvasRenderingContext2D,
-  radius: number,
-  width: number,
-  from: number,
-  to: number,
-  time: number,
-  alpha: number,
-) {
-  const steps = 28;
-  for (let i = 0; i < steps; i++) {
-    const a0 = from + ((to - from) * i) / steps;
-    const a1 = from + ((to - from) * (i + 1)) / steps;
-    const mid = (a0 + a1) / 2;
-    const facing = Math.cos(mid + time);
-    const hot = Math.pow(Math.max(0, facing), 1.45);
-    const recede = Math.max(0, -facing);
-    const r = 255;
-    const g = Math.round(118 + 120 * hot - 50 * recede);
-    const b = Math.round(42 + 150 * hot);
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, a0, a1);
-    ctx.strokeStyle = `rgba(${r}, ${Math.max(30, g)}, ${b}, ${(0.28 + hot * 0.72) * alpha})`;
-    ctx.lineWidth = width * (0.55 + hot * 0.9);
-    ctx.stroke();
+  if (nearHole && nearHole.fall > 0.08) {
+    drawTidalTail(ctx, sx, sy, sx + (nearHole.hx - star.x) * zoom, sy - (nearHole.hy - star.y) * zoom, nearHole.fall, rad);
+  } else if (sim.ending === "void") {
+    const maw = sim.bodies.find((b) => b.id === sim.voidId && b.kind === "hole");
+    if (maw) {
+      const fall = Math.min(1, 0.55 + sim.endingTime * 0.35);
+      drawTidalTail(ctx, sx, sy, sx + (maw.x - star.x) * zoom, sy - (maw.y - star.y) * zoom, fall, rad);
+    }
   }
 }
 
-const JET_FRAMES: HTMLImageElement[] = [];
-const BOLT_FRAMES: HTMLImageElement[] = [];
-let closeArmed = false;
-function armCloseArt() {
-  if (closeArmed || typeof Image === "undefined") return;
-  closeArmed = true;
-  for (let i = 0; i < 8; i++) {
-    const id = String(i).padStart(2, "0");
-    const jet = new Image();
-    jet.src = `/ui/close/jet-${id}.png`;
-    JET_FRAMES.push(jet);
-    const bolt = new Image();
-    bolt.src = `/ui/close/bolt-${id}.png`;
-    BOLT_FRAMES.push(bolt);
+const DISK_OPEN = 0.58;
+
+function paintFilaments(ctx: CanvasRenderingContext2D, rad: number, time: number, gain: number) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const lanes = [1.15, 1.36, 1.62, 1.94, 2.32, 2.76, 3.24];
+  for (let lane = lanes.length - 1; lane >= 0; lane--) {
+    const u = lane / (lanes.length - 1);
+    const orbit = rad * (lanes[lane] ?? 2);
+    const omega = 7.6 / Math.pow(lanes[lane] ?? 2, 1.5);
+    const amp = rad * (0.016 + u * 0.028);
+    const hairs = lane < 2 ? 26 : lane < 5 ? 18 : 12;
+    const width = Math.max(0.65, rad * (0.034 - u * 0.022));
+    for (let i = 0; i < hairs; i++) {
+      const seed = lane * 19.7 + i * 2.399963;
+      const span = 0.38 + (i % 5) * 0.09;
+      const a0 = seed + time * omega;
+      const a1 = a0 + span;
+      const mid = (a0 + a1) * 0.5;
+      const wob = (a: number, k = 1) => Math.sin(a * 5 + time * 6.2 + seed) * amp * k + Math.sin(a * 2 - time * 3.1 + seed * 0.7) * amp * 0.45 * k;
+      const r0 = orbit + wob(a0);
+      const r1 = orbit + wob(a1);
+      const rm = orbit + wob(mid, 1.7);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * r0, Math.sin(a0) * r0);
+      ctx.quadraticCurveTo(Math.cos(mid) * rm, Math.sin(mid) * rm, Math.cos(a1) * r1, Math.sin(a1) * r1);
+      const hot = Math.pow(Math.max(0, Math.cos(mid)), 1.6);
+      const near = Math.max(0, Math.sin(mid));
+      const inner = 1 - u;
+      const g = Math.round(150 + 86 * inner + 28 * hot);
+      const b = Math.round(36 + 70 * hot + 48 * inner);
+      const alpha = (0.2 + inner * 0.5 + hot * 0.28) * (0.62 + near * 0.55) * gain;
+      ctx.strokeStyle = `rgba(255,${Math.min(255, g)},${Math.min(255, b)},${Math.min(1, alpha)})`;
+      ctx.lineWidth = width * (0.7 + hot * 0.9) * (i % 3 === 0 ? 0.45 : 1);
+      ctx.stroke();
+    }
   }
 }
-export function armSealFilm() {
-  armCloseArt();
-}
-function liveFrame(list: HTMLImageElement[], time: number) {
-  let count = 0;
-  for (const img of list) if (img.complete && img.naturalWidth) count++;
-  if (!count) return null;
-  const step = ((Math.floor(time * 8) % count) + count) % count;
-  let seen = 0;
-  for (const img of list) {
-    if (!img.complete || !img.naturalWidth) continue;
-    if (seen === step) return img;
-    seen++;
-  }
-  return null;
-}
+
+export function armSealFilm() {}
+
 function drawCloseShow(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1571,41 +1625,70 @@ function drawCloseShow(
   time: number,
   alpha: number,
 ) {
-  armCloseArt();
   const tr = ctx.getTransform();
   const viewW = ctx.canvas.width / (tr.a || 1);
   const viewH = ctx.canvas.height / (tr.d || 1);
   const view = Math.max(viewW, viewH);
+  const fade = Math.max(0, Math.min(1, alpha));
   ctx.save();
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  const jet = liveFrame(JET_FRAMES, time);
-  if (jet) {
-    const w = viewW * 1.85;
-    const h = w * (jet.naturalHeight / jet.naturalWidth);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.sin(time * 0.22) * 0.06);
-    ctx.drawImage(jet, -w / 2, -h / 2, w, h);
-    ctx.restore();
+  ctx.translate(x, y);
+  ctx.globalAlpha = fade;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let arm = 0; arm < 3; arm++) {
+    for (let hair = 0; hair < 2; hair++) {
+      const base = time * 2.6 + (arm / 3) * Math.PI * 2 + hair * 0.16;
+      ctx.beginPath();
+      const steps = 22;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const ease = t * t;
+        const rr = view * 0.46 * (1 - ease) + core * 3.15 * ease + hair * 8;
+        const aa = base + t * 4.2;
+        const px = Math.cos(aa) * rr;
+        const py = Math.sin(aa) * rr * DISK_OPEN;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = `rgba(255, ${210 - hair * 28}, ${78 + hair * 24}, ${0.34 - hair * 0.12})`;
+      ctx.lineWidth = 2.4 - hair * 0.8;
+      ctx.stroke();
+    }
   }
-  const reach = Math.max(view * 0.46, 260);
-  for (let i = 0; i < 4; i++) {
-    const bolt = liveFrame(BOLT_FRAMES, time * 1.2 + i * 0.62);
-    if (!bolt) continue;
-    const len = reach * (0.78 + 0.22 * Math.sin(time * 2.2 + i * 1.4));
-    const thick = len * (bolt.naturalWidth / bolt.naturalHeight) * 0.62;
-    const ang = (i / 4) * Math.PI * 2 + 0.55 + Math.sin(time * 0.85 + i * 1.3) * 0.28;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.drawImage(bolt, -thick / 2, -len, thick, len);
-    ctx.restore();
+  const jetReach = Math.max(core * 4.2, Math.min(view * 0.42, Math.max(72, core * 11)));
+  for (const side of [-1, 1]) {
+    const beam = ctx.createLinearGradient(0, side * core * 0.7, 0, side * jetReach);
+    beam.addColorStop(0, "rgba(255, 244, 210, 0)");
+    beam.addColorStop(0.12, "rgba(255, 220, 140, 0.72)");
+    beam.addColorStop(0.45, "rgba(255, 176, 48, 0.28)");
+    beam.addColorStop(1, "rgba(255, 140, 30, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(-core * 0.28, side * core * 0.75);
+    ctx.lineTo(core * 0.28, side * core * 0.75);
+    ctx.lineTo(core * 0.04, side * jetReach);
+    ctx.lineTo(-core * 0.04, side * jetReach);
+    ctx.closePath();
+    ctx.fill();
+    for (let i = 0; i < 7; i++) {
+      const flick = (time * 1.6 + i / 7) % 1;
+      const y = side * (core + flick * (jetReach - core));
+      ctx.fillStyle = `rgba(255, 250, 230, ${(1 - flick) * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(Math.sin(time * 3 + i) * core * 0.06, y, Math.max(0.8, core * 0.035 * (1 - flick * 0.5)), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
+  const pulse = (time * 0.85) % 1;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, core * (2.2 + pulse * 6.5), core * (2.2 + pulse * 6.5) * DISK_OPEN, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(255, 196, 80, ${(1 - pulse) * 0.4})`;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.restore();
-  drawGargantua(ctx, x, y, Math.max(2, core), time * 2.2);
+  drawGargantua(ctx, x, y, Math.max(2, core), time * 3.1);
 }
-if (typeof window !== "undefined") armCloseArt();
 function drawSealBurst(
   ctx: CanvasRenderingContext2D,
   sim: Sim,
@@ -1622,48 +1705,186 @@ function drawSealBurst(
 function drawGargantua(ctx: CanvasRenderingContext2D, x: number, y: number, rad: number, time: number) {
   ctx.save();
   ctx.translate(x, y);
-  const glow = ctx.createRadialGradient(0, 0, rad * 0.6, 0, 0, rad * 3.1);
-  glow.addColorStop(0, "rgba(0,0,0,0)");
-  glow.addColorStop(0.55, "rgba(255, 110, 30, 0.07)");
+  const glow = ctx.createRadialGradient(0, 0, rad * 0.8, 0, 0, rad * 4.4);
+  glow.addColorStop(0, "rgba(255, 214, 120, 0)");
+  glow.addColorStop(0.42, "rgba(255, 176, 48, 0.14)");
+  glow.addColorStop(0.7, "rgba(255, 140, 32, 0.05)");
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, rad * 3.1, 0, Math.PI * 2);
+  ctx.arc(0, 0, rad * 4.4, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
-  ctx.scale(1, 0.2);
-  diskArc(ctx, rad * 2.35, Math.max(2.5, rad * 0.16), 0, Math.PI * 2, time, 0.95);
+  ctx.scale(1, DISK_OPEN);
+  const disk = ctx.createRadialGradient(0, 0, rad * 1.02, 0, 0, rad * 3.35);
+  disk.addColorStop(0, "rgba(255, 220, 140, 0)");
+  disk.addColorStop(0.14, "rgba(255, 198, 84, 0.34)");
+  disk.addColorStop(0.42, "rgba(255, 150, 32, 0.16)");
+  disk.addColorStop(1, "rgba(80, 36, 6, 0)");
+  ctx.fillStyle = disk;
+  ctx.beginPath();
+  ctx.arc(0, 0, rad * 3.35, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  diskArc(ctx, rad * 1.42, Math.max(2, rad * 0.16), Math.PI * 1.08, Math.PI * 1.92, time, 0.9);
-  diskArc(ctx, rad * 1.28, Math.max(1.4, rad * 0.09), Math.PI * 0.08, Math.PI * 0.92, time * 0.8, 0.45);
-
-  ctx.beginPath();
-  ctx.arc(0, 0, rad * 1.045, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255, 236, 214, 0.9)";
-  ctx.lineWidth = Math.max(1, rad * 0.028);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, rad * 1.01, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255, 170, 70, 0.45)";
-  ctx.lineWidth = Math.max(0.6, rad * 0.012);
-  ctx.stroke();
+  ctx.save();
+  ctx.scale(1, DISK_OPEN);
+  paintFilaments(ctx, rad, time, 0.92);
+  ctx.restore();
 
   ctx.beginPath();
   ctx.arc(0, 0, rad, 0, Math.PI * 2);
   ctx.fillStyle = "#000";
   ctx.fill();
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-rad * 5, rad * 0.72, rad * 10, rad * 3.2);
+  ctx.clip();
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 4; i++) {
-    const a = time * 1.3 + i * 1.6;
-    const rx = Math.cos(a) * rad * 1.85;
-    const ry = Math.sin(a) * rad * 0.22;
-    if (Math.hypot(rx, ry) < rad * 0.92) continue;
-    ctx.fillStyle = i % 2 === 0 ? "rgba(255, 244, 220, 0.8)" : "rgba(255, 140, 40, 0.7)";
+  ctx.scale(1, DISK_OPEN);
+  paintFilaments(ctx, rad, time, 0.72);
+  ctx.restore();
+
+  ctx.globalCompositeOperation = "lighter";
+  ctx.beginPath();
+  ctx.arc(0, 0, rad * 1.07, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255, 186, 70, 0.85)";
+  ctx.lineWidth = Math.max(1.2, rad * 0.055);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, rad * 1.02, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255, 248, 220, 0.95)";
+  ctx.lineWidth = Math.max(0.8, rad * 0.02);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, rad * 1.045, Math.PI * 0.08, Math.PI * 0.92);
+  ctx.strokeStyle = "rgba(255, 252, 236, 0.95)";
+  ctx.lineWidth = Math.max(1.3, rad * 0.04);
+  ctx.stroke();
+
+  const glint = time * 8.2;
+  for (let i = 0; i < 3; i++) {
+    const a = glint * (1 - i * 0.18) + i * 2.2;
     ctx.beginPath();
-    ctx.arc(rx, ry, Math.max(0.8, rad * 0.035), 0, Math.PI * 2);
+    ctx.arc(0, 0, rad * (1.03 + i * 0.012), a - 0.42, a + 0.28);
+    ctx.strokeStyle = `rgba(255, 252, 240, ${0.75 - i * 0.18})`;
+    ctx.lineWidth = Math.max(1, rad * 0.028);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const orbit = rad * (1.28 + i * 0.34);
+    const a = time * (7.2 / Math.pow(1.2 + i * 0.34, 1.45)) + i * 1.7;
+    const kx = Math.cos(a) * orbit;
+    const ky = Math.sin(a) * orbit * DISK_OPEN;
+    if (kx * kx + ky * ky < rad * rad * 1.12) continue;
+    const hot = Math.pow(Math.max(0, Math.cos(a)), 1.4);
+    ctx.fillStyle = hot > 0.45 ? "rgba(255, 252, 236, 0.95)" : "rgba(255, 196, 80, 0.75)";
+    ctx.beginPath();
+    ctx.ellipse(kx, ky, Math.max(1.1, rad * 0.055 * (1 + hot)), Math.max(0.6, rad * 0.028), a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function tidalAt(sim: Sim, x: number, y: number) {
+  let best: { hx: number; hy: number; fall: number; ang: number; stretch: number; squash: number } | null = null;
+  for (const h of sim.bodies) {
+    if (h.dead || h.kind !== "hole") continue;
+    const dx = h.x - x;
+    const dy = h.y - y;
+    const d = Math.hypot(dx, dy) || 1;
+    const reach = Math.max(280, h.radius * 30);
+    if (d >= reach) continue;
+    const fall = 1 - d / reach;
+    if (best && fall <= best.fall) continue;
+    best = {
+      hx: h.x,
+      hy: h.y,
+      fall,
+      ang: Math.atan2(-dy, dx),
+      stretch: 1 + fall * fall * 6.4,
+      squash: Math.max(0.12, 1 - fall * 0.88),
+    };
+  }
+  return best;
+}
+
+function warpTint(b: Body) {
+  if (b.kind === "planet") return `hsla(${b.hue}, 62%, 64%, 0.9)`;
+  if (b.kind === "asteroid") return "rgba(214, 206, 190, 0.85)";
+  if (b.kind === "sun" || b.kind === "rival") return "rgba(255, 196, 90, 0.9)";
+  return "rgba(255, 228, 186, 0.8)";
+}
+
+function drawTidalTail(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  hx: number,
+  hy: number,
+  fall: number,
+  rad: number,
+) {
+  if (fall < 0.1) return;
+  const ang = Math.atan2(hy - py, hx - px);
+  const dist = Math.hypot(hx - px, hy - py);
+  const len = Math.min(dist * 0.94, rad * (1.6 + fall * 16));
+  const half = rad * Math.max(0.12, 0.9 - fall * 0.78);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang);
+  ctx.globalCompositeOperation = "lighter";
+  const ink = ctx.createLinearGradient(0, 0, len, 0);
+  ink.addColorStop(0, `rgba(255, 220, 150, ${0.05 + fall * 0.28})`);
+  ink.addColorStop(0.35, `rgba(255, 168, 48, ${0.18 + fall * 0.35})`);
+  ink.addColorStop(1, "rgba(255, 140, 30, 0)");
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(0, -half);
+  ctx.quadraticCurveTo(len * 0.45, -half * 0.15, len, 0);
+  ctx.quadraticCurveTo(len * 0.45, half * 0.15, 0, half);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(rad * 0.15, 0);
+  ctx.lineTo(len * (0.62 + fall * 0.3), 0);
+  ctx.strokeStyle = `rgba(255, 246, 220, ${0.25 + fall * 0.55})`;
+  ctx.lineWidth = Math.max(0.8, rad * (0.12 - fall * 0.06));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWarpGhost(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  hx: number,
+  hy: number,
+  rad: number,
+  fall: number,
+  color: string,
+) {
+  if (fall < 0.42) return;
+  const ang = Math.atan2(hy - py, hx - px);
+  const dist = Math.hypot(hx - px, hy - py);
+  const along = Math.min(dist * 0.72, rad * (4 + fall * 10));
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = Math.min(0.8, (fall - 0.42) * 1.35);
+  for (let i = 0; i < 3; i++) {
+    const t = 0.22 + i * 0.22;
+    const gx = along * t;
+    const gy = 0;
+    const rx = rad * (0.85 + fall * 1.4) * (1 - t * 0.35);
+    const ry = rad * Math.max(0.08, 0.55 - fall * 0.4 - i * 0.06);
+    ctx.beginPath();
+    ctx.ellipse(gx, gy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = color;
     ctx.fill();
   }
   ctx.restore();
@@ -1701,6 +1922,8 @@ function drawBody(
 
   if (b.kind === "ship" && b.team === 0 && !b.traitor && b.grace > 0.04) return;
 
+  const warp = b.kind === "hole" || b.kind === "bolt" || b.kind === "beam" ? null : tidalAt(sim, pos.x, pos.y);
+  const paintSprite = () => {
   if (b.kind === "asteroid") drawAsteroid(ctx, b, px, py, rad);
   else if (b.kind === "planet") {
     if ((b.dawn || 0) > 0) drawLifeDawn(ctx, px, py, rad, b.dawn || 0);
@@ -1883,6 +2106,24 @@ function drawBody(
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
+  }
+  };
+
+  if (warp && warp.fall > 0.08) {
+    const [hx, hy] = project(warp.hx, warp.hy);
+    drawWarpGhost(ctx, px, py, hx, hy, rad, warp.fall, warpTint(b));
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(warp.ang);
+    ctx.translate((warp.stretch - 1) * rad * 0.46, 0);
+    ctx.scale(warp.stretch, warp.squash);
+    ctx.rotate(-warp.ang);
+    ctx.translate(-px, -py);
+    paintSprite();
+    ctx.restore();
+    drawTidalTail(ctx, px, py, hx, hy, warp.fall, rad);
+  } else {
+    paintSprite();
   }
 
   if (b.kind === "planet" && (b.banner > 0 || b.id === sim.selectedId)) {

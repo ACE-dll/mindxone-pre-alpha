@@ -217,16 +217,16 @@ const CAVE = `
 ###gggggggggggggggggg###
 ##gggggggggggggggggggg##
 ##gggggggggggggggggggg##
-##gggggggggggggggggggg##
-##gggggggggggggggggggg##
-##gggggggggggggggggggg##
-##gggggggggggggggggggg##
+##gggggggggggggggggggggg
+##gggggggggggggggggggggg
+##gggggggggggggggggggggg
+##gggggggggggggggggggggg
 ##gggggggggggggggggggg##
 ##gggggggggggggggggggg##
 ##gggggggggggggggggggg##
 ##gggggggggggggggggggg##
 ###gggggggggggggggggg###
-####pppppppppppppppp####
+########################
 `.trim().split("\n");
 
 const CRYSTAL = `
@@ -559,8 +559,12 @@ fillRect(SCENIC, 20, 2, 4, 3, "w");
 fillRect(SCENIC, 24, 13, 3, 3, "w");
 
 const SIDE = blank(22, 36);
-for (let r = 0; r < 22; r++) SIDE[r] = "H".repeat(22);
-fillRect(SIDE, 22, 9, 4, 14, "p");
+for (let r = 0; r < 20; r++) {
+  const row = SIDE[r].split("");
+  for (let c = 0; c < row.length; c++) if (c < 8 || c > 15) row[c] = "H";
+  SIDE[r] = row.join("");
+}
+fillRect(SIDE, 0, 9, 4, 36, "p");
 fillRect(SIDE, 26, 2, 5, 3, "w");
 fillRect(SIDE, 30, 15, 5, 3, "w");
 
@@ -1017,7 +1021,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   if (zone === "side") {
     return [
       { id: "statue", kind: "spire", c: 4, r: 28, cw: 1, ch: 1, block: "all", hp: 60, tall: 3, layer: "sort" },
-      sign("sign-n", 14, 24, "Town"),
+      sign("sign-n", 14, 2, "Town"),
       sign("sign-s", 6, 33, "Pyramid"),
     ];
   }
@@ -1197,7 +1201,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   };
   if (zone === "town") {
     if (hit("town", c, r, 9, 12, 0)) return { zone: "scenic", c: 8, r: 30, door: 0 };
-    if (hit("town", c, r, 9, 12, 17)) return { zone: "side", c: 10, r: 23, door: 0 };
+    if (hit("town", c, r, 9, 12, 17)) return { zone: "side", c: 10, r: 1, door: 0 };
     if (hit("town", c, r, 0, 0, 9)) return { zone: "road", c: 34, r: 6, door: 0 };
     if (hit("town", c, r, 23, 23, 9)) return { zone: "road", c: 1, r: 6, door: 2 };
     if (hit("town", c, r, 2, 2, 4)) return { zone: "hall", c: 6, r: 7, door: 0, need: "hall" };
@@ -1206,7 +1210,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (r === 0 && c >= 7 && c <= 10) return { zone: "sanctuary", ...arrive("sanctuary", 10, 15, "s"), door: 0 };
     if (r === 31 && c >= 7 && c <= 10) return { zone: "town", ...arrive("town", 10, 0, "n"), door: 0 };
   } else if (zone === "side") {
-    if (r === 22 && c >= 9 && c <= 12) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
+    if (r === 0 && c >= 9 && c <= 12) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
     if (r === 35 && c >= 9 && c <= 12) return { zone: "pad", ...arrive("pad", 17, 0, "n"), door: 0 };
   } else if (zone === "road") {
     const west = c === 0 && r >= 5 && r <= 8;
@@ -1249,7 +1253,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (r === 10 && c >= 6 && c <= 9) return { zone: "homes", ...arrive("homes", 11, 0, "n"), door: 0 };
   } else if (zone === "pad") {
     if (hit("pad", c, r, 16, 19, 0)) return { zone: "side", c: 10, r: 34, door: 0 };
-    if (hit("pad", c, r, 16, 19, 21)) return { zone: "tech", c: 11, r: 26, door: 0 };
+    if (hit("pad", c, r, 16, 19, 21)) return { zone: "tech", c: 11, r: 1, door: 0 };
     if (hit("pad", c, r, 18, 18, 7)) return { zone: "ark", c: 10, r: 12, door: 0 };
   } else if (zone === "ark") {
     if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 16, door: 0 };
@@ -1302,9 +1306,9 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       const south = stationSouth(kit);
       return { zone: "station", c: south.right, r: south.rows - 2, door: 0 };
     }
-    if (hit("beach", c, r, 0, 0, 6)) return { zone: "cave", c: 11, r: 12, door: 0 };
+    if (hit("beach", c, r, 0, 0, 6)) return { zone: "cave", c: 21, r: 5, door: 0 };
   } else if (zone === "cave") {
-    if (r === 13 && c >= 4 && c <= 19) return { zone: "beach", ...arrive("beach", 0, 6, "w"), door: 0 };
+    if (c === 23 && r >= 4 && r <= 7) return { zone: "beach", ...arrive("beach", 0, 6, "w"), door: 0 };
     if (r === 0 && c >= 4 && c <= 19) return { zone: "crystal", c: 12, r: 12, door: 0 };
   } else if (zone === "crystal") {
     if (r === 13 && c >= 12 && c <= 14) return { zone: "cave", c: 12, r: 1, door: 0 };

@@ -658,6 +658,7 @@ export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false)
 	land.firstWorld = firstWorld;
 	rememberArts(land);
 	if (groundCache) groundCache.clear();
+	heliumBooms.length = 0;
 }
 var LAND_ZONES = {
 	pad: 1,
@@ -1832,6 +1833,70 @@ function enter(land, zone, x, y) {
 	land.step = 0;
 	land.seat = false;
 }
+function rimOf(zone, c, r) {
+	const { cols, rows } = metrics(zone);
+	if (c < 0 || r < 0 || c >= cols || r >= rows) return "";
+	const dn = r;
+	const ds = rows - 1 - r;
+	const dw = c;
+	const de = cols - 1 - c;
+	const m = Math.min(dn, ds, dw, de);
+	if (m > 1) return "";
+	if (dn === m && ds !== m) return "n";
+	if (ds === m && dn !== m) return "s";
+	if (dw === m && de !== m) return "w";
+	return "e";
+}
+function cellOpen(zone, c, r, door, kit) {
+	const { cols, rows } = metrics(zone);
+	if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+	if (portalAt(zone, c, r, door, kit)) return false;
+	return !tileBlocked(zone, c, r, /* @__PURE__ */ new Set(), kit);
+}
+function insideRim(zone, edge, c, r, door, kit) {
+	const { cols, rows } = metrics(zone);
+	for (let depth = 0; depth <= 4; depth++) {
+		for (let slide = 0; slide <= 4; slide++) {
+			const signs = slide === 0 ? [0] : [-1, 1];
+			for (let s = 0; s < signs.length; s++) {
+				const off = slide * signs[s];
+				let cc = c;
+				let rr = r;
+				if (edge === "n") {
+					rr = depth;
+					cc = c + off;
+				} else if (edge === "s") {
+					rr = rows - 1 - depth;
+					cc = c + off;
+				} else if (edge === "w") {
+					cc = depth;
+					rr = r + off;
+				} else if (edge === "e") {
+					cc = cols - 1 - depth;
+					rr = r + off;
+				} else return null;
+				if (cellOpen(zone, cc, rr, door, kit)) return { c: cc, r: rr };
+			}
+		}
+	}
+	return null;
+}
+function landingCell(land, gate, srcC, srcR) {
+	if (indoorZone(land.zone)) return { c: gate.c, r: gate.r };
+	const from = rimOf(land.zone, srcC, srcR);
+	if (!from) return { c: gate.c, r: gate.r };
+	const want = from === "n" ? "s" : from === "s" ? "n" : from === "w" ? "e" : "w";
+	const at = rimOf(gate.zone, gate.c, gate.r);
+	if (at === want) return { c: gate.c, r: gate.r };
+	if (at && at !== from) return { c: gate.c, r: gate.r };
+	const { cols, rows } = metrics(gate.zone);
+	const fx = (gate.c + .5) / cols;
+	const fy = (gate.r + .5) / rows;
+	const wrong = from === "s" && fy > .34 || from === "n" && fy < .66 || from === "e" && fx > .34 || from === "w" && fx < .66;
+	if (!wrong && at !== from) return { c: gate.c, r: gate.r };
+	const fixed = insideRim(gate.zone, want, gate.c, gate.r, gate.door, land.kit);
+	return fixed || { c: gate.c, r: gate.r };
+}
 function door(land) {
 	if (land.preview || land.veilPhase) return;
 	const { cols, rows } = metrics(land.zone);
@@ -1845,13 +1910,20 @@ function door(land) {
 	if (fx < 0.28 && c > 0) tries.push([c - 1, r]);
 	if (fx > 0.72 && c < cols - 1) tries.push([c + 1, r]);
 	let gate = null;
+	let srcC = c;
+	let srcR = r;
 	for (let i = 0; i < tries.length; i++) {
 		gate = portalAt(land.zone, tries[i][0], tries[i][1], land.door, land.kit);
-		if (gate) break;
+		if (gate) {
+			srcC = tries[i][0];
+			srcR = tries[i][1];
+			break;
+		}
 	}
 	if (!gate) return;
 	if (gate.need && broken.has(saveKey(land, gate.need))) return;
-	const spot = centerOf(gate.zone, gate.c, gate.r);
+	const landAt = landingCell(land, gate, srcC, srcR);
+	const spot = centerOf(gate.zone, landAt.c, landAt.r);
 	const indoors = indoorZone(land.zone) || indoorZone(gate.zone);
 	land.veilFast = indoors;
 	land.veilHold = 0;
@@ -2372,6 +2444,7 @@ function hurtProp(land, p, amount) {
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
 		if (p.kind === "titan") fellTitan(land);
+		if (p.kind === "silo") detonateSilo(land, p, true);
 		if (INFRA[p.kind]) queueProminence(land, -0.025);
 		judgeStars(land, p);
 	}
@@ -2431,7 +2504,94 @@ function smashProp(land, p, amount) {
 	if (p.hpNow <= 0) {
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
+		if (p.kind === "silo") detonateSilo(land, p, false);
 	}
+}
+var heliumBooms = [];
+function detonateSilo(land, p, blamed) {
+	if (!p || p.kind !== "silo" || p.detonated) return;
+	p.detonated = true;
+	const { cols, rows } = metrics(land.zone);
+	const x = (p.c + p.cw / 2) / cols;
+	const y = (p.r + p.ch * 0.5) / rows;
+	heliumBooms.push({ x, y, age: 0, life: 1.45, zone: land.zone });
+	land.quake = Math.max(land.quake || 0, 1.2);
+	hear(land, "boom");
+	const reach = 7.4;
+	const pd = Math.hypot((land.x - x) * cols, (land.y - y) * rows);
+	if (pd < reach && !land.downed) {
+		const fall = 1 - pd / reach;
+		nick(land, 0.5 + fall * fall * 0.85);
+	}
+	const saved = land.swing;
+	land.swing = blamed ? saved + 1 : 4200 + (heliumBooms.length % 50);
+	for (const folk of folks) {
+		if (folk.hp <= 0) continue;
+		const d = Math.hypot((folk.x - x) * cols, (folk.y - y) * rows);
+		if (d >= reach) continue;
+		const fall = 1 - d / reach;
+		hurtFolk(folk, land, Math.round(260 + fall * fall * 300));
+		if (folk.hp > 0) igniteFolk(folk, 4);
+	}
+	land.swing = saved;
+	for (const other of props) {
+		if (other === p || other.kind !== "silo" || other.detonated || other.hpNow <= 0) continue;
+		const ox = (other.c + other.cw / 2) / cols;
+		const oy = (other.r + other.ch * 0.5) / rows;
+		if (Math.hypot((ox - x) * cols, (oy - y) * rows) >= reach * 0.72) continue;
+		other.hpNow = 0;
+		broken.add(saveKey(land, other.id));
+		markRuin(land, other);
+		if (blamed) {
+			queueProminence(land, -0.025);
+			judgeStars(land, other);
+		}
+		detonateSilo(land, other, blamed);
+	}
+}
+function stepHelium(land, dt) {
+	for (let i = heliumBooms.length - 1; i >= 0; i--) {
+		const boom = heliumBooms[i];
+		boom.age += dt;
+		if (boom.age >= boom.life || boom.zone !== land.zone) heliumBooms.splice(i, 1);
+	}
+}
+function drawHeliumBooms(ctx, land) {
+	if (!heliumBooms.length) return;
+	const { cols, rows } = metrics(land.zone);
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	for (const boom of heliumBooms) {
+		if (boom.zone !== land.zone) continue;
+		const u = Math.min(1, boom.age / boom.life);
+		const grow = 1 - (1 - Math.min(1, u / 0.26)) ** 3;
+		const fade = u < 0.34 ? 1 : Math.max(0, 1 - (u - 0.34) / 0.66);
+		const radius = TILE * (2.4 + grow * 8.6);
+		const x = boom.x * cols * TILE;
+		const y = boom.y * rows * TILE;
+		ctx.strokeStyle = `rgba(255, 196, 110, ${0.8 * fade})`;
+		ctx.lineWidth = Math.max(4, TILE * 0.16);
+		ctx.beginPath();
+		ctx.arc(x, y, radius * (0.78 + u * 0.42), 0, Math.PI * 2);
+		ctx.stroke();
+		const ball = ctx.createRadialGradient(x, y - radius * 0.04, radius * 0.04, x, y, radius);
+		ball.addColorStop(0, `rgba(255, 250, 230, ${0.96 * fade})`);
+		ball.addColorStop(0.16, `rgba(255, 226, 140, ${0.92 * fade})`);
+		ball.addColorStop(0.4, `rgba(255, 168, 86, ${0.74 * fade})`);
+		ball.addColorStop(0.68, `rgba(255, 122, 78, ${0.4 * fade})`);
+		ball.addColorStop(1, "rgba(255, 96, 120, 0)");
+		ctx.fillStyle = ball;
+		ctx.beginPath();
+		ctx.arc(x, y, radius, 0, Math.PI * 2);
+		ctx.fill();
+		if (u < 0.2) {
+			ctx.fillStyle = `rgba(255, 252, 240, ${(1 - u / 0.2) * 0.8})`;
+			ctx.beginPath();
+			ctx.arc(x, y, radius * 0.42, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	}
+	ctx.restore();
 }
 function nearestInfra(folk, cols, rows) {
 	let best = null;
@@ -2447,6 +2607,20 @@ function nearestInfra(folk, cols, rows) {
 		}
 	}
 	return best;
+}
+function shoveFolk(folk, land) {
+	const { cols, rows } = metrics(land.zone);
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
+	const charged = !land.pushTap;
+	const reach = energyRank(land.energy || 0).range;
+	const tiles = charged ? 9 + reach * 3.5 : 3.4;
+	const decay = 2.6;
+	const stop = 0.18;
+	folk.kx = dc * (tiles / cols * decay + stop);
+	folk.ky = dr * (tiles / rows * decay + stop);
+	folk.tx = folk.x;
+	folk.ty = folk.y;
 }
 function strike(land) {
 	ensureProps(land);
@@ -2465,6 +2639,10 @@ function strike(land) {
 		if (folk.hp <= 0) continue;
 		if (hits.some((box) => overlap(box, folkHitBox(folk, aw, ah, tall)))) {
 			hurtFolk(folk, land, amount);
+			if ((land.art || "push") === "push" && land.firing > 0 && folk.shoveSwing !== land.swing) {
+				folk.shoveSwing = land.swing;
+				shoveFolk(folk, land);
+			}
 			if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
 			else if (land.fireBeam && land.firing > 0 || land.ball > 0 && land.ballKind === "fire" && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
 		}
@@ -4845,6 +5023,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	}
 	land.stepDt = dt;
 	land.clock += dt;
+	stepHelium(land, dt);
 	tickRuins(land.year || 0);
 	ensureProps(land);
 	for (const prop of props) {
@@ -8192,6 +8371,7 @@ export function renderLand(ctx, w, h, land) {
 		}
 	}
 	drawWeatherAir(ctx, land, camX, camY, viewW, viewH);
+	drawHeliumBooms(ctx, land);
 	ctx.restore();
 	if ((land.veil || 0) > .01) {
 		ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, land.veil))})`;
@@ -8327,7 +8507,28 @@ function roadCell(zone, c, r, ch) {
 	if (zone === "beach" && lr === 6 && ch === "g") return true;
 	return false;
 }
-function paintMouths() {}
+function paintMouths(g, kit, zone, cols, rows, grid) {
+	if (!g || zone !== "cave" || !grid) return;
+	for (let r = 0; r < rows; r++) {
+		const row = grid[r] || "";
+		for (let c = 0; c < cols; c++) {
+			const ch = row[c] || "#";
+			const x = c * TILE;
+			const y = r * TILE;
+			if (r === rows - 1) {
+				g.fillStyle = "#2a261f";
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = "rgba(0,0,0,0.35)";
+				g.fillRect(x, y, TILE, 8);
+			} else if (c >= cols - 2 && ch !== "#") {
+				g.fillStyle = "#b08968";
+				g.fillRect(x, y, TILE, TILE);
+				g.fillStyle = "rgba(255,236,210,0.35)";
+				g.fillRect(x + 3, y + TILE * 0.35, TILE - 6, 4);
+			}
+		}
+	}
+}
 function nibiruBlue(g, w, h) {
 	const img = g.getImageData(0, 0, w, h);
 	const d = img.data;
@@ -8468,69 +8669,7 @@ function paintLanding(g, kit, cols, rows, grid) {
 		}
 	}
 	if (!cells.length) return;
-	let minC = cols;
-	let maxC = 0;
-	let maxR = 0;
-	for (const cell of cells) {
-		if (cell.c < minC) minC = cell.c;
-		if (cell.c > maxC) maxC = cell.c;
-		if (cell.r > maxR) maxR = cell.r;
-	}
 	g.save();
-	g.fillStyle = "rgba(0,0,0,0.35)";
-	g.beginPath();
-	g.ellipse((minC + maxC + 1) * TILE / 2, (maxR + 1) * TILE + 10, (maxC - minC + 1) * TILE * 0.46, 16, 0, 0, Math.PI * 2);
-	g.fill();
-	const at = (c, r) => grid[r]?.[c] ?? "#";
-	for (const cell of cells) {
-		const x = cell.c * TILE;
-		const y = cell.r * TILE;
-		if (cell.ch === "X") {
-			g.fillStyle = look.dark;
-			g.fillRect(x, y, TILE, TILE);
-			g.strokeStyle = look.base;
-			g.lineWidth = 2;
-			const courses = look.kind === "pad" ? 2 : 5;
-			for (let k = 0; k < courses; k++) {
-				const yy = y + 6 + k * ((TILE - 8) / courses);
-				if (look.kind === "pad") {
-					g.strokeStyle = look.lite;
-					g.beginPath();
-					g.moveTo(x + 8 + (k % 2) * 10, y + 4);
-					g.lineTo(x + 8 + (k % 2) * 10, y + TILE - 4);
-					g.stroke();
-				} else {
-					g.beginPath();
-					g.moveTo(x + 3, yy);
-					g.lineTo(x + TILE - 3, yy);
-					g.stroke();
-				}
-			}
-		} else if (cell.ch === "S") {
-			g.fillStyle = cell.r <= 5 ? look.lite : look.base;
-			g.fillRect(x, y, TILE, TILE);
-			g.fillStyle = look.dark;
-			g.fillRect(x, y, TILE, 14);
-			g.fillStyle = look.line;
-			g.fillRect(x + 6, y + TILE - 7, TILE - 12, 2);
-			if (at(cell.c - 1, cell.r) !== "S") {
-				g.fillStyle = look.dark;
-				g.fillRect(x, y, 4, TILE);
-			}
-			if (at(cell.c + 1, cell.r) !== "S") {
-				g.fillStyle = look.dark;
-				g.fillRect(x + TILE - 4, y, 4, TILE);
-			}
-		} else {
-			g.fillStyle = look.lite;
-			g.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-			g.fillStyle = look.dark;
-			if (at(cell.c - 1, cell.r) !== "T") g.fillRect(x, y, 5, TILE);
-			if (at(cell.c + 1, cell.r) !== "T") g.fillRect(x + TILE - 5, y, 5, TILE);
-			if (at(cell.c, cell.r - 1) !== "T") g.fillRect(x, y, TILE, 5);
-			if (at(cell.c, cell.r + 1) !== "T") g.fillRect(x, y + TILE - 5, TILE, 5);
-		}
-	}
 	const tops = cells.filter((cell) => cell.ch === "T");
 	if (tops.length) {
 		const cx = (tops.reduce((s, cell) => s + cell.c, 0) / tops.length + 0.5) * TILE;
@@ -8832,7 +8971,7 @@ function paintRoute(kit, zone, cols, rows, grid) {
 	};
 	const art = chart[zone] ? pic(chart[zone]) : null;
 	const got = !!(art && art.complete && art.naturalWidth > 8);
-	const key = `route:${kit}:${zone}:${cols}x${rows}:${got ? 1 : 0}:px3`;
+	const key = `route:${kit}:${zone}:${cols}x${rows}:${got ? 1 : 0}:px5`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (typeof document === "undefined") return null;
@@ -8895,34 +9034,9 @@ function paintRoute(kit, zone, cols, rows, grid) {
 					g.ellipse(x + TILE * 0.58, y + TILE * 0.46, 8, 4.5, 0, 0, Math.PI * 2);
 					g.fill();
 				}
-			} else if (ch === "p") {
-				const tech = zone === "tech";
-				const stone = tech ? "#c5ced8" : road.base;
-				const lite = tech ? "#f3f6fa" : road.lite;
-				const dark = tech ? "#5a6572" : road.dark;
-				const line = tech ? "#e2c56a" : road.line;
-				const n = (c * 13 + r * 7) % 4;
-				g.fillStyle = n === 0 ? lite : n === 1 ? stone : n === 2 ? dark : stone;
+			} else if (ch === "p" && (!got || zone === "side")) {
+				g.fillStyle = zone === "tech" ? "#c5ced8" : road.base;
 				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = dark;
-				g.fillRect(x, y, TILE, 3);
-				g.fillRect(x, y, 3, TILE);
-				g.fillStyle = n % 2 === 0 ? lite : stone;
-				g.fillRect(x + 5, y + 5, TILE - 11, TILE * 0.4);
-				g.fillStyle = n % 2 === 0 ? stone : line;
-				g.fillRect(x + 6, y + TILE * 0.52, TILE - 13, TILE * 0.28);
-				if (tech && (c + r) % 3 === 0) {
-					g.fillStyle = "#2c7f98";
-					g.fillRect(x + TILE * 0.3, y + TILE * 0.3, TILE * 0.4, TILE * 0.18);
-				}
-				if (!tech && (c * 3 + r) % 8 === 0) {
-					g.fillStyle = ["#f6e27a", "#ffd0e4", "#fffef8", "#d8fff4"][(c + r) % 4];
-					g.beginPath();
-					g.arc(x + 9, y + TILE - 9, 2.6, 0, Math.PI * 2);
-					g.fill();
-				}
-				g.fillStyle = line;
-				g.fillRect(x + TILE * 0.46, y + 6, 2, TILE - 12);
 			} else if (!got) {
 				const shift = (c * 3 + r * 5) % 6;
 				g.fillStyle = `hsl(${(hue + 78) % 360} 34% ${24 + shift}%)`;
@@ -8981,7 +9095,7 @@ function paintGround(kit: number, zone: Zone) {
     const file = zone === "fields" && kit >= 2 ? "fieldsx" : zone;
     const plate = pic(`/land/wild/${file}.jpg?v=pad3`);
     if (plate.complete && plate.naturalWidth > 8) {
-      const pkey = `wild:${kit}:${file}:mouth`;
+      const pkey = `wild:${kit}:${file}:mouth2`;
       const cached = groundCache.get(pkey);
       if (cached) return cached;
       if (typeof document === "undefined") return null;
