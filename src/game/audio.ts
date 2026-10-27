@@ -1826,7 +1826,7 @@ export class AudioEngine {
     sub.frequency.setValueAtTime(96, t);
     sub.frequency.exponentialRampToValueAtTime(34, t + 0.18);
     subGain.gain.setValueAtTime(0.0001, t);
-    subGain.gain.exponentialRampToValueAtTime(0.56, t + 0.008);
+    subGain.gain.exponentialRampToValueAtTime(0.392, t + 0.008);
     subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
     sub.connect(subGain);
     subGain.connect(bus);
@@ -1838,13 +1838,13 @@ export class AudioEngine {
     knock.frequency.setValueAtTime(148, t);
     knock.frequency.exponentialRampToValueAtTime(48, t + 0.07);
     knockGain.gain.setValueAtTime(0.0001, t);
-    knockGain.gain.exponentialRampToValueAtTime(0.3, t + 0.004);
+    knockGain.gain.exponentialRampToValueAtTime(0.21, t + 0.004);
     knockGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
     knock.connect(knockGain);
     knockGain.connect(bus);
     knock.start(t);
     knock.stop(t + 0.13);
-    this.noiseSweep(0.045, 0.11, 160, 36, 0.85, "lowpass");
+    this.noiseSweep(0.045, 0.077, 160, 36, 0.85, "lowpass");
   }
 
   private launchChime() {

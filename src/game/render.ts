@@ -248,11 +248,13 @@ function easeGaze(sim: Sim, x: number, y: number, mul: number, dt: number) {
   gazeMul += (mul - gazeMul) * k;
 }
 
-let pauseDots: { u: number; v: number; d: number; r: number; a: number }[] | null = null;
+let pauseDots: { u: number; v: number; d: number; r: number; a: number; color: string }[] | null = null;
+
+const PAUSE_SPECTRA = ["#9bb0ff", "#cad7ff", "#fff4ea", "#ffe3a1", "#ffc48a", "#ff8d6b", "#ff6d8a", "#d7b3ff", "#7ec8ff"];
 
 function pauseStarfield() {
   if (pauseDots) return pauseDots;
-  const dots: { u: number; v: number; d: number; r: number; a: number }[] = [];
+  const dots: { u: number; v: number; d: number; r: number; a: number; color: string }[] = [];
   let seed = 0x9e3779b9;
   const rnd = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -260,12 +262,14 @@ function pauseStarfield() {
   };
   for (let i = 0; i < 720; i++) {
     const near = rnd();
+    const spectral = rnd() < 0.25;
     dots.push({
       u: rnd(),
       v: rnd(),
       d: 0.12 + near * 0.88,
-      r: near > 0.94 ? 1.55 : near > 0.78 ? 1.05 : 0.55,
+      r: (near > 0.94 ? 1.55 : near > 0.78 ? 1.05 : 0.55) * 0.78,
       a: 0.32 + rnd() * 0.68,
+      color: spectral ? PAUSE_SPECTRA[(rnd() * PAUSE_SPECTRA.length) | 0] : "#ffffff",
     });
   }
   pauseDots = dots;
@@ -275,13 +279,13 @@ function pauseStarfield() {
 function drawPauseStars(ctx: CanvasRenderingContext2D, w: number, h: number, view: DioramaView) {
   const dots = pauseStarfield();
   ctx.save();
-  ctx.fillStyle = "#ffffff";
   for (const s of dots) {
     const slide = s.d;
     const x = ((s.u * w + view.yaw * w * 0.15 * slide) % w + w) % w;
     const y = ((s.v * h + view.pitch * h * 0.19 * slide) % h + h) % h;
     ctx.globalAlpha = s.a;
-    if (s.r < 0.8) ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = s.color;
+    if (s.r < 0.7) ctx.fillRect(x, y, 1, 1);
     else {
       ctx.beginPath();
       ctx.arc(x, y, s.r, 0, Math.PI * 2);

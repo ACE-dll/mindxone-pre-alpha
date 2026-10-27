@@ -638,6 +638,12 @@ export function armLandArt() {
 			pic(`/land/peoples/${id}/f-basket.png?v=bask2`);
 			pic(`/land/peoples/${id}/m-kneel.png?v=kneel2`);
 		}
+		for (const id of [0, 1, 2, 4, 5, 8]) {
+			pic(`/land/dojo/face-${id}.png?v=dojo2`);
+			pic(`/land/dojo/room-${id}.jpg?v=dojo2`);
+		}
+		pic("/land/maze/wall.jpg?v=maze2");
+		pic("/land/maze/floor.jpg?v=maze2");
 		for (const name of ["fields", "fieldsx", "meadow", "beach", "cave", "crystal", "stalag", "temple"]) pic(`/land/wild/${name}.jpg?v=pad3`);
 		for (const name of ["snow.jpg", "leaves.png", "maple.png", "oak.png", "mound.png", "roof.png"]) pic(`/land/weather/${name}`);
 	}
@@ -1348,7 +1354,15 @@ function dojoCloth(look) {
 	return `hsl(${look.hue} 62% 42%)`;
 }
 var dojoSprites = /* @__PURE__ */ new Map();
+const DOJO_ART = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 4, 5: 5, 6: 0, 7: 1, 8: 8 };
+function dojoArt(kit) {
+	const look = dojoLook(kit);
+	return DOJO_ART[look.family] ?? 0;
+}
 function dojoSprite(kit) {
+	const img = pic(`/land/dojo/face-${dojoArt(kit)}.png?v=dojo2`);
+	if (ready(img)) return img;
+	if (!img.complete) return null;
 	const look = dojoLook(kit);
 	const hit = dojoSprites.get(look.n);
 	if (hit) return hit;
@@ -1525,11 +1539,13 @@ function drawDojoCrest(g, look, x, y) {
 	g.restore();
 }
 function paintDojoRoom(kit, cols, rows, grid) {
-	const look = dojoLook(kit);
-	const key = `dojo-room:${look.n}:${cols}x${rows}`;
+	const art = dojoArt(kit);
+	const room = pic(`/land/dojo/room-${art}.jpg?v=dojo2`);
+	const key = `dojo-room:${art}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
-	if (typeof document === "undefined") return null;
+	if (!room.complete) return null;
+	if (!(room.naturalWidth > 8) || typeof document === "undefined") return null;
 	const w = cols * TILE;
 	const h = rows * TILE;
 	const cnv = document.createElement("canvas");
@@ -1537,52 +1553,9 @@ function paintDojoRoom(kit, cols, rows, grid) {
 	cnv.height = h;
 	const g = cnv.getContext("2d");
 	if (!g) return null;
-	const cloth = dojoCloth(look);
-	for (let r = 0; r < rows; r++) {
-		for (let c = 0; c < cols; c++) {
-			const x = c * TILE;
-			const y = r * TILE;
-			const ch = grid[r]?.[c] ?? "#";
-			if (ch === "#" || ch === " ") {
-				g.fillStyle = r === 0 ? look.roof : look.wall;
-				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = look.beam;
-				g.fillRect(x, y, TILE, 4);
-				g.fillRect(x, y, 4, TILE);
-				if ((c + look.n) % 3 === 0) g.fillRect(x + 8, y + 10, TILE - 16, TILE - 18);
-			} else {
-				const board = (r + look.n) % 2 === 0 ? look.trim : look.base;
-				g.fillStyle = board;
-				g.fillRect(x, y, TILE, TILE);
-				g.strokeStyle = "rgba(0,0,0,0.15)";
-				g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
-			}
-		}
-	}
-	const mx = w / 2;
-	const my = h * 0.46;
-	g.fillStyle = cloth;
-	g.globalAlpha = 0.9;
-	if (look.family === 1 || look.family === 6 || look.n % 2 === 0) {
-		g.beginPath();
-		g.ellipse(mx, my, TILE * 2.3, TILE * 1.55, 0, 0, Math.PI * 2);
-		g.fill();
-		g.globalAlpha = 1;
-		g.strokeStyle = look.trim;
-		g.lineWidth = 4;
-		g.stroke();
-	} else {
-		g.fillRect(mx - TILE * 2.1, my - TILE * 1.4, TILE * 4.2, TILE * 2.8);
-		g.globalAlpha = 1;
-		g.strokeStyle = look.trim;
-		g.lineWidth = 4;
-		g.strokeRect(mx - TILE * 2.1, my - TILE * 1.4, TILE * 4.2, TILE * 2.8);
-	}
-	g.fillStyle = look.trim;
-	drawDojoCrest(g, look, mx, my);
-	g.fillStyle = cloth;
-	g.fillRect(TILE * 1.2, TILE * 1.3, 10, TILE * 1.6);
-	g.fillRect(w - TILE * 1.4, TILE * 1.3, 10, TILE * 1.6);
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	g.drawImage(room, 0, 0, w, h);
 	groundCache.set(key, cnv);
 	return cnv;
 }
@@ -1797,7 +1770,8 @@ function solid(land, x, y, flying) {
 	const c = Math.floor(x * cols);
 	const r = Math.floor(y * rows);
 	const ch = groundAt(land.zone, c, r, land.kit);
-	if (ch === "#" || ch === "X" || ch === "H") return true;
+	if (ch === "#" || ch === "H") return true;
+	if (ch === "X" && !flying) return true;
 	const dead = deadIds();
 	for (const p of props) {
 		if (dead.has(p.id)) continue;
@@ -6912,31 +6886,6 @@ function drawSonicCone(ctx, land, aw, ah, height, viewH) {
 	}
 	ctx.restore();
 }
-function drawPyramidDoor(ctx, land) {
-	if (land.zone !== "pad") return;
-	const n = scaleOf("pad");
-	const x = 16.35 * n * TILE;
-	const y = 7.05 * n * TILE;
-	const w = 3.3 * n * TILE;
-	const h = 2.95 * n * TILE;
-	ctx.save();
-	ctx.fillStyle = "rgba(42, 28, 16, 0.96)";
-	ctx.fillRect(x, y, w, h * 0.16);
-	ctx.fillStyle = "#1a120c";
-	ctx.fillRect(x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.9);
-	ctx.fillStyle = "#070604";
-	ctx.fillRect(x + w * 0.2, y + h * 0.16, w * 0.6, h * 0.84);
-	const glow = ctx.createLinearGradient(x, y, x, y + h);
-	glow.addColorStop(0, "rgba(232, 186, 74, 0.05)");
-	glow.addColorStop(0.35, "rgba(232, 176, 64, 0.28)");
-	glow.addColorStop(1, "rgba(0, 0, 0, 0.15)");
-	ctx.fillStyle = glow;
-	ctx.fillRect(x + w * 0.22, y + h * 0.2, w * 0.56, h * 0.78);
-	ctx.strokeStyle = "#e8c56a";
-	ctx.lineWidth = 3;
-	ctx.strokeRect(x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.86);
-	ctx.restore();
-}
 function drawBoom(ctx, x, y, face, height, age) {
 	fxArt();
 	const fade = Math.max(0, 1 - age);
@@ -6960,32 +6909,34 @@ function drawBoom(ctx, x, y, face, height, age) {
 	ctx.restore();
 }
 function drawAura(ctx, x, y, height, time, energy) {
-	const pulse = .55 + Math.sin(time * 16) * .12 + energy * .28;
+	const pulse = .72 + Math.sin(time * 2.6) * .1 + energy * .34;
 	ctx.save();
 	ctx.translate(x, y);
-	ctx.globalCompositeOperation = "lighter";
-	const glow = ctx.createRadialGradient(0, height * .05, height * .05, 0, 0, height * .78);
-	glow.addColorStop(0, `rgba(255,255,255,${0.16 * pulse})`);
-	glow.addColorStop(.4, `rgba(236,244,255,${0.08 * pulse})`);
-	glow.addColorStop(1, "rgba(255,255,255,0)");
-	ctx.fillStyle = glow;
+	const haze = ctx.createRadialGradient(0, -height * .1, height * .08, 0, -height * .15, height * 1.45);
+	haze.addColorStop(0, `rgba(255,255,255,${0.2 * pulse})`);
+	haze.addColorStop(.42, `rgba(245,248,255,${0.1 * pulse})`);
+	haze.addColorStop(1, "rgba(255,255,255,0)");
+	ctx.fillStyle = haze;
 	ctx.beginPath();
-	ctx.ellipse(0, height * .02, height * .42, height * .7, 0, 0, Math.PI * 2);
+	ctx.ellipse(0, -height * .08, height * 1.05, height * 1.35, 0, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.lineCap = "round";
-	ctx.strokeStyle = "rgba(255,255,255,0.9)";
-	const spikes = 9;
-	for (let i = 0; i < spikes; i++) {
-		const side = i % 2 === 0 ? -1 : 1;
-		const spread = ((i % 5) - 2) * height * .11;
-		const flick = Math.sin(time * 18 + i * 1.4) * height * .07;
-		const rise = height * (.42 + (i % 3) * .08) + flick;
-		ctx.globalAlpha = (.18 + energy * .16) * (.65 + .35 * Math.sin(time * 14 + i));
-		ctx.lineWidth = Math.max(1.5, height * (i % 3 === 0 ? .045 : .028));
+	for (let i = 0; i < 8; i++) {
+		const phase = time * (0.42 + (i % 3) * 0.08) + i * 0.77;
+		const rise = phase - Math.floor(phase);
+		const base = ((i % 5) - 2) * height * 0.26;
+		const drift = Math.sin(phase * 1.7) * height * (0.1 + rise * 0.34);
+		const py = height * 0.42 - rise * height * 1.7;
+		const wide = height * (0.1 + rise * 0.28) * pulse;
+		const tall = height * (0.18 + rise * 0.26);
+		ctx.globalAlpha = (0.34 + energy * 0.16) * (1 - rise * 0.85);
+		ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.92)" : "rgba(232,240,248,0.8)";
 		ctx.beginPath();
-		ctx.moveTo(spread * .35, height * .28);
-		ctx.quadraticCurveTo(spread + side * height * .04, height * .02 + flick * .2, spread * .7 + side * flick, -rise);
-		ctx.stroke();
+		ctx.ellipse(base + drift, py, wide, tall, Math.sin(phase) * 0.5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha *= 0.65;
+		ctx.beginPath();
+		ctx.ellipse(base + drift * 1.15, py - tall * 0.7, wide * 0.62, tall * 0.48, -Math.sin(phase) * 0.6, 0, Math.PI * 2);
+		ctx.fill();
 	}
 	ctx.restore();
 }
@@ -7110,47 +7061,120 @@ function dyedCharge(kit, zone) {
 	stonePoseCache.set(key, c);
 	return c;
 }
-function drawChargeRocks(ctx, x, y, height, time, energy, front, kit, zone) {
+function drawChargeRocks(ctx, x, y, height, time, energy, front, kit, zone, mat) {
+	const kind = moteKind(mat || "stone");
+	const crystal = mat === "crystal" || zone === "crystal" || zone === "stalag";
 	const colors = stoneTrio(kit | 0, zone || "pad");
-	const crystal = zone === "crystal" || zone === "stalag";
+	const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 	ctx.save();
 	ctx.translate(x, y);
-	ctx.imageSmoothingEnabled = false;
-	for (let i = 0; i < 6; i++) {
+	ctx.imageSmoothingEnabled = true;
+	for (let i = 0; i < 8; i++) {
 		if ((i % 2 === 0) !== front) continue;
-		const ang = time * (0.7 + (i % 3) * .16) + i * 1.05;
-		const rad = height * (.46 + energy * .16 + (i % 3) * .05);
+		const ang = time * (0.65 + (i % 3) * .14) + i * 0.9;
+		const rad = height * (.72 + energy * .28 + (i % 4) * .06);
 		const px = Math.cos(ang) * rad;
-		const py = Math.sin(ang * .8) * rad * .58 + Math.sin(time * 2.1 + i) * height * .04;
-		const s = [5, 8, 6, 10, 5, 7][i];
+		const py = Math.sin(ang * .82) * rad * .62 + Math.sin(time * 1.6 + i) * height * .05;
+		const s = height * (0.11 + (i % 3) * 0.035);
 		const tone = colors[i % 3];
-		const lite = colors[2];
-		const dark = colors[0];
-		ctx.globalAlpha = .88;
+		ctx.save();
+		ctx.translate(px, py);
+		ctx.rotate(i * 0.7 + Math.sin(time * 0.8 + i) * 0.35);
+		ctx.globalAlpha = .9;
 		if (crystal) {
+			ctx.fillStyle = rgb(tone);
 			ctx.beginPath();
-			ctx.moveTo(px, py - s);
-			ctx.lineTo(px + s * .62, py);
-			ctx.lineTo(px, py + s * 1.15);
-			ctx.lineTo(px - s * .62, py);
+			ctx.moveTo(0, -s * 1.5);
+			ctx.lineTo(s * 0.45, -s * 0.2);
+			ctx.lineTo(s * 0.7, s * 0.85);
+			ctx.lineTo(-s * 0.15, s * 1.15);
+			ctx.lineTo(-s * 0.75, s * 0.15);
 			ctx.closePath();
-			ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
+			ctx.fill();
+			ctx.fillStyle = rgb(colors[2]);
+			ctx.beginPath();
+			ctx.moveTo(0, -s * 1.5);
+			ctx.lineTo(s * 0.2, -s * 0.1);
+			ctx.lineTo(-s * 0.12, s * 0.15);
+			ctx.closePath();
+			ctx.fill();
+		} else if (kind === "grass") {
+			ctx.fillStyle = i % 2 ? "#5f8a38" : "#3d6a2c";
+			ctx.beginPath();
+			ctx.moveTo(-s * 0.15, s * 0.4);
+			ctx.quadraticCurveTo(-s * 0.55, -s * 0.2, s * 0.05, -s * 1.35);
+			ctx.quadraticCurveTo(s * 0.35, -s * 0.15, s * 0.2, s * 0.45);
 			ctx.fill();
 			ctx.beginPath();
-			ctx.moveTo(px, py - s);
-			ctx.lineTo(px + s * .22, py + s * .15);
-			ctx.lineTo(px, py + s * .2);
+			ctx.moveTo(0, s * 0.35);
+			ctx.quadraticCurveTo(s * 0.7, -s * 0.1, s * 0.35, -s * 1.05);
+			ctx.quadraticCurveTo(s * 0.15, -s * 0.2, s * 0.05, s * 0.4);
+			ctx.fill();
+		} else if (kind === "water") {
+			ctx.fillStyle = "rgba(190, 230, 255, 0.95)";
+			ctx.beginPath();
+			ctx.moveTo(0, -s * 1.25);
+			ctx.bezierCurveTo(s * 0.85, -s * 0.2, s * 0.7, s * 0.7, 0, s * 0.95);
+			ctx.bezierCurveTo(-s * 0.7, s * 0.7, -s * 0.85, -s * 0.2, 0, -s * 1.25);
+			ctx.fill();
+			ctx.fillStyle = "rgba(255,255,255,0.7)";
+			ctx.beginPath();
+			ctx.ellipse(-s * 0.18, -s * 0.15, s * 0.18, s * 0.28, -0.4, 0, Math.PI * 2);
+			ctx.fill();
+		} else if (kind === "sand") {
+			ctx.fillStyle = i % 2 ? "#e4d0a2" : "#c6a56a";
+			ctx.beginPath();
+			ctx.ellipse(0, 0, s * 0.7, s * 0.38, 0.4, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.beginPath();
+			ctx.ellipse(s * 0.45, s * 0.2, s * 0.32, s * 0.18, -0.6, 0, Math.PI * 2);
+			ctx.fill();
+		} else if (kind === "wood") {
+			ctx.fillStyle = "#8d5a32";
+			ctx.beginPath();
+			ctx.moveTo(-s * 0.9, s * 0.15);
+			ctx.lineTo(s * 0.95, -s * 0.28);
+			ctx.lineTo(s * 0.8, s * 0.18);
+			ctx.lineTo(-s * 0.7, s * 0.42);
 			ctx.closePath();
-			ctx.fillStyle = `rgb(${lite[0]},${lite[1]},${lite[2]})`;
+			ctx.fill();
+		} else if (kind === "dirt") {
+			ctx.fillStyle = i % 2 ? "#6b4328" : "#8d6240";
+			ctx.beginPath();
+			const n = 6;
+			for (let k = 0; k < n; k++) {
+				const a = (k / n) * Math.PI * 2;
+				const wob = 0.55 + ((i * 3 + k * 5) % 6) / 8;
+				const vx = Math.cos(a) * s * wob;
+				const vy = Math.sin(a) * s * wob * 0.75;
+				if (k === 0) ctx.moveTo(vx, vy);
+				else ctx.lineTo(vx, vy);
+			}
+			ctx.closePath();
 			ctx.fill();
 		} else {
-			ctx.fillStyle = `rgb(${dark[0]},${dark[1]},${dark[2]})`;
-			ctx.fillRect(px - 1, py + 1, s, s - 1);
-			ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
-			ctx.fillRect(px, py, s, s - 2);
-			ctx.fillStyle = `rgb(${lite[0]},${lite[1]},${lite[2]})`;
-			ctx.fillRect(px, py, Math.max(1, s >> 1), Math.max(1, s >> 2));
+			ctx.fillStyle = rgb(colors[0]);
+			ctx.beginPath();
+			const n = 5 + (i % 2);
+			for (let k = 0; k < n; k++) {
+				const a = (k / n) * Math.PI * 2 - 0.4;
+				const wob = 0.62 + ((i * 5 + k * 3) % 5) / 7;
+				const vx = Math.cos(a) * s * wob * 1.15;
+				const vy = Math.sin(a) * s * wob * 0.9;
+				if (k === 0) ctx.moveTo(vx, vy);
+				else ctx.lineTo(vx, vy);
+			}
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = rgb(colors[2]);
+			ctx.beginPath();
+			ctx.moveTo(-s * 0.15, -s * 0.45);
+			ctx.lineTo(s * 0.35, -s * 0.1);
+			ctx.lineTo(-s * 0.05, s * 0.2);
+			ctx.closePath();
+			ctx.fill();
 		}
+		ctx.restore();
 	}
 	ctx.restore();
 }
@@ -8044,7 +8068,6 @@ export function renderLand(ctx, w, h, land) {
 	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
 	drawGroundFx(ctx, aw, ah);
 	drawGates(ctx, land, aw, ah);
-	drawPyramidDoor(ctx, land);
 	ctx.imageSmoothingEnabled = false;
 	const tall = (TALL[kit] ?? 1) * charPx;
 	const placed = [];
@@ -8289,6 +8312,7 @@ export function renderLand(ctx, w, h, land) {
 		if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
 	};
 	const drawHero = () => {
+		if (land.dropping && land.dropWait) return;
 		const feetX = land.x * aw;
 		const feetY = heroY * ah;
 		const hurt = land.ouchT > .04 && Math.floor(land.ouchT / .09) % 2 === 0;
@@ -8309,8 +8333,9 @@ export function renderLand(ctx, w, h, land) {
 		drawWake(ctx, land, aw, ah, height);
 		drawSonicCone(ctx, land, aw, ah, height, viewH);
 		if (land.powering && land.powerStill) {
+			const under = footGround(land.zone, land.x, land.y, land.kit | 0);
 			drawAura(ctx, hx, hy - lift - height * .46, height, land.clock || 0, land.energy || 0);
-			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone);
+			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone, under);
 		}
 		if (land.boom > 0) drawBoom(ctx, hx, hy - lift - height * .48, land.face, height, 1 - land.boom / .4);
 		if (pose.beam && bodyW > 0 && (land.art || "ki") !== "fire") {
@@ -8331,7 +8356,7 @@ export function renderLand(ctx, w, h, land) {
 			const shaped = beamShape(land, aw);
 			drawIce(ctx, bx, by, ang, shaped.reach, shaped.girth, land.beamTravel);
 		}
-		if (land.powering && land.powerStill) drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, true, land.kit, land.zone);
+		if (land.powering && land.powerStill) drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, true, land.kit, land.zone, footGround(land.zone, land.x, land.y, land.kit | 0));
 		if ((land.art || "ki") === "push" && land.firing > 0) {
 			let ox = hx;
 			let oy = hy - lift - height * .46;
@@ -9026,10 +9051,13 @@ function paintBridge(kit, cols, rows, grid) {
 	return cnv;
 }
 function paintMaze(kit, cols, rows, grid) {
-	const key = `maze:${kit}:${cols}x${rows}`;
+	const key = `maze2:${kit}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
-	if (typeof document === "undefined") return null;
+	const wall = pic("/land/maze/wall.jpg?v=maze2");
+	const floor = pic("/land/maze/floor.jpg?v=maze2");
+	if (!wall.complete || !floor.complete) return null;
+	if (!(wall.naturalWidth > 8) || !(floor.naturalWidth > 8) || typeof document === "undefined") return null;
 	const w = cols * TILE;
 	const h = rows * TILE;
 	const cnv = document.createElement("canvas");
@@ -9037,37 +9065,15 @@ function paintMaze(kit, cols, rows, grid) {
 	cnv.height = h;
 	const g = cnv.getContext("2d");
 	if (!g) return null;
-	const shift = (Math.abs(kit) * 9) % 24;
-	g.fillStyle = `hsl(${26 + shift} 14% 12%)`;
-	g.fillRect(0, 0, w, h);
-	const at = (c, r) => grid[r]?.[c] ?? "#";
-	for (let r = 0; r < rows; r++) {
-		for (let c = 0; c < cols; c++) {
-			const x = c * TILE;
-			const y = r * TILE;
-			if (at(c, r) === "#") {
-				g.fillStyle = `hsl(${24 + shift} 12% 30%)`;
-				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = `hsl(${32 + shift} 16% 40%)`;
-				g.fillRect(x + 3, y + 3, TILE - 6, TILE * 0.28);
-				g.strokeStyle = "rgba(232,197,106,0.55)";
-				g.lineWidth = 2;
-				g.beginPath();
-				if (at(c, r + 1) !== "#") { g.moveTo(x, y + TILE - 1); g.lineTo(x + TILE, y + TILE - 1); }
-				if (at(c, r - 1) !== "#") { g.moveTo(x, y + 1); g.lineTo(x + TILE, y + 1); }
-				if (at(c + 1, r) !== "#") { g.moveTo(x + TILE - 1, y); g.lineTo(x + TILE - 1, y + TILE); }
-				if (at(c - 1, r) !== "#") { g.moveTo(x + 1, y); g.lineTo(x + 1, y + TILE); }
-				g.stroke();
-			} else {
-				const tone = 16 + ((c * 3 + r * 5) % 6);
-				g.fillStyle = `hsl(${30 + shift} 10% ${tone}%)`;
-				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = "rgba(0,0,0,0.18)";
-				g.fillRect(x, y, TILE, 2);
-				g.fillRect(x, y, 2, TILE);
-			}
-		}
-	}
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	stampRepeat(g, floor, w, h, TILE * 6);
+	layMasked(g, wall, cellMask(cols, rows, grid, (ch) => ch === "#", w, h, 1), w, h, TILE * 6);
+	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
+	let turn = hue - 32;
+	if (turn > 180) turn -= 360;
+	if (turn < -180) turn += 360;
+	if (Math.abs(turn) > 28) recolorCanvas(g, w, h, turn * 0.35);
 	groundCache.set(key, cnv);
 	return cnv;
 }

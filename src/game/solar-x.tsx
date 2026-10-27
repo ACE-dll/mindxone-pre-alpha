@@ -358,7 +358,7 @@ export function SolarXGame() {
   const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
   const pinchedRef = useRef(false);
   const audioRef = useRef<AudioEngine | null>(null);
-  const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0 });
+  const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0, windAt: 0 });
   const wakeRef = useRef(false);
   const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm" | "hand" | "ring">("");
   const wakeAt = useRef(0);
@@ -1765,9 +1765,15 @@ export function SolarXGame() {
             const charging = onLand && !!landNow.powering;
             const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < 1.15);
             if (inbound) {
-              const rush = landNow.dropWait ? 0.62 : 0.72 + Math.min(1, (landNow.dropT || 0) / 1.15) * 0.28;
-              audioNow.jet(rush);
-            } else audioNow.jet(0);
+              if (!gaitRef.current.windAt) gaitRef.current.windAt = now;
+              if (now - gaitRef.current.windAt >= 1000) {
+                const rush = landNow.dropWait ? 0.62 : 0.72 + Math.min(1, (landNow.dropT || 0) / 1.15) * 0.28;
+                audioNow.jet(rush);
+              } else audioNow.jet(0);
+            } else {
+              gaitRef.current.windAt = 0;
+              audioNow.jet(0);
+            }
             if (quake) audioNow.rumble(landNow.quake, "land");
             else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
