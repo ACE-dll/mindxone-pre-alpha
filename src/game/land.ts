@@ -5136,6 +5136,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.rite = "ring";
 		land.riteT = 0;
 		land.posing = true;
+		hear(land, "hum");
 		if (land.riteArt) {
 			land.art = land.riteArt;
 			heroArt = land.riteArt;
@@ -5156,6 +5157,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 				land.powerStill = true;
 				land.energy = 0;
 				land.energyFilled = false;
+				hear(land, "hum-off");
 			}
 		} else if (land.rite === "charge") {
 			land.med = 0;

@@ -478,10 +478,10 @@ export class AudioEngine {
       osc.start();
       sources.push(osc);
     };
-    add(46, "sine", 0.85);
-    add(69, "sine", 0.28);
-    add(140, "sine", 0.16);
-    add(210, "triangle", 0.1);
+    add(23, "sine", 0.72);
+    add(32, "sine", 0.9);
+    add(46, "sine", 0.42);
+    add(64, "sine", 0.12);
     if (this.noise) {
       const air = ctx.createBufferSource();
       const filter = ctx.createBiquadFilter();
@@ -489,9 +489,9 @@ export class AudioEngine {
       air.buffer = this.noise;
       air.loop = true;
       filter.type = "lowpass";
-      filter.frequency.value = 120;
-      filter.Q.value = 0.35;
-      airGain.gain.value = 0.1;
+      filter.frequency.value = 64;
+      filter.Q.value = 0.4;
+      airGain.gain.value = 0.14;
       air.connect(filter);
       filter.connect(airGain);
       airGain.connect(gain);
@@ -1664,43 +1664,49 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.0001, now);
     gain.connect(this.sfx);
     const sources: AudioScheduledSourceNode[] = [];
-    const roar = ctx.createBufferSource();
-    const hp = ctx.createBiquadFilter();
+    const blade = ctx.createBufferSource();
     const bp = ctx.createBiquadFilter();
-    roar.buffer = this.noise;
-    roar.loop = true;
-    hp.type = "highpass";
-    hp.frequency.value = 280;
+    const bladeGain = ctx.createGain();
+    blade.buffer = this.noise;
+    blade.loop = true;
     bp.type = "bandpass";
-    bp.frequency.value = 1400;
-    bp.Q.value = 0.45;
-    roar.connect(hp);
-    hp.connect(bp);
-    bp.connect(gain);
-    roar.start();
-    sources.push(roar);
-    const howl = ctx.createOscillator();
-    const howlGain = ctx.createGain();
-    howl.type = "sawtooth";
-    howl.frequency.value = 186;
-    howlGain.gain.value = 0.08;
-    const howlLp = ctx.createBiquadFilter();
-    howlLp.type = "lowpass";
-    howlLp.frequency.value = 520;
-    howl.connect(howlLp);
-    howlLp.connect(howlGain);
-    howlGain.connect(gain);
-    howl.start();
-    sources.push(howl);
-    const body = ctx.createOscillator();
-    const bodyGain = ctx.createGain();
-    body.type = "sine";
-    body.frequency.value = 62;
-    bodyGain.gain.value = 0.22;
-    body.connect(bodyGain);
-    bodyGain.connect(gain);
-    body.start();
-    sources.push(body);
+    bp.Q.value = 7.5;
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.exponentialRampToValueAtTime(620, now + 2.2);
+    bladeGain.gain.value = 0.9;
+    blade.connect(bp);
+    bp.connect(bladeGain);
+    bladeGain.connect(gain);
+    blade.start();
+    sources.push(blade);
+    const cut = ctx.createOscillator();
+    const cutGain = ctx.createGain();
+    cut.type = "sine";
+    cut.frequency.setValueAtTime(1320, now);
+    cut.frequency.exponentialRampToValueAtTime(380, now + 2.4);
+    cutGain.gain.value = 0.1;
+    cut.connect(cutGain);
+    cutGain.connect(gain);
+    cut.start();
+    sources.push(cut);
+    const bow = ctx.createOscillator();
+    const bowGain = ctx.createGain();
+    bow.type = "sine";
+    bow.frequency.setValueAtTime(74, now);
+    bow.frequency.exponentialRampToValueAtTime(36, now + 2.1);
+    bowGain.gain.value = 0.14;
+    bow.connect(bowGain);
+    bowGain.connect(gain);
+    bow.start();
+    sources.push(bow);
+    const flutter = ctx.createOscillator();
+    const depth = ctx.createGain();
+    flutter.frequency.value = 17;
+    depth.gain.value = 220;
+    flutter.connect(depth);
+    depth.connect(bp.frequency);
+    flutter.start();
+    sources.push(flutter);
     this.jetGain = gain;
     this.jetSources = sources;
   }
@@ -1777,6 +1783,14 @@ export class AudioEngine {
   }
 
   play(type: string) {
+    if (type === "hum") {
+      this.startHum();
+      return;
+    }
+    if (type === "hum-off") {
+      this.releaseHum();
+      return;
+    }
     if (!this.ctx || this.muted) return;
     if (this.ctx.state === "suspended") void this.ctx.resume();
     if (type === "absorb" || type === "ascend") {
