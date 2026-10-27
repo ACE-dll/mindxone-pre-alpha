@@ -337,13 +337,16 @@ export class AudioEngine {
   }
 
   startScore(force = false) {
-    if (this.gameScore) return;
     this.ensureElements();
-    if (this.index !== 0) this.index = 0;
-    if (this.signature) this.signature.loop = true;
+    if (!this.gameScore) {
+      if (this.index !== 0) this.index = 0;
+      if (this.signature) this.signature.loop = true;
+    } else if (this.index === 0) {
+      this.index = this.order.find((i) => i > 0) ?? this.trackSix();
+    }
     const song = this.tracks()[this.index];
     if (!song) return;
-    this.musicTarget = 1;
+    if (!this.gameScore) this.musicTarget = 1;
     if (!song.paused && !song.ended) {
       this.scoreStarted = true;
       this.solo();
@@ -409,8 +412,10 @@ export class AudioEngine {
     this.wireGraph();
     if (this.musicTarget > this.playMusic + 0.02) this.musicEase = 4.2;
     this.musicTarget = this.playMusic;
-    if (this.gameScore && this.index === 0) {
-      this.index = this.order.find((i) => i > 0) ?? this.trackSix();
+    const song = this.tracks()[this.index];
+    const silent = !song || song.paused || song.ended || this.index === 0;
+    if (this.gameScore && silent) {
+      if (this.index === 0 || !song) this.index = this.order.find((i) => i > 0) ?? this.trackSix();
       this.scoreStarted = true;
       this.playCurrent();
     } else if (!this.scoreStarted && this.gameScore) {
