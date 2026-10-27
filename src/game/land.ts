@@ -644,6 +644,7 @@ export function armLandArt() {
 		}
 		pic("/land/maze/wall.jpg?v=maze2");
 		pic("/land/maze/floor.jpg?v=maze2");
+		for (const name of ["urn", "relic", "sarc", "chest", "ark"]) pic(`/land/gold/${name}.png?v=gold1`);
 		for (const name of ["fields", "fieldsx", "meadow", "beach", "cave", "crystal", "stalag", "temple"]) pic(`/land/wild/${name}.jpg?v=pad3`);
 		for (const name of ["snow.jpg", "leaves.png", "maple.png", "oak.png", "mound.png", "roof.png"]) pic(`/land/weather/${name}`);
 	}
@@ -4889,6 +4890,7 @@ function stepFolks(land, dt) {
 		folk.face = mount.face;
 		folk.step = mount.step;
 	}
+	arkShock(land, dt);
 	folks = folks.filter((folk) => folk.hp > 0 || folk.numT > 0 || (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee));
 	if (land.warFlee && !folks.some((folk) => (folk.camp === "vant" || folk.camp === "siege") && folk.hp > 0)) {
 		land.warFlee = false;
@@ -5749,19 +5751,102 @@ function beastImg(kit, beast, face) {
 	const img = pic(`/land/beasts/${kit}/${name}.png?v=face`);
 	return ready(img) ? img : null;
 }
-function drawLoot(ctx, item) {
+function arkShock(land, dt) {
+	if (land.zone !== "ark") return;
+	const ark = propsFor("ark", land.kit | 0).find((p) => p.kind === "ark" && !p.taken);
+	if (!ark) return;
+	const { cols, rows } = metrics("ark");
+	const ax = (ark.c + (ark.cw || 3) / 2) / cols;
+	const ay = (ark.r + (ark.ch || 2) / 2) / rows;
+	for (const folk of folks) {
+		if (folk.hp <= 0 || folk.role === "god") continue;
+		const d = Math.hypot((folk.x - ax) * cols, (folk.y - ay) * rows);
+		if (d > 2.15) {
+			folk.zap = 0;
+			continue;
+		}
+		folk.zap = (folk.zap || 0) + dt;
+		if (folk.zap < 0.42) continue;
+		folk.zap = 0;
+		const prev = land.swing;
+		land.arkBolt = (land.arkBolt || 0) + 1;
+		land.swing = 5000 + (land.arkBolt % 2000);
+		hurtFolk(folk, land, 18);
+		land.swing = prev;
+	}
+}
+function goldFile(kind) {
+	if (kind === "pottery") return "urn";
+	if (kind === "relic") return "relic";
+	if (kind === "sarcophagus") return "sarc";
+	if (kind === "chest") return "chest";
+	if (kind === "ark") return "ark";
+	return "";
+}
+function drawArkBolts(ctx, x, y, time) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.globalCompositeOperation = "lighter";
+	ctx.lineCap = "round";
+	for (let i = 0; i < 8; i++) {
+		const phase = time * 11 + i * 1.35;
+		if (Math.sin(phase) < 0.05) continue;
+		const side = i % 2 ? 1 : -1;
+		const reach = TILE * (0.28 + (i % 4) * 0.16);
+		const x0 = side * TILE * (0.22 + (i % 3) * 0.08);
+		const y0 = -TILE * (0.35 + (i % 2) * 0.18);
+		const x1 = x0 + side * reach;
+		const y1 = y0 - TILE * (0.08 + (i % 3) * 0.1) + Math.sin(phase * 2) * TILE * 0.06;
+		ctx.globalAlpha = 0.45 + 0.5 * Math.abs(Math.sin(phase * 2.4));
+		ctx.strokeStyle = i % 3 === 0 ? "rgba(230,246,255,0.95)" : "rgba(90,170,255,0.9)";
+		ctx.lineWidth = i % 3 === 0 ? 1.15 : 0.7;
+		ctx.beginPath();
+		ctx.moveTo(x0, y0);
+		ctx.quadraticCurveTo((x0 + x1) / 2 + side * TILE * 0.14 * Math.sin(phase), (y0 + y1) / 2 - TILE * 0.16, x1, y1);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+function drawLoot(ctx, item, time) {
 	const taken = !!item.p.taken;
 	const kind = item.p.kind;
 	const x = item.cx;
 	const y = item.foot;
-	const gold = taken ? "#8d7350" : "#e8c56a";
-	const deep = taken ? "#4a3a28" : "#8a5a18";
-	const shine = taken ? "#cbb892" : "#fff1c4";
+	const file = goldFile(kind);
+	const img = file ? pic(`/land/gold/${file}.png?v=gold1`) : null;
+	const heights = { pottery: 0.9, relic: 1.05, sarcophagus: 1.45, chest: 0.92, ark: 1.7 };
 	ctx.save();
 	ctx.fillStyle = "rgba(0,0,0,0.35)";
 	ctx.beginPath();
-	ctx.ellipse(x, y - 2, TILE * 0.32, TILE * 0.1, 0, 0, Math.PI * 2);
+	ctx.ellipse(x, y - 2, TILE * (kind === "ark" ? 0.7 : 0.32), TILE * 0.1, 0, 0, Math.PI * 2);
 	ctx.fill();
+	if (ready(img)) {
+		const h = TILE * (heights[kind] || 1);
+		const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+		const dh = h;
+		const dw = dh * aspect;
+		if (!taken) {
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			const glow = ctx.createRadialGradient(x, y - dh * 0.45, TILE * 0.05, x, y - dh * 0.4, Math.max(dw, dh) * 0.72);
+			glow.addColorStop(0, "rgba(255,226,140,0.7)");
+			glow.addColorStop(0.45, "rgba(232,176,48,0.22)");
+			glow.addColorStop(1, "rgba(232,176,48,0)");
+			ctx.fillStyle = glow;
+			ctx.beginPath();
+			ctx.ellipse(x, y - dh * 0.42, dw * 0.62, dh * 0.62, 0, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+		}
+		ctx.globalAlpha = taken ? 0.45 : 1;
+		ctx.drawImage(img, x - dw / 2, y - dh, dw, dh);
+		ctx.restore();
+		if (kind === "ark" && !taken) drawArkBolts(ctx, x, y - dh * 0.42, time || 0);
+		return;
+	}
+	const gold = taken ? "#8d7350" : "#e8c56a";
+	const deep = taken ? "#4a3a28" : "#8a5a18";
+	const shine = taken ? "#cbb892" : "#fff1c4";
 	if (kind === "sarcophagus") {
 		ctx.fillStyle = deep;
 		ctx.fillRect(x - TILE * 0.28, y - TILE * 1.05, TILE * 0.56, TILE * 0.92);
@@ -8393,7 +8478,7 @@ export function renderLand(ctx, w, h, land) {
 				if (item.p.taken && String(item.p.kind).indexOf("crop-") === 0) return;
 				if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 				else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
-				else if (lootAmount(item.p.kind)) drawLoot(ctx, item);
+				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
 				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
 				if ((item.p.burn || 0) > 0) {
 					const n = Math.max(2, Math.min(8, Math.round((item.dw * item.dh) / (TILE * TILE) * 1.1)));

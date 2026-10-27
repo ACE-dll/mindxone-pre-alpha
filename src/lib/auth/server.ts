@@ -92,6 +92,19 @@ export const authConfigured =
 // preview allowlist, which makes the OAuth `redirect_uri` the concrete preview URL
 // the broker's preview client accepts.
 const explicitBaseURL = env("BETTER_AUTH_URL");
+function httpsOrigin(host: string | undefined) {
+  if (!host) return "";
+  const bare = host.replace(/^https?:\/\//, "").split("/")[0].trim();
+  if (!bare || !/^[a-z0-9.-]+$/i.test(bare)) return "";
+  return `https://${bare}`;
+}
+// Vercel sets these per deployment. Once a purchased domain is the project's
+// production domain, sign-in on that host is accepted without another code change.
+const vercelOrigins = [
+  httpsOrigin(env("VERCEL_PROJECT_PRODUCTION_URL")),
+  httpsOrigin(env("VERCEL_URL")),
+  httpsOrigin(env("VERCEL_BRANCH_URL")),
+].filter((origin, index, all) => origin && all.indexOf(origin) === index);
 // Explicit `string[]` (not a readonly tuple) — Better Auth's DynamicBaseURLConfig
 // requires a mutable `allowedHosts: string[]`.
 const previewAllowedHosts: string[] = [...PREVIEW_ALLOWED_HOSTS];
@@ -116,13 +129,14 @@ const baseURL = explicitBaseURL ?? {
 // Origins Better Auth accepts on credentialed POSTs (sign-up/sign-in, etc.).
 // Missing entries here surface as FORBIDDEN "Invalid origin".
 const trustedOrigins: string[] = explicitBaseURL
-  ? [explicitBaseURL, ...LOCAL_DEV_ORIGINS]
+  ? [explicitBaseURL, ...LOCAL_DEV_ORIGINS, ...vercelOrigins]
   : [
       // Host wildcards (matched against Origin's host)
       ...previewAllowedHosts,
       // Full-origin wildcards (matched against Origin)
       ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`]),
       ...LOCAL_DEV_ORIGINS,
+      ...vercelOrigins,
     ];
 
 const databaseUrl = env("DATABASE_URL");

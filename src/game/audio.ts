@@ -56,6 +56,7 @@ export class AudioEngine {
   private sfxLevel = 1;
   private lootLevel = 1;
   private scoreStarted = false;
+  private gameScore = false;
   private wired = false;
   private playAttempt = 0;
   private parked = false;
@@ -226,17 +227,37 @@ export class AudioEngine {
     return [this.signature, ...this.rest].filter((song): song is HTMLAudioElement => !!song);
   }
 
-  private deal() {
-    const rest = this.tracks().map((_, i) => i).filter((i) => i > 0);
-    this.order = [0, ...this.shuffled(rest)];
-    this.index = 0;
+  private trackSix() {
+    const at = this.rotation.indexOf("/music/track-6.mp3");
+    return at < 0 ? 1 : at + 1;
   }
 
-  private playDeal() {
-    const rest = this.tracks().map((_, i) => i).filter((i) => i > 0);
-    this.order = rest.length ? this.shuffled(rest) : [0];
-    this.index = this.order[0] ?? 0;
-    if (this.signature) this.signature.loop = this.index === 0;
+  private gameSlots() {
+    return this.rest.map((_, i) => i + 1);
+  }
+
+  private deal() {
+    const rest = this.gameSlots();
+    this.order = [0, ...this.shuffled(rest)];
+    this.index = 0;
+    if (this.signature) this.signature.loop = true;
+  }
+
+  private dealNewGame() {
+    const six = this.trackSix();
+    const others = this.shuffled(this.gameSlots().filter((i) => i !== six));
+    this.order = [six, ...others];
+    this.index = six;
+    this.gameScore = true;
+    if (this.signature) this.signature.loop = false;
+  }
+
+  private dealLoadedGame() {
+    const slots = this.gameSlots();
+    this.order = slots.length ? this.shuffled(slots) : [this.trackSix()];
+    this.index = this.order[0] ?? this.trackSix();
+    this.gameScore = true;
+    if (this.signature) this.signature.loop = false;
   }
 
   private solo() {
@@ -271,8 +292,16 @@ export class AudioEngine {
     const prev = songs[this.index];
     if (prev && !prev.paused) prev.pause();
     const at = this.order.indexOf(this.index);
-    const nextAt = at < 0 ? 1 : (at + 1) % this.order.length;
+    let nextAt = at < 0 ? 0 : at + 1;
+    if (nextAt >= this.order.length) {
+      if (this.gameScore) {
+        const slots = this.gameSlots();
+        this.order = slots.length ? this.shuffled(slots) : [this.trackSix()];
+      }
+      nextAt = 0;
+    }
     this.index = this.order[nextAt] ?? 1;
+    if (this.gameScore && this.index === 0) this.index = this.order.find((i) => i > 0) ?? this.trackSix();
     const next = songs[this.index];
     if (!next) return;
     try { next.currentTime = 0; } catch { /* not ready yet */ }
@@ -308,7 +337,10 @@ export class AudioEngine {
   }
 
   startScore(force = false) {
+    if (this.gameScore) return;
     this.ensureElements();
+    if (this.index !== 0) this.index = 0;
+    if (this.signature) this.signature.loop = true;
     const song = this.tracks()[this.index];
     if (!song) return;
     this.musicTarget = 1;
@@ -335,12 +367,7 @@ export class AudioEngine {
     this.solo();
   }
 
-  beginPlayScore() {
-    this.ensureElements();
-    this.unlock();
-    if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
-    this.wireGraph();
-    this.playDeal();
+  private armGameTrack() {
     for (const song of this.tracks()) {
       try {
         song.pause();
@@ -357,6 +384,24 @@ export class AudioEngine {
     this.solo();
   }
 
+  beginPlayScore() {
+    this.ensureElements();
+    this.unlock();
+    if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
+    this.wireGraph();
+    this.dealNewGame();
+    this.armGameTrack();
+  }
+
+  beginLoadedScore() {
+    this.ensureElements();
+    this.unlock();
+    if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
+    this.wireGraph();
+    this.dealLoadedGame();
+    this.armGameTrack();
+  }
+
   easeGame() {
     this.ensureElements();
     this.unlock();
@@ -364,7 +409,11 @@ export class AudioEngine {
     this.wireGraph();
     if (this.musicTarget > this.playMusic + 0.02) this.musicEase = 4.2;
     this.musicTarget = this.playMusic;
-    if (!this.scoreStarted) {
+    if (this.gameScore && this.index === 0) {
+      this.index = this.order.find((i) => i > 0) ?? this.trackSix();
+      this.scoreStarted = true;
+      this.playCurrent();
+    } else if (!this.scoreStarted && this.gameScore) {
       this.scoreStarted = true;
       this.playCurrent();
     }

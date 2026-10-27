@@ -3958,7 +3958,6 @@ export function SolarXGame() {
                 rememberArts(landRef.current);
                 setLandName(spot.place);
                 setLanded(true);
-                ensureAudio().easeGame();
               } else {
                 landRef.current.on = false;
                 landRef.current.posing = false;
@@ -3977,6 +3976,7 @@ export function SolarXGame() {
               setAccount(null);
               setForgeOpen(false);
               setOne("live");
+              ensureAudio().beginLoadedScore();
               setModeBoth("play");
             } catch {
               /* ignore a broken file */
