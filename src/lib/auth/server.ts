@@ -91,7 +91,7 @@ export const authConfigured =
 // it derives the origin per-request from the (proxied) host, validated against the
 // preview allowlist, which makes the OAuth `redirect_uri` the concrete preview URL
 // the broker's preview client accepts.
-const explicitBaseURL = env("BETTER_AUTH_URL");
+const explicitBaseURL = env("BETTER_AUTH_URL")?.replace(/\/+$/, "");
 function httpsOrigin(host: string | undefined) {
   if (!host) return "";
   const bare = host.replace(/^https?:\/\//, "").split("/")[0].trim();
@@ -105,6 +105,23 @@ const vercelOrigins = [
   httpsOrigin(env("VERCEL_URL")),
   httpsOrigin(env("VERCEL_BRANCH_URL")),
 ].filter((origin, index, all) => origin && all.indexOf(origin) === index);
+const APP_ORIGINS = ["https://mindxone.app", "https://www.mindxone.app"];
+function ownOrigin(request: Request | undefined) {
+  if (!request) return "";
+  const raw = request.headers.get("origin") || "";
+  if (!raw) return "";
+  let origin: URL;
+  try {
+    origin = new URL(raw);
+  } catch {
+    return "";
+  }
+  const forwarded = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").split(",")[0].trim();
+  const host = forwarded.replace(/:\d+$/, "");
+  if (!host || (origin.hostname !== host && origin.host !== host)) return "";
+  if (origin.protocol !== "https:" && origin.protocol !== "http:") return "";
+  return origin.origin;
+}
 // Explicit `string[]` (not a readonly tuple) — Better Auth's DynamicBaseURLConfig
 // requires a mutable `allowedHosts: string[]`.
 const previewAllowedHosts: string[] = [...PREVIEW_ALLOWED_HOSTS];
@@ -127,17 +144,21 @@ const baseURL = explicitBaseURL ?? {
 };
 
 // Origins Better Auth accepts on credentialed POSTs (sign-up/sign-in, etc.).
-// Missing entries here surface as FORBIDDEN "Invalid origin".
-const trustedOrigins: string[] = explicitBaseURL
-  ? [explicitBaseURL, ...LOCAL_DEV_ORIGINS, ...vercelOrigins]
-  : [
-      // Host wildcards (matched against Origin's host)
-      ...previewAllowedHosts,
-      // Full-origin wildcards (matched against Origin)
-      ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`]),
-      ...LOCAL_DEV_ORIGINS,
-      ...vercelOrigins,
-    ];
+// A fixed BETTER_AUTH_URL alone rejects mindxone.app. Trust that domain, the
+// Vercel host, and whatever host the browser actually called.
+const trustedOrigins = (request?: Request) => {
+  const own = ownOrigin(request);
+  const list = [
+    ...(explicitBaseURL ? [explicitBaseURL] : []),
+    ...APP_ORIGINS,
+    ...LOCAL_DEV_ORIGINS,
+    ...vercelOrigins,
+    ...previewAllowedHosts,
+    ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`]),
+    ...(own ? [own] : []),
+  ];
+  return list.filter((origin, index) => origin && list.indexOf(origin) === index);
+};
 
 const databaseUrl = env("DATABASE_URL");
 
