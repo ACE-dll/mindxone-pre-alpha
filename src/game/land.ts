@@ -2534,6 +2534,7 @@ function hurtProp(land, p, amount) {
 	if (p.hpNow <= 0) {
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
+		if (p.kind === "ark") fellArk(land);
 		if (p.kind === "titan") fellTitan(land);
 		if (p.kind === "silo") detonateSilo(land, p, true);
 		if (INFRA[p.kind]) queueProminence(land, -0.025);
@@ -3617,8 +3618,19 @@ function stepDojoFolk(folk, land, dt, cols, rows) {
 	}
 	return false;
 }
+function fellArk(land) {
+	if (!land?.place) return;
+	arkWrath.set(land.place, land.year || 0);
+	arkPeace.delete(land.place);
+}
+function lightsOut(land) {
+	refreshArk(land);
+	if (!land?.place) return false;
+	return arkWrath.has(land.place) || broken.has(`${land.place}:ark:ark`);
+}
+const HEAL_REACH = 2.7;
 function mendAtSpire(land, dt) {
-	if (!(land.hp > 0) || land.hp >= 1 || !dt) return;
+	if (!(land.hp > 0) || land.hp >= 1 || !dt || lightsOut(land)) return;
 	const zone = land.zone;
 	if (!(zone in { pad: 1, town: 1 })) return;
 	const { cols, rows } = metrics(zone);
@@ -3628,7 +3640,7 @@ function mendAtSpire(land, dt) {
 		if (p.kind !== "spire" || !(p.hpNow > 0)) continue;
 		const dx = p.c + p.cw / 2 - pc;
 		const dy = p.r + p.ch / 2 - pr;
-		if (Math.hypot(dx, dy) > 2.7) continue;
+		if (Math.hypot(dx, dy) > HEAL_REACH) continue;
 		land.hp = Math.min(1, land.hp + dt * 0.034);
 		return;
 	}
@@ -8404,6 +8416,32 @@ function stamp(ctx, img, cx, footY, dw, dh, flash) {
 	ctx.imageSmoothingEnabled = false;
 	ctx.drawImage(img, cx - dw / 2, footY - dh, dw, dh);
 }
+var dimCanvas = null;
+function stampDim(ctx, img, cx, footY, dw, dh) {
+	if (typeof document === "undefined") {
+		ctx.save();
+		ctx.globalAlpha = 0.28;
+		ctx.drawImage(img, cx - dw / 2, footY - dh, dw, dh);
+		ctx.restore();
+		return;
+	}
+	if (!dimCanvas) dimCanvas = document.createElement("canvas");
+	const pw = Math.max(1, Math.ceil(dw));
+	const ph = Math.max(1, Math.ceil(dh));
+	if (dimCanvas.width !== pw) dimCanvas.width = pw;
+	if (dimCanvas.height !== ph) dimCanvas.height = ph;
+	const g = dimCanvas.getContext("2d");
+	if (!g) return;
+	g.globalCompositeOperation = "source-over";
+	g.clearRect(0, 0, pw, ph);
+	g.imageSmoothingEnabled = false;
+	g.drawImage(img, 0, 0, pw, ph);
+	g.globalCompositeOperation = "source-atop";
+	g.fillStyle = "rgba(6, 8, 14, 0.82)";
+	g.fillRect(0, 0, pw, ph);
+	g.globalCompositeOperation = "source-over";
+	ctx.drawImage(dimCanvas, cx - dw / 2, footY - dh, dw, dh);
+}
 const ROOF = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1 };
 const SKY_ZONE = { pad: 1, town: 1, homes: 1, sanctuary: 1, grounds: 1, fields: 1, meadow: 1, beach: 1, temple: 1, station: 1, base: 1, yard: 1 };
 function aboveGround(zone) {
@@ -8684,14 +8722,31 @@ function snowCap(ctx, item) {
 	const dh = Math.min(item.dh * 0.22, dw * (img.naturalHeight / Math.max(1, img.naturalWidth)));
 	ctx.drawImage(img, item.cx - dw / 2, item.foot - item.dh - dh * 0.08, dw, dh);
 }
+function drawHealRings(ctx, placed, land) {
+	if (lightsOut(land)) return;
+	if (!(land.zone in { pad: 1, town: 1 })) return;
+	ctx.save();
+	ctx.strokeStyle = "rgba(255,255,255,0.92)";
+	ctx.lineWidth = 1.25;
+	for (const item of placed) {
+		if (item.p.kind !== "spire" || item.rubble || !(item.p.hpNow > 0)) continue;
+		const x = (item.p.c + item.p.cw / 2) * TILE;
+		const y = (item.p.r + item.p.ch / 2) * TILE;
+		ctx.beginPath();
+		ctx.arc(x, y, HEAL_REACH * TILE, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
 function drawSpireAura(ctx, placed, land, cols, rows) {
+	if (lightsOut(land)) return;
 	const pc = land.x * cols;
 	const pr = land.y * rows;
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
 	for (const item of placed) {
 		if (item.p.kind !== "spire" || item.rubble) continue;
-		const near = Math.hypot(pc - (item.p.c + item.p.cw / 2), pr - (item.p.r + item.p.ch / 2)) <= 2.7;
+		const near = Math.hypot(pc - (item.p.c + item.p.cw / 2), pr - (item.p.r + item.p.ch / 2)) <= HEAL_REACH;
 		const pulse = .84 + .16 * Math.sin((land.clock || 0) * (near ? 2.2 : 1.05) + item.p.c);
 		const reach = TILE * (near ? 2.55 : 1.15) * pulse;
 		const hx = item.cx;
@@ -8837,6 +8892,7 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillRect(item.p.c * TILE, item.p.r * TILE, item.p.cw * TILE, item.p.ch * TILE);
 		}
 	}
+	drawHealRings(ctx, placed, land);
 	if (land.war) drawPods(ctx, land, aw, ah);
 	const drawFolk = (folk) => {
 		if (folk.hp <= 0 && !(folk.id === "ark-thief" && (land.arkFlash || 0) > 0)) return;
@@ -9120,8 +9176,10 @@ export function renderLand(ctx, w, h, land) {
 					return;
 				}
 				if (item.p.taken) return;
-				if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
-				else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
+				if (item.img) {
+					if (item.p.kind === "lamp" && lightsOut(land)) stampDim(ctx, item.img, item.cx, item.foot, item.dw, item.dh);
+					else stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+				} else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
 				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
 				if ((item.p.burn || 0) > 0) {
@@ -9199,7 +9257,7 @@ export function renderLand(ctx, w, h, land) {
 	drawSpireAura(ctx, placed, land, cols, rows);
 	lightFire(ctx, land, aw, ah, charPx, heroY);
 	drawMark(ctx, land, tall);
-	if (indoor && night > 0.02) {
+	if (indoor && night > 0.02 && !lightsOut(land)) {
 		const lamp = ctx.createRadialGradient(aw / 2, ah * .42, TILE, aw / 2, ah * .42, aw * .48);
 		lamp.addColorStop(0, `rgba(255, 206, 130, ${0.28 * Math.min(1, sky.glow)})`);
 		lamp.addColorStop(1, "rgba(255, 206, 130, 0)");
@@ -9222,6 +9280,7 @@ export function renderLand(ctx, w, h, land) {
 		ctx.globalCompositeOperation = "lighter";
 		for (const item of placed) {
 			if ((item.p.kind !== "lamp" && item.p.kind !== "hearth") || item.rubble) continue;
+			if (item.p.kind === "lamp" && lightsOut(land)) continue;
 			const pulse = .86 + .14 * Math.sin(land.clock * 2.1 + item.p.c * 1.7 + item.p.r);
 			const reach = TILE * (2.15 + pulse * .45);
 			const hx = item.cx;
@@ -9239,6 +9298,7 @@ export function renderLand(ctx, w, h, land) {
 		ctx.restore();
 		for (const item of placed) {
 			if ((item.p.kind !== "lamp" && item.p.kind !== "hearth") || item.rubble || !item.img) continue;
+			if (item.p.kind === "lamp" && lightsOut(land)) continue;
 			stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 		}
 	}

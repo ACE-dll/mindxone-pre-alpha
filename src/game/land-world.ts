@@ -993,7 +993,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   if (zone === "ark") {
     const gold = (id: string, kind: string, c: number, r: number, tall: number, hp: number): PropDef => ({ id, kind, c, r, cw: kind === "ark" ? 3 : 1, ch: kind === "ark" ? 2 : 1, block: "all", hp, tall, layer: "sort" });
     return [
-      gold("ark", "ark", 9.5, 7, 1.9, 0),
+      gold("ark", "ark", 9.5, 7, 1.9, 180),
       gold("chest", "chest", 4, 3, 1.05, 40),
       gold("sarc-a", "sarcophagus", 16, 3, 1.25, 32),
       gold("sarc-b", "sarcophagus", 16, 8, 1.25, 32),

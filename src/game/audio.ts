@@ -69,6 +69,7 @@ export class AudioEngine {
   private readonly playMusic = 0.175;
   private sfxLevel = 1;
   private lootLevel = 1;
+  private cueScale = 1;
   private scoreStarted = false;
   private gameScore = false;
   private wired = false;
@@ -939,8 +940,16 @@ export class AudioEngine {
     this.noiseSweep(0.018, 0.09, 7200, 2400, 3.2, "highpass", when);
   }
 
+  private out(bus: AudioNode) {
+    if (!this.ctx || this.cueScale >= 0.999) return bus;
+    const trim = this.ctx.createGain();
+    trim.gain.value = this.cueScale;
+    trim.connect(bus);
+    return trim;
+  }
+
   private goldChime() {
-    const bus = this.loot ?? this.sfx;
+    const bus = this.out(this.loot ?? this.sfx!);
     if (!this.ctx || !bus || this.muted) return;
     const t = this.ctx.currentTime;
     const body = this.ctx.createOscillator();
@@ -972,7 +981,7 @@ export class AudioEngine {
   }
 
   private shine() {
-    const bus = this.loot ?? this.sfx;
+    const bus = this.out(this.loot ?? this.sfx!);
     if (!this.ctx || !bus || this.muted) return;
     const t = this.ctx.currentTime;
     const o = this.ctx.createOscillator();
@@ -995,7 +1004,7 @@ export class AudioEngine {
   }
 
   private techno() {
-    const bus = this.loot ?? this.sfx;
+    const bus = this.out(this.loot ?? this.sfx!);
     if (!this.ctx || !bus || this.muted) return;
     const t0 = this.ctx.currentTime;
     const notes = [139, 176, 210];
@@ -2047,8 +2056,10 @@ export class AudioEngine {
   private goldLoot() {
     if (!this.ctx || !this.sfx || this.muted) return;
     const ctx = this.ctx;
+    const level = 0.9 * this.cueScale;
+    const dest = this.sfx;
     const start = (buffer: AudioBuffer) => {
-      if (!this.sfx) return;
+      if (!dest) return;
       if (this.goldSrc) {
         try { this.goldSrc.stop(); } catch { /* already finished */ }
         this.goldSrc = null;
@@ -2056,9 +2067,9 @@ export class AudioEngine {
       const src = ctx.createBufferSource();
       const gain = ctx.createGain();
       src.buffer = buffer;
-      gain.gain.value = 0.9;
+      gain.gain.value = level;
       src.connect(gain);
-      gain.connect(this.sfx);
+      gain.connect(dest);
       src.onended = () => {
         if (this.goldSrc === src) this.goldSrc = null;
       };
@@ -2100,13 +2111,15 @@ export class AudioEngine {
       const src = ctx.createBufferSource();
       const gain = ctx.createGain();
       src.buffer = buffer;
-      gain.gain.value = 0.92;
+      gain.gain.value = 0.5;
       src.connect(gain);
       gain.connect(this.sfx);
       src.onended = () => {
         if (this.sonicSrc === src) this.sonicSrc = null;
       };
-      src.start();
+      const peak = 2.22;
+      const offset = Math.min(peak, Math.max(0, buffer.duration - 0.08));
+      src.start(0, offset);
       this.sonicSrc = src;
     };
     if (this.sonicBuffer) {
@@ -2119,7 +2132,8 @@ export class AudioEngine {
     });
   }
 
-  play(type: string) {
+  play(type: string, scale = 1) {
+    this.cueScale = scale;
     if (type === "hum") {
       this.startHum();
       return;

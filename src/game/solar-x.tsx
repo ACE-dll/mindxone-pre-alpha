@@ -2598,13 +2598,13 @@ export function SolarXGame() {
     if (found.name === "fruit") {
       if (gained < 0) {
         landRef.current.hp = Math.min(1, (landRef.current.hp || 0) + 0.34);
-        ensureAudio().play("coins");
+        ensureAudio().play("coins", 0.6);
         showHint("The fruit is sweet. You feel steadier.");
       }
     } else if (sim && gained > 0) {
       sim.gold += gained;
       const spot = lootPoint(landRef.current, found.id);
-      if (!flingLand("gold", gained, spot.x, spot.y)) ensureAudio().play("gold-loot");
+      if (!flingLand("gold", gained, spot.x, spot.y)) ensureAudio().play("gold-loot", 0.6);
       showHint(`+${gained} gold from the ${found.name}.`);
     }
     lootIdRef.current = "";
@@ -3392,10 +3392,15 @@ export function SolarXGame() {
               key={mote.id}
               mote={mote}
               onArrive={(id) => {
-                if (mote.kind === "gold") ensureAudio().play(mote.land ? "gold-loot" : "coins");
+                if (mote.land) {
+                  const quiet = 0.6;
+                  if (mote.kind === "gold") ensureAudio().play("gold-loot", quiet);
+                  else if (mote.kind === "gem") ensureAudio().play("shine", quiet);
+                  else if (mote.kind === "he3") ensureAudio().play("techno", quiet);
+                  else if (mote.kind === "manna") ensureAudio().play("shine", quiet);
+                } else if (mote.kind === "gold") ensureAudio().play("coins");
                 else if (mote.kind === "gem") ensureAudio().play("shine");
                 else if (mote.kind === "he3") ensureAudio().play("techno");
-                else if (mote.kind === "manna" && mote.land) ensureAudio().play("shine");
                 setMotes((list) => list.filter((item) => item.id !== id));
                 const moteNow = mote;
                 setTicks((list) => [
