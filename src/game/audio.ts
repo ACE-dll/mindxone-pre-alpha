@@ -31,6 +31,12 @@ export class AudioEngine {
   private flameStop = 0;
   private flameGain: GainNode | null = null;
   private flameSources: AudioScheduledSourceNode[] = [];
+  private arkOn = false;
+  private arkGain: GainNode | null = null;
+  private arkSources: AudioScheduledSourceNode[] = [];
+  private lastStormCrack = 0;
+  private lastArkCrack = 0;
+  private lastScream = 0;
   muted = false;
   private signature: HTMLAudioElement | null = null;
   private rest: HTMLAudioElement[] = [];
@@ -141,6 +147,7 @@ export class AudioEngine {
       this.stopRumble();
       this.stopFlame();
       this.stopPower();
+      this.stopArkStorm();
     }
     if (!muted) this.solo();
   }
@@ -1787,6 +1794,135 @@ export class AudioEngine {
     try { gain?.disconnect(); } catch { /* already disconnected */ }
   }
 
+  arkStorm(level: number) {
+    if (this.muted || level <= 0.02) {
+      this.stopArkStorm();
+      return;
+    }
+    this.startArkStorm();
+    if (!this.ctx || !this.sfx) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastStormCrack >= 0.34) {
+      this.lastStormCrack = now;
+      this.stormCrack();
+    }
+  }
+
+  private startArkStorm() {
+    if (this.arkOn || this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.noise) return;
+    this.arkOn = true;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(1.45, now + 0.08);
+    gain.connect(this.sfx);
+    const sources: AudioScheduledSourceNode[] = [];
+    const roar = ctx.createBufferSource();
+    const roarFilter = ctx.createBiquadFilter();
+    const roarGain = ctx.createGain();
+    roar.buffer = this.noise;
+    roar.loop = true;
+    roarFilter.type = "lowpass";
+    roarFilter.frequency.value = 220;
+    roarFilter.Q.value = 0.7;
+    roarGain.gain.value = 0.95;
+    roar.connect(roarFilter);
+    roarFilter.connect(roarGain);
+    roarGain.connect(gain);
+    roar.start();
+    sources.push(roar);
+    const hiss = ctx.createBufferSource();
+    const hissFilter = ctx.createBiquadFilter();
+    const hissGain = ctx.createGain();
+    hiss.buffer = this.noise;
+    hiss.loop = true;
+    hissFilter.type = "bandpass";
+    hissFilter.frequency.value = 1400;
+    hissFilter.Q.value = 0.55;
+    hissGain.gain.value = 0.28;
+    hiss.connect(hissFilter);
+    hissFilter.connect(hissGain);
+    hissGain.connect(gain);
+    hiss.start();
+    sources.push(hiss);
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.value = 32;
+    subGain.gain.value = 0.72;
+    sub.connect(subGain);
+    subGain.connect(gain);
+    sub.start();
+    sources.push(sub);
+    const low = ctx.createOscillator();
+    const lowGain = ctx.createGain();
+    low.type = "sawtooth";
+    low.frequency.value = 54;
+    lowGain.gain.value = 0.16;
+    const lowFilter = ctx.createBiquadFilter();
+    lowFilter.type = "lowpass";
+    lowFilter.frequency.value = 180;
+    low.connect(lowFilter);
+    lowFilter.connect(lowGain);
+    lowGain.connect(gain);
+    low.start();
+    sources.push(low);
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 7.5;
+    depth.gain.value = 90;
+    lfo.connect(depth);
+    depth.connect(roarFilter.frequency);
+    lfo.start();
+    sources.push(lfo);
+    this.arkGain = gain;
+    this.arkSources = sources;
+  }
+
+  private stopArkStorm() {
+    if (!this.arkOn && !this.arkGain) return;
+    this.arkOn = false;
+    const gain = this.arkGain;
+    const sources = this.arkSources;
+    this.arkGain = null;
+    this.arkSources = [];
+    this.hushBed(gain, sources);
+  }
+
+  private stormCrack() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    this.tone(78, 0.22, "sawtooth", 0.42, -40);
+    this.tone(42, 0.48, "sine", 0.62, -12);
+    this.noiseSweep(0.2, 0.7, 5200, 90, 0.55, "lowpass");
+    this.noiseSweep(0.08, 0.38, 6400, 900, 1.3, "highpass");
+  }
+
+  private arkCrack() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastArkCrack < 0.18) return;
+    this.lastArkCrack = now;
+    this.tone(46, 0.85, "sine", 0.9, -18);
+    this.tone(92, 0.28, "sawtooth", 0.5, -70);
+    this.tone(1800, 0.06, "square", 0.22, -900);
+    this.noiseSweep(0.55, 0.95, 6800, 70, 0.45, "lowpass");
+    this.noiseSweep(0.14, 0.55, 7200, 800, 1.1, "highpass");
+  }
+
+  private scream() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastScream < 0.45) return;
+    this.lastScream = now;
+    this.tone(460, 0.1, "sawtooth", 0.2, 180);
+    this.tone(640, 0.2, "sawtooth", 0.16, -280, 0.09);
+    this.tone(310, 0.22, "triangle", 0.08, -90, 0.12);
+    this.noiseSweep(0.09, 0.2, 3400, 700, 1.1, "highpass");
+  }
+
   play(type: string) {
     if (type === "hum") {
       this.startHum();
@@ -1810,6 +1946,8 @@ export class AudioEngine {
     else if (type === "shot") this.blaster(false);
     else if (type === "beam") this.blaster(true);
     else if (type === "zap") this.arc();
+    else if (type === "ark-crack") this.arkCrack();
+    else if (type === "scream") this.scream();
     else if (type === "boom" || type === "dead") this.explode(type === "dead");
     else if (type === "hole") this.hole();
     else if (type === "seal") this.seal();

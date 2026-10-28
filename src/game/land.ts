@@ -136,6 +136,15 @@ export function freshLand() {
 		dojoAsked: false,
 		tradePrompt: "" as string,
 		tradeCd: 0,
+		arkHold: false,
+		arkPull: 0,
+		arkStorm: 0,
+		arkReady: false,
+		arkTale: "" as string,
+		arkTaleT: 0,
+		arkFlash: 0,
+		arkHitX: 0,
+		arkHitY: 0,
 		tapLine: null as null | { id: string; say: string; t: number }
 	};
 }
@@ -328,8 +337,6 @@ export function armLandArt() {
 		}
 		drop = new Image();
 		drop.src = "/land/drop.png";
-		arena = new Image();
-		arena.src = "/land/arena.jpg";
 	}
 	if (!chargePose) {
 		chargePose = new Image();
@@ -358,8 +365,6 @@ export function armLandArt() {
 	if (!sitPose) {
 		sitPose = new Image();
 		sitPose.src = "/land/pose-meditate.png?v=med2";
-		sanctuary = new Image();
-		sanctuary.src = "/land/sanctuary.jpg";
 		jabA = new Image();
 		jabA.src = "/land/jab-a.png?v=neo1";
 		jabB = new Image();
@@ -552,104 +557,6 @@ export function armLandArt() {
 			img.src = `/land/walk2/${name}.png?v=neo1`;
 			stride.push(img);
 		}
-	}
-	if (civDown.length === 0) {
-		const kinds = [
-			"grass",
-			"path",
-			"water",
-			"floor",
-			"house",
-			"hall",
-			"arena",
-			"lab",
-			"arch",
-			"fence",
-			"spire",
-			"bridge",
-			"bed",
-			"couch",
-			"table",
-			"sign",
-			"tree"
-		];
-		for (let i = 0; i < 9; i++) {
-			for (const name of kinds) pic(`/land/rebuild/${i}/${landTile(name)}${name === "spire" ? "?v=spire4" : ""}`);
-			for (const zoneName of ["town", "homes", "pad", "sanctuary", "grounds"]) pic(`/land/plates/${i}/${zoneName}.jpg?v=pad3`);
-			for (const room of ["hall", "arena", "lab", "house"]) pic(`/land/plates/${i}/${room}.jpg?v=pad3`);
-			for (const name of ["homes", "sanctuary", "arena", "town", "seat"]) pic(`/land/signs/${i}/${name}.png`);
-			for (const name of ["stalk", "bush", "tree"]) pic(`/land/crops/${i}/${name}.png`);
-			for (const dir of ["down", "up", "left", "right"]) pic(`/land/farmers/${i}/${dir}.png`);
-			const beasts = i <= 1 ? ["dog-side", "dog-front", "horse-side", "horse-front"] : ["kind-side", "kind-front", "mean-side", "mean-front"];
-			for (const name of beasts) pic(`/land/beasts/${i}/${name}.png?v=face`);
-			pic(`/land/lamps/${i}.png`);
-			pic(`/land/arches/${i}.png?v=arch2`);
-			for (const name of ["house", "hall", "lab", "arena", "arch", "spire", "sign", "lamp", "station", "rocket", "ufo"]) pic(`/land/props/ruin/${i}/${name}.png`);
-			for (const name of ["dresser", "rug", "shelf", "hearth", "bed", "bed-in", "couch", "couch-in", "table", "table-in"]) pic(`/land/props/furn/${i}/${name}.png?v=home2`);
-			if (i <= 1) {
-				for (const name of ["m-down", "m-side", "m-up", "f-down", "f-side", "f-up", "elder-down", "elder-side", "monk-down", "monk-side", "scientist-down", "scientist-side", "white-down", "white-side", "farmer-down", "farmer-side", "farmer-up", "general-down", "commander-down", "astronaut-down", "bed-in", "couch-in", "table-in"]) pic(`/land/kin/${i}/${name}.png?v=kin1`);
-				pic(`/land/kin/${i}/f-basket.png?v=bask2`);
-				pic(`/land/civ/${i}/basket.png?v=bask2`);
-			}
-			pic("/land/props/fire.png");
-			pic(`/land/roles/${i}/plain/monk-kneel.png?v=head1`);
-			if (i <= 1) pic(`/land/kin/${i}/monk-kneel.png?v=kneel2`);
-			if (i === 0) {
-				for (const name of ["zeus", "hera", "poseidon", "athena", "apollo", "artemis", "ares", "ra", "osiris", "isis", "horus", "anubis", "thoth", "set", "brahma", "vishnu", "shiva", "ganesha", "hanuman", "durga", "lakshmi"]) pic(`/land/gods/${name}.png?v=god1`);
-			}
-			pic("/land/props/picnic.png");
-			pic("/land/props/rubble.png");
-			pic("/land/props/rubble-big.png");
-			pic("/land/props/rocket.png");
-			pic("/land/props/ufo.png");
-			pic("/land/props/rocket.png?v=st2");
-			pic("/land/props/launch.png?v=st2");
-			pic("/land/props/screen.png?v=st2");
-			pic("/land/props/desk.png?v=st2");
-			pic("/land/props/station-0.jpg?v=scale1");
-			pic("/land/props/station-1.jpg?v=scale1");
-			pic("/land/props/station-2.jpg?v=scale1");
-			pic("/land/props/station-3.jpg?v=scale1");
-			pic("/land/props/station-ground.jpg?v=st1");
-			pic("/land/props/fuel.png?v=st1");
-			pic("/land/props/silo.png?v=st1");
-			pic("/land/props/console.png?v=st1");
-			pic("/land/props/station-ground.png");
-			const down = new Image();
-			down.src = `/land/civ/${i}/down.png?v=head1`;
-			civDown.push(down);
-			const side = new Image();
-			side.src = `/land/civ/${i}/side.png?v=head1`;
-			civSide.push(side);
-			const up = new Image();
-			up.src = `/land/civ/${i}/up.png?v=head1`;
-			civUp.push(up);
-			const melee = new Image();
-			if (i !== 2 && i !== 5) melee.src = `/land/civ/${i}/melee.png?v=head1`;
-			civMelee.push(melee);
-			const push = new Image();
-			if (i === 2 || i === 5) push.src = `/land/civ/${i}/push.png?v=head1`;
-			civPush.push(push);
-			for (const era of ["plain", "future"]) {
-				for (const role of ["elder", "monk", "white", "scientist"]) {
-					for (const dir of ["down", "up", "left", "right"]) pic(`/land/roles/${i}/${era}/${role}-${dir}.png?v=head1`);
-				}
-			}
-		}
-		for (let a = 0; a < 64; a++) pic(`/land/arches/${a}.png?v=arch2`);
-		for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 17, 21, 22, 26, 45, 46]) {
-			pic(`/land/peoples/${id}/f-basket.png?v=bask2`);
-			pic(`/land/peoples/${id}/m-kneel.png?v=kneel2`);
-		}
-		for (const id of [0, 1, 2, 4, 5, 8]) {
-			pic(`/land/dojo/face-${id}.png?v=dojo2`);
-			pic(`/land/dojo/room-${id}.jpg?v=dojo2`);
-		}
-		pic("/land/maze/wall.jpg?v=maze2");
-		pic("/land/maze/floor.jpg?v=maze2");
-		for (const name of ["urn", "relic", "sarc", "chest", "ark"]) pic(`/land/gold/${name}.png?v=gold1`);
-		for (const name of ["fields", "fieldsx", "meadow", "beach", "cave", "crystal", "stalag", "temple"]) pic(`/land/wild/${name}.jpg?v=pad3`);
-		for (const name of ["snow.jpg", "leaves.png", "maple.png", "oak.png", "mound.png", "roof.png"]) pic(`/land/weather/${name}`);
 	}
 }
 export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false) {
@@ -886,6 +793,8 @@ export function clearLandMemory() {
 	looted.clear();
 	arkWrath.clear();
 	arkPeace.clear();
+	arkTold.clear();
+	arkFled.clear();
 	climates.clear();
 	weatherCache.clear();
 	thawSheets.clear();
@@ -913,6 +822,8 @@ function holdWorld() {
 		looted,
 		arkWrath,
 		arkPeace,
+		arkTold,
+		arkFled,
 		angered,
 		shrineWrath,
 		props,
@@ -937,6 +848,8 @@ function blankWorld() {
 	looted = /* @__PURE__ */ new Set();
 	arkWrath = /* @__PURE__ */ new Map();
 	arkPeace = /* @__PURE__ */ new Set();
+	arkTold = /* @__PURE__ */ new Set();
+	arkFled = /* @__PURE__ */ new Set();
 	angered = /* @__PURE__ */ new Set();
 	shrineWrath = /* @__PURE__ */ new Set();
 	props = [];
@@ -961,6 +874,8 @@ function restoreWorld(snap) {
 	looted = snap.looted;
 	if (snap.arkWrath) arkWrath = snap.arkWrath;
 	if (snap.arkPeace) arkPeace = snap.arkPeace;
+	if (snap.arkTold) arkTold = snap.arkTold;
+	if (snap.arkFled) arkFled = snap.arkFled;
 	angered = snap.angered;
 	shrineWrath = snap.shrineWrath;
 	props = snap.props;
@@ -1229,6 +1144,8 @@ var gone = /* @__PURE__ */ new Set();
 var looted = /* @__PURE__ */ new Set();
 var arkWrath = /* @__PURE__ */ new Map();
 var arkPeace = /* @__PURE__ */ new Set();
+var arkTold = /* @__PURE__ */ new Set();
+var arkFled = /* @__PURE__ */ new Set();
 const ARK_MANA = 240;
 var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
 var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
@@ -1711,7 +1628,8 @@ export function takeLoot(land, id) {
 	const p = props.find((item) => item.id === id);
 	if (!p || p.taken || !lootable(p.kind)) return 0;
 	const near = lootNear(land);
-	if (!near || near.id !== id) return 0;
+	const heldArk = p.kind === "ark" && land.zone === "ark" && (land.arkReady || (land.arkPull || 0) >= 9.95);
+	if ((!near || near.id !== id) && !heldArk) return 0;
 	p.taken = true;
 	looted.add(saveKey(land, id));
 	if (p.kind === "ark" && land.place) {
@@ -1733,6 +1651,11 @@ function refreshArk(land) {
 	arkWrath.delete(land.place);
 	arkPeace.delete(land.place);
 	looted.delete(`${land.place}:ark:ark`);
+	if (arkFled.delete(land.place)) {
+		gone.delete(`${land.place}:ark-guard`);
+		folkHp.delete(`${land.place}:ark-guard`);
+		folkKey = "";
+	}
 	propKey = "";
 }
 function arkHot(land) {
@@ -1766,6 +1689,39 @@ export function applyArk(place, at, peace) {
 	if (at == null || Number.isNaN(Number(at))) return;
 	arkWrath.set(place, Number(at) || 0);
 	if (peace) arkPeace.add(place);
+}
+export function arkFledOf(place) {
+	return !!(place && arkFled.has(place));
+}
+export function applyArkFlee(place, fled) {
+	if (!place) return;
+	const key = `${place}:ark-guard`;
+	if (fled) {
+		arkFled.add(place);
+		gone.add(key);
+		folkHp.set(key, 0);
+		folkKey = "";
+		return;
+	}
+	if (!arkFled.delete(place)) return;
+	gone.delete(key);
+	if (folkHp.get(key) === 0) folkHp.delete(key);
+	folkKey = "";
+}
+export function arkToldOf(place) {
+	return !!(place && arkTold.has(place));
+}
+export function applyArkTale(place, told) {
+	if (!place) return;
+	const key = `${place}:ark-thief`;
+	if (told) {
+		arkTold.add(place);
+		gone.add(key);
+	} else {
+		arkTold.delete(place);
+		gone.delete(key);
+	}
+	folkKey = "";
 }
 function isMonk(folk) {
 	if (!folk || folk.role === "god" || folk.hp <= 0) return false;
@@ -1899,7 +1855,8 @@ function folkNear(land, x, y, pad = 0.58) {
 	const { cols, rows } = metrics(land.zone);
 	for (const folk of folks) {
 		if (!folk || folk.hp <= 0) continue;
-		if (Math.hypot((x - folk.x) * cols, (y - folk.y) * rows) < pad) return folk;
+		const reach = folk.id === "ark-guard" && land.zone === "ark" ? 0.74 : pad;
+		if (Math.hypot((x - folk.x) * cols, (y - folk.y) * rows) < reach) return folk;
 	}
 	return null;
 }
@@ -2147,7 +2104,7 @@ function shiftCrowd(spots, land) {
 		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 		return seed / 4294967296;
 	};
-	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.camp === "vant" || spot.camp === "admire" || spot.camp === "watch";
+	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard" || spot.camp === "vant" || spot.camp === "admire" || spot.camp === "watch";
 	const cells = openCells(land);
 	if (cells.length) {
 		const used = /* @__PURE__ */ new Set();
@@ -4605,6 +4562,351 @@ function tryFightVant(folk, land, dt, cols, rows) {
 	}
 	return true;
 }
+function arkSpot() {
+	const ark = props.find((p) => p.id === "ark" && p.kind === "ark");
+	if (!ark) return null;
+	const { cols, rows } = metrics("ark");
+	return { ark, cols, rows, x: (ark.c + ark.cw / 2) / cols, y: (ark.r + ark.ch / 2) / rows };
+}
+function faceTiles(folk, x, y, cols, rows) {
+	const dx = (x - folk.x) * cols;
+	const dy = (y - folk.y) * rows;
+	if (Math.abs(dx) < 0.04 && Math.abs(dy) < 0.04) return;
+	folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+}
+function markArkTold(land) {
+	if (!land?.place) return;
+	if (!arkTold.has(land.place)) {
+		arkTold.add(land.place);
+		gone.add(`${land.place}:ark-thief`);
+	}
+	land.arkTale = "done";
+}
+function hushArkThief(land) {
+	const thief = folks.find((folk) => folk.id === "ark-thief" && folk.hp > 0);
+	if (!thief) return;
+	thief.hp = 0;
+	thief.sayT = 0;
+	thief.numT = 0;
+	gone.add(`${land.place}:ark-thief`);
+	folkHp.set(`${land.place}:ark-thief`, 0);
+}
+function stepArkHold(land, dt) {
+	const holding = !!land.arkHold && land.zone === "ark";
+	if (!holding) {
+		land.arkPull = 0;
+		land.arkStorm = 0;
+		land.arkZap = 0;
+		return;
+	}
+	const spot = arkSpot();
+	if (!spot || spot.ark.taken) {
+		land.arkPull = 0;
+		land.arkStorm = 0;
+		land.arkHold = false;
+		return;
+	}
+	land.arkPull = Math.min(10, (land.arkPull || 0) + dt);
+	land.arkStorm = 1;
+	boltArkMonk(land);
+	land.arkZap = (land.arkZap || 0) + dt;
+	if (land.arkZap >= 0.45) {
+		land.arkZap = 0;
+		const prev = land.swing;
+		land.arkBolt = (land.arkBolt || 0) + 1;
+		land.swing = 7000 + (land.arkBolt % 2000);
+		for (const folk of folks) {
+			if (!folk || folk.hp <= 0 || folk.role === "god" || folk.id === "ark-guard") continue;
+			hurtFolk(folk, land, 16);
+		}
+		land.swing = prev;
+	}
+	if (land.arkPull >= 10 && !land.arkReady) land.arkReady = true;
+}
+function stepArkTale(land, dt) {
+	if ((land.arkFlash || 0) > 0) land.arkFlash = Math.max(0, land.arkFlash - dt);
+	if (land.zone !== "ark") {
+		if (land.place && arkFled.has(land.place) && !gone.has(`${land.place}:ark-guard`)) {
+			gone.add(`${land.place}:ark-guard`);
+			folkHp.set(`${land.place}:ark-guard`, 0);
+		}
+		if (land.arkTale && land.arkTale !== "done") {
+			land.arkTale = "";
+			land.arkTaleT = 0;
+		}
+		if (!land.arkHold) {
+			land.arkPull = 0;
+			land.arkStorm = 0;
+		}
+		return;
+	}
+	const spot = arkSpot();
+	const taken = !spot || !!spot.ark.taken;
+	if (taken) {
+		markArkTold(land);
+		hushArkThief(land);
+		stepArkHold(land, dt);
+		return;
+	}
+	if (land.place && arkTold.has(land.place)) land.arkTale = "done";
+	else if (land.arkTale === "done") {
+		land.arkTale = "";
+		land.arkTaleT = 0;
+	}
+	const thiefAlive = folks.some((folk) => folk.id === "ark-thief" && folk.hp > 0);
+	if (!arkTold.has(land.place || "") && !thiefAlive) {
+		if (!land.arkTale || land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout" || land.arkTale === "chase") {
+			land.arkTale = "mourn";
+			land.arkTaleT = 0;
+		}
+	} else if (!land.arkTale) {
+		land.arkTale = "wait";
+		land.arkTaleT = 0;
+	}
+	const veiled = (land.veil || 0) > 0.4;
+	if (veiled && (land.arkTale === "wait" || land.arkTale === "pursue")) land.arkTaleT = 0;
+	else if (land.arkTale && land.arkTale !== "done") {
+		land.arkTaleT = (land.arkTaleT || 0) + dt;
+		if (land.arkTale === "wait" && land.arkTaleT >= 5) {
+			land.arkTale = "pursue";
+			land.arkTaleT = 0;
+		} else if (land.arkTale === "pursue" && land.arkTaleT >= 2.6) {
+			land.arkTale = "shout";
+			land.arkTaleT = 0;
+		} else if (land.arkTale === "shout" && land.arkTaleT >= 0.65) {
+			land.arkTale = "chase";
+			land.arkTaleT = 0;
+		} else if (land.arkTale === "struck" && land.arkTaleT >= 0.28) {
+			land.arkTale = "mourn";
+			land.arkTaleT = 0;
+		} else if (land.arkTale === "mourn" && land.arkTaleT >= 2.4) markArkTold(land);
+	}
+	stepArkHold(land, dt);
+}
+function boltThief(land, folk) {
+	const prev = land.swing;
+	land.swing = 9000;
+	hurtFolk(folk, land, 999);
+	land.swing = prev;
+	land.arkTale = "struck";
+	land.arkTaleT = 0;
+	land.arkFlash = 0.72;
+	land.arkHitX = folk.x;
+	land.arkHitY = folk.y;
+	hear(land, "ark-crack");
+}
+function hushArkMonk(land, folk) {
+	folk.hp = 0;
+	folk.sayT = 0;
+	folk.bolting = false;
+	folk.gait = false;
+	if (!land?.place) return;
+	arkFled.add(land.place);
+	gone.add(`${land.place}:ark-guard`);
+	folkHp.set(`${land.place}:ark-guard`, 0);
+}
+function boltArkMonk(land) {
+	if (!land?.place || arkFled.has(land.place)) return;
+	const monk = folks.find((folk) => folk.id === "ark-guard" && folk.hp > 0);
+	if (!monk || monk.bolting) return;
+	monk.bolting = true;
+	monk.wander = false;
+	monk.hostile = false;
+	monk.ai = "flee";
+	monk.pose = "stand";
+	monk.say = "HOLY CRAP!";
+	monk.sayT = 2.6;
+	arkFled.add(land.place);
+	hear(land, "scream");
+}
+function runArkMonk(land, folk, dt, cols, rows) {
+	folk.bolting = true;
+	folk.wander = false;
+	folk.hostile = false;
+	folk.ai = "flee";
+	folk.pose = "stand";
+	folk.say = "HOLY CRAP!";
+	folk.sayT = 1.6;
+	folk.boltT = (folk.boltT || 0) + dt;
+	const fc = folk.x * cols;
+	const fr = folk.y * rows;
+	if (folk.boltT > 3.4 || (fr >= 13.55 && fc >= 8.6 && fc <= 13.1)) {
+		hushArkMonk(land, folk);
+		return;
+	}
+	let tx = 10.7;
+	let ty = 14.35;
+	if (fr < 12.15) {
+		if (fc >= 13.2) {
+			tx = Math.min(15.4, Math.max(14.2, fc));
+			ty = 12.7;
+		} else if (fc <= 8.8) {
+			tx = Math.max(3.6, Math.min(8.2, fc));
+			ty = 12.7;
+		} else {
+			tx = fc < 11 ? 8.2 : 14.2;
+			ty = Math.max(fr + 1.4, 10.2);
+		}
+	}
+	const dx = tx - fc;
+	const dy = ty - fr;
+	const dist = Math.hypot(dx, dy) || 1e-4;
+	const speed = 5.6;
+	if (!moveFolk(folk, land, dx / dist, dy / dist, speed, dt, cols, rows)) {
+		if (!moveFolk(folk, land, 0, 1, speed, dt, cols, rows)) moveFolk(folk, land, fc > 11 ? -1 : 1, 0.35, speed, dt, cols, rows);
+	}
+	folk.step += dt * 2.6;
+	folk.gait = true;
+}
+function stepArkFolk(folk, land, dt, cols, rows) {
+	if (land.zone !== "ark" || (folk.id !== "ark-thief" && folk.id !== "ark-guard")) return false;
+	if (folk.id === "ark-guard" && folk.hp > 0 && (folk.bolting || (land.place && arkFled.has(land.place)))) {
+		runArkMonk(land, folk, dt, cols, rows);
+		return true;
+	}
+	const spot = arkSpot();
+	const hot = arkHot(land);
+	const told = !!(land.place && arkTold.has(land.place));
+	if (!spot || spot.ark.taken || hot) {
+		if (folk.id === "ark-thief") return true;
+		return false;
+	}
+	const tale = land.arkTale || "";
+	folk.wander = false;
+	folk.hostile = false;
+	folk.ai = "";
+	folk.pose = "stand";
+	if (folk.id === "ark-thief") {
+		if (told || tale === "done" || tale === "mourn" || tale === "struck") return true;
+		if (tale === "wait" || !tale) {
+			folk.say = "";
+			folk.sayT = 0;
+			folk.gait = false;
+			return true;
+		}
+		if (tale === "pursue") {
+			folk.say = "";
+			folk.sayT = 0;
+			const guard = folks.find((one) => one.id === "ark-guard" && one.hp > 0);
+			let dx = -1;
+			let dy = 0.15;
+			if (guard) {
+				dx = folk.x - guard.x;
+				dy = folk.y - guard.y;
+			}
+			const fc = folk.x * cols;
+			const fr = folk.y * rows;
+			if (fr < 10.4) dy = 1;
+			if (fc < 4.2) dx = 1;
+			else if (fc > 16.2) dx = -1;
+			const dist = Math.hypot(dx, dy) || 1e-4;
+			moveFolk(folk, land, dx / dist, dy / dist, 2.35, dt, cols, rows);
+			return true;
+		}
+		folk.say = "It shall be mine!";
+		folk.sayT = 1.6;
+		faceTiles(folk, spot.x, spot.y, cols, rows);
+		if (tale !== "chase") {
+			folk.gait = false;
+			return true;
+		}
+		const dx = (spot.x - folk.x) * cols;
+		const dy = (spot.y - folk.y) * rows;
+		const dist = Math.hypot(dx, dy);
+		if (dist < 1.72 || ((land.arkTaleT || 0) > 2.8 && dist < 3.4)) {
+			boltThief(land, folk);
+			return true;
+		}
+		moveFolk(folk, land, dx / dist, dy / dist, 3.1, dt, cols, rows);
+		return true;
+	}
+	if (!told && tale && tale !== "done") {
+		folk.cast = folk.cast || "blue";
+		const thief = folks.find((one) => one.id === "ark-thief" && one.hp > 0);
+		if (tale === "mourn" || tale === "struck" || !thief) {
+			if (folk.say !== "Not another one…") {
+				folk.say = "Not another one…";
+				folk.sayT = 3.2;
+			}
+			folk.gait = false;
+			if (thief) faceTiles(folk, thief.x, thief.y, cols, rows);
+			else faceTiles(folk, spot.x, spot.y, cols, rows);
+			return true;
+		}
+		if (tale === "wait" || tale === "pursue") {
+			folk.say = "";
+			folk.sayT = 0;
+			if (!thief || tale === "wait") {
+				folk.gait = false;
+				if (thief) faceTiles(folk, thief.x, thief.y, cols, rows);
+				return true;
+			}
+			const dx = (thief.x - folk.x) * cols;
+			const dy = (thief.y - folk.y) * rows;
+			const dist = Math.hypot(dx, dy) || 1e-4;
+			if (dist > 1.15) moveFolk(folk, land, dx / dist, dy / dist, 3.15, dt, cols, rows);
+			else {
+				folk.gait = false;
+				faceTiles(folk, thief.x, thief.y, cols, rows);
+			}
+			return true;
+		}
+		folk.say = "No don't touch it!";
+		folk.sayT = 1.4;
+		if (tale === "shout") {
+			folk.gait = false;
+			faceTiles(folk, thief.x, thief.y, cols, rows);
+			return true;
+		}
+		const dx = (thief.x - folk.x) * cols;
+		const dy = (thief.y - folk.y) * rows;
+		const dist = Math.hypot(dx, dy) || 1e-4;
+		if (dist > 0.95) moveFolk(folk, land, dx / dist, dy / dist, 2.35, dt, cols, rows);
+		else {
+			folk.gait = false;
+			faceTiles(folk, thief.x, thief.y, cols, rows);
+		}
+		return true;
+	}
+	const pdx = (land.x - spot.x) * cols;
+	const pdy = (land.y - spot.y) * rows;
+	const pd = Math.hypot(pdx, pdy);
+	if (pd > 5.5) {
+		const homeX = spot.x + 3.4 / cols;
+		const homeY = spot.y - 0.4 / rows;
+		const hx = (homeX - folk.x) * cols;
+		const hy = (homeY - folk.y) * rows;
+		const hd = Math.hypot(hx, hy);
+		if (hd > 0.4) moveFolk(folk, land, hx / hd, hy / hd, 1.85, dt, cols, rows);
+		else {
+			folk.gait = false;
+			faceTiles(folk, spot.x, spot.y, cols, rows);
+		}
+		return true;
+	}
+	const along = pd < 1.9 ? pd + 0.9 : Math.max(2.05, Math.min(pd - 0.85, 2.7));
+	let tx = spot.x + (pdx / (pd || 1)) * along / cols;
+	let ty = spot.y + (pdy / (pd || 1)) * along / rows;
+	if (solid(land, tx, ty)) {
+		const nudge = along + (pd < 1.9 ? 0.45 : -0.45);
+		tx = spot.x + (pdx / (pd || 1)) * nudge / cols;
+		ty = spot.y + (pdy / (pd || 1)) * nudge / rows;
+	}
+	const dx = (tx - folk.x) * cols;
+	const dy = (ty - folk.y) * rows;
+	const dist = Math.hypot(dx, dy);
+	if (dist > 0.3) moveFolk(folk, land, dx / (dist || 1), dy / (dist || 1), 2.55, dt, cols, rows);
+	else {
+		folk.gait = false;
+		faceTiles(folk, land.x, land.y, cols, rows);
+	}
+	if ((folk.sayCd || 0) <= 0) {
+		folk.say = "Hands off.";
+		folk.sayT = 2.2;
+		folk.sayCd = 4.6;
+	}
+	return true;
+}
 function stepFolks(land, dt) {
 	if (land.zone !== "arena") {
 		land.dojoAsked = false;
@@ -4624,6 +4926,7 @@ function stepFolks(land, dt) {
 		if (away) land.tradePrompt = "";
 	}
 	offerTrade(land);
+	stepArkTale(land, dt);
 	const mind = (land.kit === 2 || land.kit === 5) && !peopleSprite(land.kit, 0, "m");
 	const { cols, rows } = metrics(land.zone);
 	for (const folk of folks) {
@@ -4697,6 +5000,7 @@ function stepFolks(land, dt) {
 				if (!solid(land, folk.x, ny)) folk.y = ny;
 			}
 		}
+		if (stepArkFolk(folk, land, dt, cols, rows)) continue;
 		if (folk.camp === "vant") {
 			stepVant(folk, land, dt, cols, rows);
 			continue;
@@ -5873,14 +6177,16 @@ function beastImg(kit, beast, face) {
 	return ready(img) ? img : null;
 }
 function arkShock(land, dt) {
-	if (land.zone !== "ark") return;
-	const ark = propsFor("ark", land.kit | 0).find((p) => p.kind === "ark" && !p.taken);
+	if (land.zone !== "ark" || (land.arkStorm || 0) > 0) return;
+	const ark = props.find((p) => p.id === "ark" && p.kind === "ark" && !p.taken);
 	if (!ark) return;
 	const { cols, rows } = metrics("ark");
 	const ax = (ark.c + (ark.cw || 3) / 2) / cols;
 	const ay = (ark.r + (ark.ch || 2) / 2) / rows;
 	for (const folk of folks) {
 		if (folk.hp <= 0 || folk.role === "god") continue;
+		if (folk.id === "ark-guard") continue;
+		if (folk.id === "ark-thief" && !(land.place && arkTold.has(land.place))) continue;
 		const d = Math.hypot((folk.x - ax) * cols, (folk.y - ay) * rows);
 		if (d > 2.15) {
 			folk.zap = 0;
@@ -5926,6 +6232,101 @@ function drawArkBolts(ctx, x, y, time) {
 		ctx.quadraticCurveTo((x0 + x1) / 2 + side * TILE * 0.14 * Math.sin(phase), (y0 + y1) / 2 - TILE * 0.16, x1, y1);
 		ctx.stroke();
 	}
+	ctx.restore();
+}
+function boltTree(x0, y0, x1, y1, seed, time, depth, out) {
+	const dx = x1 - x0;
+	const dy = y1 - y0;
+	const len = Math.hypot(dx, dy) || 1;
+	const nx = -dy / len;
+	const ny = dx / len;
+	const steps = depth === 0 ? 16 : depth === 1 ? 10 : 6;
+	const amp = TILE * (depth === 0 ? 0.32 : depth === 1 ? 0.18 : 0.1);
+	const pts = [[x0, y0]];
+	for (let s = 1; s < steps; s++) {
+		const t = s / steps;
+		const wobble = Math.sin(seed * 9.7 + time * 31 + s * 2.6) * amp * (0.4 + (s % 3) * 0.3);
+		pts.push([x0 + dx * t + nx * wobble, y0 + dy * t + ny * wobble]);
+	}
+	pts.push([x1, y1]);
+	out.push({ pts, depth });
+	if (depth >= 2) return;
+	const forks = depth === 0 ? 4 : 2;
+	for (let f = 0; f < forks; f++) {
+		const span = Math.max(1, pts.length - 4);
+		const idx = 2 + (Math.abs(Math.sin(seed * 4.1 + f * 2.7)) * span) | 0;
+		const at = pts[Math.max(1, Math.min(pts.length - 2, idx))];
+		const base = Math.atan2(dy, dx);
+		const turn = (f % 2 === 0 ? 1 : -1) * (0.5 + (f % 3) * 0.32) + Math.sin(time * 17 + seed + f) * 0.45;
+		const reach = len * (depth === 0 ? 0.46 : 0.36);
+		boltTree(at[0], at[1], at[0] + Math.cos(base + turn) * reach, at[1] + Math.sin(base + turn) * reach, seed * 5 + f * 3 + 1, time, depth + 1, out);
+	}
+}
+function strokeTree(ctx, tree, widths) {
+	for (const seg of tree) {
+		ctx.lineWidth = widths[seg.depth] || widths[2];
+		ctx.beginPath();
+		ctx.moveTo(seg.pts[0][0], seg.pts[0][1]);
+		for (let i = 1; i < seg.pts.length; i++) ctx.lineTo(seg.pts[i][0], seg.pts[i][1]);
+		ctx.stroke();
+	}
+}
+function drawArkStorm(ctx, land, aw, ah) {
+	if (land.zone !== "ark") return;
+	const storm = (land.arkStorm || 0) > 0;
+	const flash = (land.arkFlash || 0) > 0;
+	if (!storm && !flash) return;
+	const ax = aw * 0.5;
+	const ay = ah * 0.5;
+	const time = land.clock || 0;
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	ctx.lineCap = "round";
+	ctx.lineJoin = "round";
+	if (storm) {
+		const wash = 0.1 + 0.06 * Math.abs(Math.sin(time * 18));
+		ctx.fillStyle = `rgba(56, 126, 255, ${wash})`;
+		ctx.fillRect(0, 0, aw, ah);
+	} else {
+		ctx.fillStyle = `rgba(180, 220, 255, ${0.16 * Math.min(1, (land.arkFlash || 0) / 0.4)})`;
+		ctx.fillRect(0, 0, aw, ah);
+	}
+	const bolts = storm ? 46 : 4;
+	const reach = Math.hypot(aw, ah) * 0.58;
+	for (let i = 0; i < bolts; i++) {
+		const flick = storm ? Math.sin(time * 21 + i * 1.7) : 1;
+		if (storm && flick < -0.55) continue;
+		let x1 = ax;
+		let y1 = ay;
+		if (storm) {
+			const ang = (i / bolts) * Math.PI * 2 + Math.sin(time * 7 + i) * 0.35;
+			x1 = ax + Math.cos(ang) * reach * (0.72 + (i % 5) * 0.07);
+			y1 = ay + Math.sin(ang) * reach * (0.72 + (i % 5) * 0.07);
+		} else {
+			x1 = (land.arkHitX || 0.5) * aw;
+			y1 = (land.arkHitY || 0.62) * ah;
+			x1 += Math.cos(i * 2.2) * TILE * 1.4;
+			y1 += Math.sin(i * 2.2) * TILE * 1.1;
+		}
+		const tree = [];
+		boltTree(ax, ay, x1, y1, i + 3, time, 0, tree);
+		const alpha = storm ? 0.42 + 0.5 * Math.abs(flick) : 0.9;
+		ctx.globalAlpha = alpha * 0.72;
+		ctx.strokeStyle = "rgba(70, 150, 255, 0.9)";
+		strokeTree(ctx, tree, [2.1, 1.15, 0.6]);
+		ctx.globalAlpha = Math.min(1, alpha);
+		ctx.strokeStyle = "rgba(236, 246, 255, 0.95)";
+		strokeTree(ctx, tree, [0.7, 0.45, 0.28]);
+	}
+	const core = ctx.createRadialGradient(ax, ay, TILE * 0.08, ax, ay, TILE * (storm ? 1.7 : 1.3));
+	core.addColorStop(0, "rgba(255,255,255,0.85)");
+	core.addColorStop(0.22, "rgba(150, 206, 255, 0.35)");
+	core.addColorStop(1, "rgba(40, 90, 255, 0)");
+	ctx.globalAlpha = storm ? 0.7 : 0.9;
+	ctx.fillStyle = core;
+	ctx.beginPath();
+	ctx.arc(ax, ay, TILE * (storm ? 1.7 : 1.3), 0, Math.PI * 2);
+	ctx.fill();
 	ctx.restore();
 }
 function drawLoot(ctx, item, time) {
@@ -6235,8 +6636,24 @@ function kinImg(kit, role, face, gender) {
 	}
 	return null;
 }
+function ensureCiv(kit) {
+	const n = kit | 0;
+	const i = n >= 0 && n <= 8 ? n : ((Math.abs(n) % 9) + 9) % 9;
+	if (civDown[i]) return i;
+	const load = (file) => {
+		const img = new Image();
+		img.src = `/land/civ/${i}/${file}.png?v=head1`;
+		return img;
+	};
+	civDown[i] = load("down");
+	civSide[i] = load("side");
+	civUp[i] = load("up");
+	if (i !== 2 && i !== 5) civMelee[i] = load("melee");
+	if (i === 2 || i === 5) civPush[i] = load("push");
+	return i;
+}
 function civOf(kit, face) {
-	const i = kit >= 0 && kit < civDown.length ? kit : (Math.abs(kit) % 9);
+	const i = ensureCiv(kit);
 	if (face === 3) return civUp[i];
 	if (face === 1 || face === 2) return civSide[i];
 	return civDown[i];
@@ -8234,10 +8651,49 @@ function drawSpireAura(ctx, placed, land, cols, rows) {
 	}
 	ctx.restore();
 }
+function drawPadArkLight(ctx, land) {
+	if (!land || land.zone !== "pad") return;
+	const t = land.clock || 0;
+	const n = 2;
+	const mouthX = (17 * n + 22 * n) / 2 * TILE;
+	const mouthY = (9 * n + 0.55) * TILE;
+	const wobble = Math.sin(t * 23) * Math.sin(t * 11.7 + 0.6);
+	const spike = Math.pow(Math.max(0, Math.sin(t * 37 + Math.sin(t * 8))), 8);
+	const glow = 0.62 + 0.34 * (0.5 + 0.5 * wobble) + spike * 0.7;
+	const rad = TILE * (2.8 + spike * 1.1);
+	const pool = ctx.createRadialGradient(mouthX, mouthY + TILE * 0.7, TILE * 0.2, mouthX, mouthY + TILE * 0.95, rad);
+	pool.addColorStop(0, `rgba(214, 236, 255, ${Math.min(0.62, 0.28 * glow)})`);
+	pool.addColorStop(0.32, `rgba(72, 150, 255, ${Math.min(0.4, 0.16 * glow)})`);
+	pool.addColorStop(0.7, `rgba(30, 70, 180, ${Math.min(0.16, 0.06 * glow)})`);
+	pool.addColorStop(1, "rgba(10, 20, 60, 0)");
+	ctx.save();
+	ctx.fillStyle = pool;
+	ctx.beginPath();
+	ctx.ellipse(mouthX, mouthY + TILE * 1.05, rad * 0.78, rad * 1.2, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalCompositeOperation = "lighter";
+	ctx.strokeStyle = `rgba(230, 244, 255, ${0.12 + spike * 0.8})`;
+	ctx.lineWidth = 1.2 + spike * 2.4;
+	ctx.lineJoin = "miter";
+	const bolts = 2 + (spike > 0.45 ? 2 : 0);
+	for (let i = 0; i < bolts; i++) {
+		const seed = Math.sin(t * 19 + i * 2.3);
+		const ax = mouthX + TILE * (seed * 0.55);
+		const ay = mouthY - TILE * 0.15;
+		ctx.beginPath();
+		ctx.moveTo(ax, ay);
+		ctx.lineTo(ax + TILE * (0.18 + seed * 0.12), ay + TILE * 0.22);
+		ctx.lineTo(ax + TILE * (seed * 0.08), ay + TILE * 0.36);
+		ctx.lineTo(mouthX + TILE * (0.15 - seed * 0.2), ay + TILE * 0.55);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
 export function renderLand(ctx, w, h, land) {
 	ensureProps(land);
 	ensureFolks(land);
 	const kit = Math.max(0, land.kit | 0);
+	ensureCiv(kit);
 	const { cols, rows } = metrics(land.zone);
 	const aw = cols * TILE;
 	const ah = rows * TILE;
@@ -8271,6 +8727,11 @@ export function renderLand(ctx, w, h, land) {
 		const mag = land.quake * 9;
 		shakeX = Math.sin((land.clock || 0) * 52) * mag;
 		shakeY = Math.cos((land.clock || 0) * 37) * mag * .6;
+	} else if ((land.arkStorm || 0) > 0 || (land.arkFlash || 0) > 0) {
+		const pulse = 0.62 + 0.38 * Math.abs(Math.sin((land.clock || 0) * 11));
+		const mag = ((land.arkFlash || 0) > 0 ? 12 : 7.5) * pulse;
+		shakeX = Math.sin((land.clock || 0) * 74) * mag;
+		shakeY = Math.cos((land.clock || 0) * 51) * mag * 0.72;
 	} else if (land.powering) {
 		const mag = 1.6 + (land.energy || 0) * 3.2;
 		shakeX = Math.sin((land.clock || 0) * 38) * mag;
@@ -8289,6 +8750,7 @@ export function renderLand(ctx, w, h, land) {
 	const coat = weatherCoat(land);
 	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
 	drawGroundFx(ctx, aw, ah);
+	drawPadArkLight(ctx, land);
 	drawGates(ctx, land, aw, ah);
 	ctx.imageSmoothingEnabled = false;
 	const tall = (TALL[kit] ?? 1) * charPx;
@@ -8332,7 +8794,7 @@ export function renderLand(ctx, w, h, land) {
 	}
 	if (land.war) drawPods(ctx, land, aw, ah);
 	const drawFolk = (folk) => {
-		if (folk.hp <= 0) return;
+		if (folk.hp <= 0 && !(folk.id === "ark-thief" && (land.arkFlash || 0) > 0)) return;
 		const mind = (kit === 2 || kit === 5) && !peopleSprite(kit, 0, "m");
 		const casting = folk.cast === "yellow" || folk.cast === "blue" || folk.cast === "twin";
 		const attacking = folk.atk > .05;
@@ -8839,22 +9301,26 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillText(String(folk.num), fx, ty);
 		}
 		if (folk.sayT > 0 && folk.say && folk.hp > 0) {
-			ctx.font = `bold ${Math.round(charPx * .26)}px sans-serif`;
+			const scream = folk.say === "HOLY CRAP!";
+			ctx.font = `bold ${Math.round(charPx * (scream ? .4 : .26))}px sans-serif`;
 			ctx.textAlign = "center";
-			const tw = Math.min(ctx.measureText(folk.say).width, charPx * 5.4);
-			const pad = charPx * .14;
-			const bh = charPx * .42;
-			const bx = fx - tw / 2 - pad;
-			const by = fy - head - charPx * .72;
-			ctx.fillStyle = "rgba(8,10,16,0.6)";
+			const tw = Math.min(ctx.measureText(folk.say).width, charPx * (scream ? 8.2 : 5.4));
+			const pad = charPx * (scream ? .2 : .14);
+			const bh = charPx * (scream ? .56 : .42);
+			const jx = scream ? Math.sin((land.clock || 0) * 46) * charPx * .045 : 0;
+			const jy = scream ? Math.cos((land.clock || 0) * 37) * charPx * .03 : 0;
+			const bx = fx - tw / 2 - pad + jx;
+			const by = fy - head - charPx * (scream ? .96 : .72) + jy;
+			ctx.fillStyle = scream ? "rgba(42,8,8,0.82)" : "rgba(8,10,16,0.6)";
 			ctx.fillRect(bx, by, tw + pad * 2, bh);
-			ctx.strokeStyle = "rgba(232,197,106,0.7)";
-			ctx.lineWidth = 2;
+			ctx.strokeStyle = scream ? "rgba(255,214,64,0.95)" : "rgba(232,197,106,0.7)";
+			ctx.lineWidth = scream ? 3 : 2;
 			ctx.strokeRect(bx, by, tw + pad * 2, bh);
-			ctx.fillStyle = "#fff6e4";
-			ctx.fillText(folk.say, fx, by + bh * .72, tw);
+			ctx.fillStyle = scream ? "#ffe566" : "#fff6e4";
+			ctx.fillText(folk.say, fx + jx, by + bh * .72, tw);
 		}
 	}
+	drawArkStorm(ctx, land, aw, ah);
 	drawWeatherAir(ctx, land, camX, camY, viewW, viewH);
 	drawHeliumBooms(ctx, land);
 	ctx.restore();
@@ -9454,14 +9920,15 @@ function paintMaster(kit, zone) {
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const styled = pic(`/land/paint/${style}/${file}.jpg?v=paint3`);
-	const plain = pic(`/land/paint/${file}.jpg?v=paint3`);
+	const v = file === "pad" ? "gate2" : "paint3";
+	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
+	const plain = pic(`/land/paint/${file}.jpg?v=${v}`);
 	const art = styled.complete && styled.naturalWidth > 8 ? styled : plain;
 	if (!art.complete) return null;
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
 	const own = art === styled;
-	const key = `paint3:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
+	const key = `paint:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	const w = cols * TILE;

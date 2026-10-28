@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyLoot, applyScars, arkManaGift, arkRecord, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -201,6 +201,47 @@ function fieldFocused() {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
+function detectPc() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
+let pcInput = false;
+const pcWatchers = new Set<() => void>();
+
+function setPcInput(next: boolean) {
+  if (pcInput === next) return;
+  pcInput = next;
+  pcWatchers.forEach((fn) => fn());
+}
+
+function usePcInput() {
+  const [on, setOn] = useState(pcInput);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const apply = () => setPcInput(mq.matches);
+    apply();
+    const fn = () => setOn(pcInput);
+    pcWatchers.add(fn);
+    mq.addEventListener("change", apply);
+    return () => {
+      pcWatchers.delete(fn);
+      mq.removeEventListener("change", apply);
+    };
+  }, []);
+  return on;
+}
+
+function KeyHint({ k, inset = false }: { k: string; inset?: boolean }) {
+  const pc = usePcInput();
+  if (!pc) return null;
+  return (
+    <kbd className={"pointer-events-none absolute z-20 grid h-4 min-w-4 place-items-center rounded bg-black/85 px-1 text-[9px] font-semibold leading-none text-[#fff6e4] ring-1 ring-white/50 " + (inset ? "top-0.5 right-1" : "-top-1.5 -right-1.5")}>
+      {k}
+    </kbd>
+  );
+}
+
 function viewportDrift() {
   const scrolled = Math.abs(window.scrollX) > 2 || Math.abs(window.scrollY) > 2;
   const vv = window.visualViewport;
@@ -333,6 +374,13 @@ export function SolarXGame() {
   const [uiIn, setUiIn] = useState(true);
   const accRef = useRef(0);
   const keysRef = useRef(new Set<string>());
+  const bindRef = useRef<{
+    down: (e: KeyboardEvent) => boolean;
+    up: (e: KeyboardEvent) => void;
+  }>({
+    down: () => false,
+    up: () => {},
+  });
   const qaRef = useRef<string[] | null>(null);
   const joyRef = useRef({ ax: 0, ay: 0 });
   const releaseDownRef = useRef(false);
@@ -441,7 +489,12 @@ export function SolarXGame() {
   duelAskRef.current = duelAsk;
   const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
   const [lootAsk, setLootAsk] = useState<null | { id: string; kind: string; amount: number; name: string }>(null);
+  const lootRef = useRef(lootAsk);
+  lootRef.current = lootAsk;
   const lootIdRef = useRef("");
+  const arkHoldRef = useRef(false);
+  const arkPullRef = useRef(0);
+  const [arkPull, setArkPull] = useState(0);
   const [medCount, setMedCount] = useState(100);
   const [medHide, setMedHide] = useState(false);
   const [medShade, setMedShade] = useState(0);
@@ -503,6 +556,7 @@ export function SolarXGame() {
   const [ticks, setTicks] = useState<LootTick[]>([]);
   const boardRef = useRef<HTMLDivElement>(null);
   const oreRefs = useRef<Record<OreKind, HTMLButtonElement | null>>({ gold: null, gem: null, he3: null });
+  const manaRef = useRef<HTMLButtonElement | null>(null);
   const moteSeq = useRef(1);
   const dioramaRef = useRef({
     yaw: 0.7,
@@ -702,6 +756,7 @@ export function SolarXGame() {
       absorbChainRef.current = 0;
       flareDownRef.current = false;
       flareLiveRef.current = false;
+      arkHoldRef.current = false;
     }
     const was = modeRef.current;
     modeRef.current = next;
@@ -847,9 +902,17 @@ export function SolarXGame() {
           delete body.arkAt;
           delete body.arkPeace;
         }
+        if (arkToldOf(land.place)) body.arkTold = true;
+        else delete body.arkTold;
+        if (arkFledOf(land.place)) body.arkFled = true;
+        else delete body.arkFled;
       }
     }
     land.on = false;
+    land.arkHold = false;
+    land.arkStorm = 0;
+    land.arkPull = 0;
+    arkHoldRef.current = false;
     land.posing = false;
     land.med = 0;
     land.intro = "";
@@ -892,6 +955,7 @@ export function SolarXGame() {
     chargeDownRef.current = false;
     absorbDownRef.current = false;
     releaseDownRef.current = false;
+    arkHoldRef.current = false;
     flareDownRef.current = false;
   }
 
@@ -932,7 +996,7 @@ export function SolarXGame() {
     setHint(text);
   }
 
-  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -953,6 +1017,8 @@ export function SolarXGame() {
     applyScars(body.name || "", body.ruins);
     applyLoot(body.name || "", body.loot);
     applyArk(body.name || "", body.arkAt, body.arkPeace);
+    applyArkTale(body.name || "", !!body.arkTold);
+    applyArkFlee(body.name || "", !!body.arkFled);
     restoreDojo(body.name || "", body.dojo);
     landRef.current.year = sim.years;
     grantInnatePush(body.name || "", sim.years, Math.floor(body.life));
@@ -1288,6 +1354,10 @@ export function SolarXGame() {
           delete body.arkAt;
           delete body.arkPeace;
         }
+        if (arkToldOf(land.place)) body.arkTold = true;
+        else delete body.arkTold;
+        if (arkFledOf(land.place)) body.arkFled = true;
+        else delete body.arkFled;
         const snap = dojoSnapshot(land.place);
         if (snap) body.dojo = snap;
       }
@@ -1428,6 +1498,7 @@ export function SolarXGame() {
     absorbChainRef.current = 0;
     flareDownRef.current = false;
     flareLiveRef.current = false;
+    arkHoldRef.current = false;
     joyRef.current = { ax: 0, ay: 0 };
     if (!riteRef.current) {
       setOne("live");
@@ -1542,6 +1613,11 @@ export function SolarXGame() {
       return t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
     };
     const down = (e: KeyboardEvent) => {
+      if (bindRef.current.down(e)) return;
+      if (e.repeat) {
+        keysRef.current.add(e.code);
+        return;
+      }
       if (e.code === "Escape" && mixOpenRef.current) {
         setMixOpen(false);
         return;
@@ -1551,6 +1627,9 @@ export function SolarXGame() {
         if (
           e.code === "Space" ||
           e.code === "KeyE" ||
+          e.code === "KeyF" ||
+          e.code === "KeyQ" ||
+          e.code === "KeyR" ||
           e.code === "ArrowUp" ||
           e.code === "ArrowDown" ||
           e.code === "ArrowLeft" ||
@@ -1570,16 +1649,14 @@ export function SolarXGame() {
         else if (modeRef.current === "paused") setModeBoth("play");
       }
       if (e.code === "KeyM") {
-        setMuted((m) => {
-          const next = !m;
-          audioRef.current?.setMuted(next);
-          return next;
-        });
+        ensureAudio().unlock();
+        setMixOpen(true);
       }
       keysRef.current.add(e.code);
     };
     const up = (e: KeyboardEvent) => {
       keysRef.current.delete(e.code);
+      bindRef.current.up(e);
     };
     const blur = () => keysRef.current.clear();
     window.addEventListener("keydown", down, true);
@@ -1687,6 +1764,7 @@ export function SolarXGame() {
         audioRef.current?.rumble(0);
         audioRef.current?.setPower(0);
         audioRef.current?.setFlame(0);
+        audioRef.current?.arkStorm(0);
       }
       const near = (modeNow === "play" || modeNow === "paused") && foesClose(sim, w, h);
       if (near) threatHold.current = 0.7;
@@ -1792,14 +1870,19 @@ export function SolarXGame() {
           const asking = medAskRef.current != null || !!(landPre.duelPrompt);
           landRef.current.posing = asking || !!landRef.current.downed;
           if (landRef.current.downed) landRef.current.dropT = (landRef.current.dropT || 0) + frameDt;
+          const keys = qaRef.current ? new Set(qaRef.current) : keysRef.current;
+          const melee = absorbDownRef.current || keys.has("KeyE");
+          const charging = chargeDownRef.current || keys.has("KeyQ");
+          const firing = attackDownRef.current || keys.has("KeyF") || keys.has("Space");
+          landPre.arkHold = (arkHoldRef.current || (keys.has("KeyR") && lootRef.current?.kind === "ark")) && landPre.zone === "ark" && !asking && !veiled && !landPre.downed;
           stepLand(
             landRef.current,
             asking || landRef.current.downed || veiled ? 0 : axes.ax,
             asking || landRef.current.downed || veiled ? 0 : axes.ay,
-            asking || landRef.current.downed || veiled ? false : absorbDownRef.current,
-            asking || landRef.current.downed || veiled ? false : chargeDownRef.current,
+            asking || landRef.current.downed || veiled ? false : melee,
+            asking || landRef.current.downed || veiled ? false : charging,
             frameDt,
-            asking || landRef.current.downed || veiled ? false : attackDownRef.current,
+            asking || landRef.current.downed || veiled ? false : firing,
           );
           const landNow = landRef.current;
           const audioNow = audioRef.current;
@@ -1826,6 +1909,27 @@ export function SolarXGame() {
             else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
             else audioNow.rumble(0);
+            if (landNow.arkReady) {
+              const gained = takeLoot(landNow, "ark");
+              landNow.arkReady = false;
+              landNow.arkPull = 0;
+              landNow.arkStorm = 0;
+              landNow.arkHold = false;
+              arkHoldRef.current = false;
+              if (sim && gained > 0) {
+                sim.gold += gained;
+                sim.mana = (sim.mana || 0) + arkManaGift();
+                audioNow.play("ark-crack");
+                audioNow.play("shine");
+                audioNow.play("coins");
+                showHint(`+${gained} gold and ${arkManaGift()} manna from the Ark of the Covenant. The monks will not forget.`);
+              }
+              lootIdRef.current = "";
+              arkPullRef.current = 0;
+              setArkPull(0);
+              setLootAsk(null);
+            }
+            audioNow.arkStorm(onLand && (landNow.arkStorm || 0) > 0 ? 1 : 0);
             if (onLand && (landNow.shock || 0) > 0 && gaitRef.current.shock === 0) {
               const art = landNow.art || "push";
               audioNow.play(art === "fire" ? "shock-fire" : art === "ki" ? "shock-ki" : art === "ice" ? "shock-ice" : "shock-push");
@@ -1894,6 +1998,10 @@ export function SolarXGame() {
               delete world.arkAt;
               delete world.arkPeace;
             }
+            if (arkToldOf(landNow.place)) world.arkTold = true;
+            else delete world.arkTold;
+            if (arkFledOf(landNow.place)) world.arkFled = true;
+            else delete world.arkFled;
             const snap = dojoSnapshot(landNow.place);
             if (snap) world.dojo = snap;
           }
@@ -1924,10 +2032,19 @@ export function SolarXGame() {
           }
           if (!landNow.seat && landNow.med <= 0) landNow.medLock = false;
           const nearLoot = lootNear(landNow);
-          const lootId = nearLoot ? nearLoot.id : "";
+          const pullingArk = arkHoldRef.current && landNow.zone === "ark" && (landNow.arkPull || 0) > 0.04;
+          const shownLoot = pullingArk && (!nearLoot || nearLoot.id !== "ark")
+            ? { id: "ark", kind: "ark", amount: 90, name: "Ark of the Covenant" }
+            : nearLoot;
+          const lootId = shownLoot ? shownLoot.id : "";
           if (lootId !== lootIdRef.current) {
             lootIdRef.current = lootId;
-            setLootAsk(nearLoot);
+            setLootAsk(shownLoot);
+          }
+          const pullNow = landNow.zone === "ark" ? Math.max(0, Math.min(1, (landNow.arkPull || 0) / 10)) : 0;
+          if (Math.abs(pullNow - arkPullRef.current) > 0.012 || (pullNow === 0 && arkPullRef.current !== 0)) {
+            arkPullRef.current = pullNow;
+            setArkPull(pullNow);
           }
           if (landNow.med > 0) {
             const t = landNow.med;
@@ -2134,6 +2251,7 @@ export function SolarXGame() {
             attackDownRef.current = false;
             releaseDownRef.current = false;
             absorbDownRef.current = false;
+            arkHoldRef.current = false;
             joyRef.current = { ax: 0, ay: 0 };
           }
         } else if (modeNow === "menu") {
@@ -2433,6 +2551,281 @@ export function SolarXGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function pressSave() {
+    if (signedIn) setAccount("save");
+    else {
+      setAccountIntent("save");
+      setAccount("login");
+    }
+  }
+
+  function pressLoad() {
+    if (signedIn) setAccount("load");
+    else {
+      setAccountIntent("load");
+      setAccount("login");
+    }
+  }
+
+  function grabLoot() {
+    const sim = simRef.current;
+    const found = lootRef.current;
+    if (!found || found.kind === "ark") return;
+    const gained = takeLoot(landRef.current, found.id);
+    if (found.name === "fruit") {
+      if (gained < 0) {
+        landRef.current.hp = Math.min(1, (landRef.current.hp || 0) + 0.34);
+        ensureAudio().play("coins");
+        showHint("The fruit is sweet. You feel steadier.");
+      }
+    } else if (sim && gained > 0) {
+      ensureAudio().play("shine");
+      showHint(`+${gained} gold from the ${found.name}.`);
+      ensureAudio().play("coins");
+    }
+    lootIdRef.current = "";
+    setLootAsk(null);
+  }
+
+  function pressSeal() {
+    const sim = simRef.current;
+    if (!sim || !sealHole(sim)) return;
+    const audio = ensureAudio();
+    audio.unlock();
+    audio.play("seal-shut");
+    sim.sealPlayed = true;
+    if (sim.sealMaw) {
+      say("GOOD RIDDANCE");
+      record("GOOD RIDDANCE", true);
+    }
+    armSealFilm();
+    setSealPose("open");
+    window.clearTimeout(sealTimer.current);
+    sealTimer.current = window.setTimeout(() => setSealPose((pose) => pose === "open" ? "both" : pose), 450);
+  }
+
+  function pressWarp() {
+    const sim = simRef.current;
+    if (!sim) return;
+    const audio = ensureAudio();
+    audio.unlock();
+    if (!warpUniverse(sim)) return;
+    armWarpFilm();
+    audio.play("beam");
+    showHint("Warp is charging.");
+  }
+
+  function pressHole() {
+    if (hud.gammaReady) {
+      setPress((p) => ({ ...p, flare: p.flare + 1 }));
+      ensureAudio().unlock();
+      askGamma();
+      return;
+    }
+    if (!hud.flareReady) {
+      showHint(hud.massName === "Brown Dwarf" || hud.massName === "Yellow Star" ? "Black Hole needs a Brilliant Star or hotter." : "Black Hole is not ready yet.");
+      return;
+    }
+    setPress((p) => ({ ...p, flare: p.flare + 1 }));
+    ensureAudio().unlock();
+    askFlare();
+  }
+
+  function pickArt(index: number) {
+    const ids = ["push", "ki", "fire", "ice"];
+    const id = ids[index];
+    if (!id) return;
+    const land = landRef.current;
+    if ((land.arts || ["push"]).indexOf(id) < 0) return;
+    wheelSlotRef.current = index;
+    setWheelSlot(index);
+    if (chooseArt(land, id) && simRef.current) simRef.current.art = id;
+    wheelRef.current = false;
+    setWheelOpen(false);
+  }
+
+  bindRef.current = {
+    down(e) {
+      if (fieldFocused()) return false;
+      if (e.repeat && e.code !== "ArrowLeft" && e.code !== "ArrowRight") return false;
+      if (e.code === "Escape") {
+        if (mixOpen) { setMixOpen(false); return true; }
+        if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
+        if (guideOpen) { setGuideOpen(false); return true; }
+        if (logOpen) { closeLog(); return true; }
+        if (manageOpen) { setManageOpen(false); return true; }
+        if (evolveOpen) { closeEvolve(); return true; }
+        if (forgeOpen) { setForgeOpen(false); return true; }
+        if (affinityOpen) { setAffinityOpen(false); return true; }
+        if (mintOpen) { closeMint(); return true; }
+        if (tradeOpen) { setTradeOpen(false); return true; }
+        if (leaveAsk) { setLeaveAsk(false); return true; }
+        if (medAsk) { setMedAsk(null); return true; }
+        if (duelAsk) { pickDuel("no"); return true; }
+        if (tradeAsk && !tradeOpen) {
+          landRef.current.tradePrompt = "";
+          landRef.current.tradeCd = 8;
+          tradeAskRef.current = false;
+          setTradeAsk(false);
+          return true;
+        }
+        return false;
+      }
+      if (leaveAsk) {
+        if (e.code === "KeyY" || e.code === "Enter") { beginVeil(() => departWorld()); return true; }
+        if (e.code === "KeyN") { setLeaveAsk(false); return true; }
+        return true;
+      }
+      if (medAsk === "ask") {
+        if (e.code === "KeyY" || e.code === "Enter") {
+          const sim = simRef.current;
+          const land = landRef.current;
+          const seen = !!(sim && (sim.firstMed || (sim.sanctMed || 0) > 0 || (land.sanctMed || 0) > 0));
+          if (!seen) startMeditation(2160, true);
+          else setMedAsk("count");
+          return true;
+        }
+        if (e.code === "KeyN") { setMedAsk(null); return true; }
+        return true;
+      }
+      if (medAsk === "count") {
+        if (e.code === "ArrowLeft" || e.code === "ArrowDown") { setMedCount((n) => Math.max(100, n - 10)); return true; }
+        if (e.code === "ArrowRight" || e.code === "ArrowUp") { setMedCount((n) => Math.min(2160, n + 10)); return true; }
+        if (e.code === "Enter" || e.code === "KeyY") { startMeditation(Math.max(100, Math.min(2160, medCount)), false); return true; }
+        return true;
+      }
+      if (tradeAsk && !tradeOpen) {
+        if (e.code === "KeyY" || e.code === "Enter") {
+          landRef.current.tradePrompt = "";
+          landRef.current.tradeCd = 8;
+          tradeAskRef.current = false;
+          setTradeAsk(false);
+          tradeHeld.current = modeRef.current === "play";
+          if (tradeHeld.current) setModeBoth("paused");
+          setTradeOpen(true);
+          return true;
+        }
+        if (e.code === "KeyN") {
+          landRef.current.tradePrompt = "";
+          landRef.current.tradeCd = 8;
+          tradeAskRef.current = false;
+          setTradeAsk(false);
+          return true;
+        }
+        return true;
+      }
+      if (duelAsk) {
+        if (duelAsk === "who") {
+          if (e.code === "Digit1" || e.code === "KeyM") { pickDuel("master"); return true; }
+          if (e.code === "Digit2" || e.code === "KeyS") { pickDuel("student"); return true; }
+          if (e.code === "KeyN") { pickDuel("no"); return true; }
+          return true;
+        }
+        if (e.code === "KeyY" || e.code === "Enter") { pickDuel("yes"); return true; }
+        if (e.code === "KeyN") { pickDuel("no"); return true; }
+        return true;
+      }
+      if (flareAsk || gammaAsk) {
+        if (e.code === "KeyY" || e.code === "Enter") {
+          if (gammaAsk) answerGamma(true);
+          else answerFlare(true);
+          return true;
+        }
+        if (e.code === "KeyN") {
+          if (gammaAsk) answerGamma(false);
+          else answerFlare(false);
+          return true;
+        }
+      }
+      if (uiLock.current) return false;
+      if (wheelOpen && landed) {
+        if (e.code === "Digit1") { pickArt(0); return true; }
+        if (e.code === "Digit2") { pickArt(1); return true; }
+        if (e.code === "Digit3") { pickArt(2); return true; }
+        if (e.code === "Digit4") { pickArt(3); return true; }
+      }
+      const mode = modeRef.current;
+      const onLand = landRef.current.on;
+      if (mode === "menu") {
+        if (e.code === "Enter") { beginPlay(); return true; }
+        if (e.code === "KeyL") { pressLoad(); return true; }
+        return false;
+      }
+      if (e.code === "Digit1") { setOreOpen((cur) => (cur === "gold" ? null : "gold")); return true; }
+      if (e.code === "Digit2") { setOreOpen((cur) => (cur === "gem" ? null : "gem")); return true; }
+      if (e.code === "Digit3") { setOreOpen((cur) => (cur === "he3" ? null : "he3")); return true; }
+      if (e.code === "Digit4") { setOreOpen((cur) => (cur === "manna" ? null : "manna")); return true; }
+      if (e.code === "KeyJ") { openLog(); return true; }
+      if (e.code === "KeyK") { pressSave(); return true; }
+      if (mode === "play" && onLand) {
+        if (e.code === "KeyQ") {
+          chargeDownRef.current = true;
+          chargeAtRef.current = performance.now();
+          e.preventDefault();
+          return true;
+        }
+        if (e.code === "KeyR") {
+          const loot = lootRef.current;
+          if (loot?.kind === "ark") {
+            arkHoldRef.current = true;
+            ensureAudio().unlock();
+          } else if (loot) grabLoot();
+          e.preventDefault();
+          return true;
+        }
+        if (e.code === "KeyL") { setLeaveAsk(true); return true; }
+      }
+      if (mode === "play" && !onLand) {
+        if (e.code === "KeyV" && hud.canWarp && hud.warpReady) { pressWarp(); return true; }
+        if (e.code === "Enter" && hud.focusKind === "planet") {
+          const body = simRef.current?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
+          if (body) requestLand(body);
+          return true;
+        }
+        if (e.code === "KeyU" && hud.focusKind === "star") { openEvolve(hud.focusId); return true; }
+        if (e.code === "KeyB") {
+          if (hud.holeNear && !hud.sealing) pressSeal();
+          else pressHole();
+          return true;
+        }
+        if (e.code === "KeyC" && offCenter) { centerScreen(); return true; }
+      }
+      if (mode === "paused") {
+        if (e.code === "KeyG") { setGuideOpen(true); return true; }
+        if (e.code === "KeyN") { setManageOpen(true); return true; }
+        if (e.code === "KeyU") {
+          const sim = simRef.current;
+          const body = sim?.bodies.find((b) => b.id === selectedId && !b.dead);
+          if (body && (body.kind === "star" || (body.kind === "planet" && body.team === 0))) openEvolve(body.id);
+          return true;
+        }
+        if (e.code === "KeyA" && onLand) { setAffinityOpen(true); return true; }
+        if (e.code === "KeyC" && !onLand) { setForgeOpen(true); return true; }
+      }
+      return false;
+    },
+    up(e) {
+      if (e.code === "KeyR") arkHoldRef.current = false;
+      if (e.code === "KeyQ") {
+        const held = performance.now() - chargeAtRef.current;
+        const land = landRef.current;
+        const charged = !!(land.powering || (land.charge || 0) >= 0.18);
+        chargeDownRef.current = false;
+        if (!land.on || modeRef.current !== "play") return;
+        if (charged || held >= 280) return;
+        const next = !wheelRef.current;
+        wheelRef.current = next;
+        setWheelOpen(next);
+        if (next) {
+          const art = land.art || "push";
+          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+          wheelSlotRef.current = idx;
+          setWheelSlot(idx);
+        }
+      }
+    },
+  };
+
   return (
     <div
       ref={shellRef}
@@ -2683,39 +3076,30 @@ export function SolarXGame() {
           {mode === "paused" && !flareAsk && !gammaAsk ? (
             <button
               type="button"
-              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               onClick={() => setGuideOpen(true)}
             >
               Guide
+              <KeyHint k="G" />
             </button>
           ) : mode === "play" ? (
             <button
               type="button"
-              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-              onClick={() => {
-                if (signedIn) setAccount("save");
-                else {
-                  setAccountIntent("save");
-                  setAccount("login");
-                }
-              }}
+              className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              onClick={pressSave}
             >
               Save
+              <KeyHint k="K" />
             </button>
           ) : null}
           {landed && mode === "paused" && !flareAsk ? (
             <button
               type="button"
-              className="rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-              onClick={() => {
-                if (signedIn) setAccount("save");
-                else {
-                  setAccountIntent("save");
-                  setAccount("login");
-                }
-              }}
+              className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              onClick={pressSave}
             >
               Save
+              <KeyHint k="K" />
             </button>
           ) : null}
         </div>
@@ -2778,29 +3162,25 @@ export function SolarXGame() {
                 <button
                   type="button"
                   className={
-                    "rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                    "relative rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
                     (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
                   }
                   style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                   onClick={() => setForgeOpen(true)}
                 >
                   Create Planet
+                  <KeyHint k="C" />
                 </button>
                 <button
                   type="button"
                   className={
-                    "rounded-full bg-black/55 font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                    "relative rounded-full bg-black/55 font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " +
                     (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs")
                   }
-                  onClick={() => {
-                    if (signedIn) setAccount("save");
-                    else {
-                      setAccountIntent("save");
-                      setAccount("login");
-                    }
-                  }}
+                  onClick={pressSave}
                 >
                   Save
+                  <KeyHint k="K" />
                 </button>
               </div>
             ) : null}
@@ -2855,6 +3235,7 @@ export function SolarXGame() {
             <div className={phoneSide ? "flex items-center gap-1.5" : "flex flex-col items-end gap-1.5"}>
             <div className="flex flex-col items-end gap-1">
             <div className="flex items-center gap-1.5">
+              <div className="relative">
               <button
                 type="button"
                 className={
@@ -2870,7 +3251,10 @@ export function SolarXGame() {
               >
                 {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
               </button>
+              <KeyHint k="M" />
+              </div>
               {mode !== "dead" && (
+                <div className="relative">
                 <button
                   type="button"
                   className={"grid place-items-center overflow-hidden rounded-full bg-cover bg-center text-[#fff6e4] ring-1 ring-[#e8c56a]/70 " + (phoneSide ? "size-8" : "size-10")}
@@ -2884,39 +3268,44 @@ export function SolarXGame() {
                 >
                   {mode === "paused" ? <Play className="size-4" /> : <Pause className="size-4" />}
                 </button>
+                <KeyHint k="P" />
+                </div>
               )}
             </div>
             {landed && mode === "play" ? (
               <button
                 type="button"
-                className={"rounded-full bg-cover bg-center font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " + (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1 text-xs")}
+                className={"relative rounded-full bg-cover bg-center font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " + (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1 text-xs")}
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => setLeaveAsk(true)}
               >
                 Leave
+                <KeyHint k="L" />
               </button>
             ) : null}
             </div>
             {offCenter && mode !== "dead" ? (
               <button
                 type="button"
-                className="rounded-full bg-black/75 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                className="relative rounded-full bg-black/75 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#fff6e4] ring-1 ring-[#e8c56a]"
                 onClick={centerScreen}
               >
                 Center
+                <KeyHint k="C" />
               </button>
             ) : null}
             {mode === "paused" && !flareAsk ? (
               <button
                 type="button"
                 className={
-                  "rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
+                  "relative rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
                   (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
                 }
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => setManageOpen(true)}
               >
                 Manage
+                <KeyHint k="N" />
               </button>
             ) : null}
             </div>
@@ -2952,19 +3341,26 @@ export function SolarXGame() {
                         ? "down-left"
                         : "down-right"
                   }
+                  bare={mode === "paused"}
                   hud={hud}
                   onMint={kind === "gold" ? openMint : undefined}
                   buttonRef={(node) => {
                     oreRefs.current[kind] = node;
                   }}
                   onToggle={() => setOreOpen((cur) => (cur === kind ? null : kind))}
+                  hint={kind === "gold" ? "1" : kind === "gem" ? "2" : "3"}
                 />
             ))}
             <ManaDock
               hud={hud}
               open={oreOpen === "manna"}
               hang={mode !== "paused" && !wide && !phoneSide ? "side" : "down-right"}
+              bare={mode === "paused"}
+              buttonRef={(node) => {
+                manaRef.current = node;
+              }}
               onToggle={() => setOreOpen((cur) => (cur === "manna" ? null : "manna"))}
+              hint="4"
             />
           </div>
           {motes.map((mote) => (
@@ -3084,23 +3480,8 @@ export function SolarXGame() {
             <button
               type="button"
               disabled={hud.sealing}
-              className={(phoneSide ? "pointer-events-auto w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-auto mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80") + (hud.sealing ? " opacity-70" : "")}
-              onClick={() => {
-                const sim = simRef.current;
-                if (!sim || !sealHole(sim)) return;
-                const audio = ensureAudio();
-                audio.unlock();
-                audio.play("seal-shut");
-                sim.sealPlayed = true;
-                if (sim.sealMaw) {
-                  say("GOOD RIDDANCE");
-                  record("GOOD RIDDANCE", true);
-                }
-                armSealFilm();
-                setSealPose("open");
-                window.clearTimeout(sealTimer.current);
-                sealTimer.current = window.setTimeout(() => setSealPose((pose) => pose === "open" ? "both" : pose), 450);
-              }}
+              className={(phoneSide ? "pointer-events-auto relative w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-auto relative mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80") + (hud.sealing ? " opacity-70" : "")}
+              onClick={pressSeal}
             >
               <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#ffb089]">
                 <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden="true">
@@ -3110,6 +3491,7 @@ export function SolarXGame() {
                 </svg>
                 {hud.sealing ? "Closing" : "Black hole"}
               </span>
+              <KeyHint k="B" />
             </button>
           ) : !landed && mode === "play" && (hud.superNear || hud.enemySeen) ? (
             <div className={phoneSide ? "pointer-events-none w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-none mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80"}>
@@ -3126,16 +3508,17 @@ export function SolarXGame() {
           {!landed && mode === "play" && hud.focusKind === "star" ? (
             <button
               type="button"
-              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+              className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               onClick={() => openEvolve(hud.focusId)}
             >
               Evolve
+              <KeyHint k="U" />
             </button>
           ) : !landed && mode === "play" && hud.focusKind === "planet" ? (
             <button
               type="button"
-              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+              className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               onClick={() => {
                 const sim = simRef.current;
@@ -3144,29 +3527,21 @@ export function SolarXGame() {
               }}
             >
               Land
+              <KeyHint k="Enter" />
             </button>
           ) : null}
 
           {!landed && mode === "play" && hud.canWarp ? (
             <button
               type="button"
-              className="pointer-events-auto mt-2 w-fit rounded-full bg-cover bg-center px-3 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/70 disabled:opacity-40"
+              className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-3 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/70 disabled:opacity-40"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               disabled={!hud.warpReady}
               aria-label={hud.warpReady ? "Warp to another part of the universe" : "Warp cooling down"}
-              onClick={() => {
-                const sim = simRef.current;
-                if (!sim) return;
-                const audio = ensureAudio();
-                audio.unlock();
-                if (!warpUniverse(sim)) return;
-                armWarpFilm();
-                audio.play("beam");
-                const text = "Warp is charging.";
-                showHint(text);
-              }}
+              onClick={pressWarp}
             >
               {hud.warpCharging ? "Warping" : "Warp"}
+              <KeyHint k="V" />
             </button>
           ) : null}
           </div>
@@ -3186,38 +3561,44 @@ export function SolarXGame() {
                 </div>
                 <div className="pointer-events-auto flex min-w-0 flex-col items-center gap-1.5 pb-1">
                   {landed && lootAsk ? (
+                    lootAsk.kind === "ark" ? (
+                      <button
+                        type="button"
+                        aria-label="Hold to loot the Ark"
+                        className="relative overflow-hidden rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] select-none touch-none ring-1 ring-[#7eb6ff]"
+                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          arkHoldRef.current = true;
+                          ensureAudio().unlock();
+                        }}
+                        onPointerUp={() => {
+                          arkHoldRef.current = false;
+                        }}
+                        onPointerCancel={() => {
+                          arkHoldRef.current = false;
+                        }}
+                        onLostPointerCapture={() => {
+                          arkHoldRef.current = false;
+                        }}
+                      >
+                        <span className="pointer-events-none absolute inset-y-0 left-0 bg-[#3aa0ff]/50" style={{ width: `${Math.round(arkPull * 100)}%` }} />
+                        <span className="relative block leading-tight">Hold</span>
+                        <span className="relative block text-[10px] leading-tight text-[#d7ecff]">{Math.max(0, Math.ceil((1 - arkPull) * 10))}s</span>
+                        <KeyHint k="R" inset />
+                      </button>
+                    ) : (
                     <button
                       type="button"
-                      className="rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                      className="relative rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                      onClick={() => {
-                        const sim = simRef.current;
-                        const found = lootAsk;
-                        const gained = takeLoot(landRef.current, found.id);
-                        if (found.name === "fruit") {
-                          if (gained < 0) {
-                            landRef.current.hp = Math.min(1, (landRef.current.hp || 0) + 0.34);
-                            ensureAudio().play("coins");
-                            showHint("The fruit is sweet. You feel steadier.");
-                          }
-                        } else if (sim && gained > 0) {
-                          sim.gold += gained;
-                          if (found.kind === "ark") {
-                            sim.mana = (sim.mana || 0) + arkManaGift();
-                            ensureAudio().play("shine");
-                            showHint(`+${gained} gold and ${arkManaGift()} manna from the ${found.name}. The monks will not forget.`);
-                          } else {
-                            ensureAudio().play("shine");
-                            showHint(`+${gained} gold from the ${found.name}.`);
-                          }
-                          ensureAudio().play("coins");
-                        }
-                        lootIdRef.current = "";
-                        setLootAsk(null);
-                      }}
+                      onClick={grabLoot}
                     >
                       {lootAsk.name === "fruit" ? "Eat" : "Loot"}
+                      <KeyHint k="R" />
                     </button>
+                    )
                   ) : null}
                   <div className="relative flex w-full max-w-[9rem] justify-center">
                   {landed ? (
@@ -3257,6 +3638,7 @@ export function SolarXGame() {
                       <EnergyGlyph id={landRef.current.art || "push"} className="pointer-events-none absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 opacity-80" />
                       <span className="relative block text-[11px] font-medium leading-tight">Energy</span>
                       <span className="relative mt-0.5 block text-[9px] capitalize opacity-80">{artLabel(landRef.current.art)}</span>
+                      <KeyHint k="Q" inset />
                     </button>
                   ) : (
                   <>
@@ -3282,19 +3664,7 @@ export function SolarXGame() {
                     onPointerUp={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (hud.gammaReady) {
-                        setPress((p) => ({ ...p, flare: p.flare + 1 }));
-                        ensureAudio().unlock();
-                        askGamma();
-                        return;
-                      }
-                      if (!hud.flareReady) {
-                        showHint(hud.massName === "Brown Dwarf" || hud.massName === "Yellow Star" ? "Black Hole needs a Brilliant Star or hotter." : "Black Hole is not ready yet.");
-                        return;
-                      }
-                      setPress((p) => ({ ...p, flare: p.flare + 1 }));
-                      ensureAudio().unlock();
-                      askFlare();
+                      pressHole();
                     }}
                   >
                     {press.flare > 0 ? <span key={press.flare} className="gold-act pointer-events-none absolute inset-0 rounded-full" /> : null}
@@ -3306,16 +3676,18 @@ export function SolarXGame() {
                       {hud.gammaReady ? "Gamma Ray Burst" : "Black Hole"}
                     </span>
                     <span className="relative mt-0.5 block text-[9px] opacity-80">{hud.gammaReady ? "90% singularity" : flareLabel(hud.flareCool, hud.massName)}</span>
+                    <KeyHint k="B" inset />
                   </button>
                   </>
                   )}
                   </div>
                   <button
                     type="button"
-                    className={"mx-auto w-full max-w-[11rem] truncate rounded-md bg-black/80 px-2 py-1 text-center text-[10px] leading-tight ring-1 ring-white/30 " + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
+                    className={"relative mx-auto w-full max-w-[11rem] truncate rounded-md bg-black/80 px-2 py-1 text-center text-[10px] leading-tight ring-1 ring-white/30 " + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
                     onClick={openLog}
                   >
                     {notes.length ? notes[notes.length - 1]!.text : "Events"}
+                    <KeyHint k="J" inset />
                   </button>
                 </div>
                 <div className={"pointer-events-auto flex items-end " + (phoneSide ? "flex-row gap-2" : "flex-col items-center gap-4 landscape:flex-row landscape:items-end landscape:gap-6")}>
@@ -3348,6 +3720,7 @@ export function SolarXGame() {
                       {press.absorb > 0 ? <span key={press.absorb} className="gold-act pointer-events-none absolute inset-0 rounded-full" /> : null}
                       <span className="relative text-xs font-medium leading-none">{landed ? "Melee" : "Absorb"}</span>
                       {landed ? null : <span className="relative mt-1 max-w-14 truncate text-[10px] text-muted">{hud.absorb}</span>}
+                      <KeyHint k="E" inset />
                     </button>
                   </div>
                   <div className="relative">
@@ -3406,6 +3779,7 @@ export function SolarXGame() {
                         <span className="relative text-sm font-medium leading-none">Release</span>
                       )}
                       {landed ? null : <span className="relative mt-1 text-[10px] text-muted">{releaseHold >= 1 ? "Charged" : hud.release}</span>}
+                      <KeyHint k="F" inset />
                     </button>
                   </div>
                 </div>
@@ -3474,6 +3848,7 @@ export function SolarXGame() {
 
       {mode === "menu" && !authPending ? (
         <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-2">
+          <div className="relative">
           <button
             type="button"
             className="grid size-10 place-items-center rounded-full bg-black/50 text-[#fff6e4] ring-1 ring-[#e8c56a]"
@@ -3485,18 +3860,15 @@ export function SolarXGame() {
           >
             {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
           </button>
+          <KeyHint k="M" />
+          </div>
           <button
             type="button"
-            className="rounded-full bg-black/50 px-4 py-2 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a]"
-            onClick={() => {
-              if (signedIn) setAccount("load");
-              else {
-                setAccountIntent("load");
-                setAccount("login");
-              }
-            }}
+            className="relative rounded-full bg-black/50 px-4 py-2 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a]"
+            onClick={pressLoad}
           >
             {signedIn ? "Load Game" : "Login"}
+            <KeyHint k="L" />
           </button>
         </div>
       ) : null}
@@ -3522,17 +3894,19 @@ export function SolarXGame() {
             <p className="mt-3 text-sm leading-snug text-muted">The sky is cleared. Your gold, gems, helium-3, and manna stay. The One finds a new brown dwarf.</p>
             <button
               type="button"
-              className="mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
+              className="relative mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
               onClick={() => answerGamma(true)}
             >
               Yes
+              <KeyHint k="Y" />
             </button>
             <button
               type="button"
-              className="mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
+              className="relative mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
               onClick={() => answerGamma(false)}
             >
               No
+              <KeyHint k="N" />
             </button>
           </div>
         </div>
@@ -3555,17 +3929,19 @@ export function SolarXGame() {
             </p>
             <button
               type="button"
-              className="mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
+              className="relative mt-5 w-full rounded-full bg-danger py-3 font-semibold text-white"
               onClick={() => answerFlare(true)}
             >
               Yes
+              <KeyHint k="Y" />
             </button>
             <button
               type="button"
-              className="mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
+              className="relative mt-2 w-full rounded-full bg-white/8 py-3 font-semibold text-fg ring-1 ring-white/15"
               onClick={() => answerFlare(false)}
             >
               No
+              <KeyHint k="N" />
             </button>
           </div>
         </div>
@@ -3595,23 +3971,25 @@ export function SolarXGame() {
                     {living ? (
                       <button
                         type="button"
-                        className="shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
+                        className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
                         style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                         onClick={() => setAffinityOpen(true)}
                       >
                         Affinity
+                        <KeyHint k="A" />
                       </button>
                     ) : null}
                     {canEvolve ? (
                       <button
                         type="button"
-                        className="ml-auto shrink-0 rounded-full bg-cover bg-center px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-[#e8c56a]"
+                        className="relative ml-auto shrink-0 rounded-full bg-cover bg-center px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-[#e8c56a]"
                         style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                         onClick={() => {
                           if (body) openEvolve(body.id);
                         }}
                       >
                         Evolve
+                        <KeyHint k="U" />
                       </button>
                     ) : null}
                   </div>
@@ -3654,6 +4032,15 @@ export function SolarXGame() {
           })()}
         </div>
       )}
+
+      {mode === "paused" && oreOpen ? (
+        <PauseOreCard
+          kind={oreOpen}
+          hud={hud}
+          anchor={oreOpen === "manna" ? manaRef.current : oreRefs.current[oreOpen]}
+          onMint={oreOpen === "gold" ? openMint : undefined}
+        />
+      ) : null}
 
       {mode === "paused" && !flareAsk && forgeOpen && simRef.current ? (
         <WorldForge
@@ -3712,7 +4099,7 @@ export function SolarXGame() {
                     <button
                       type="button"
                       disabled={!landed && !landOn}
-                      className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                      className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                       onClick={() => {
                         if (landed) {
@@ -3729,7 +4116,7 @@ export function SolarXGame() {
                     <button
                       type="button"
                       disabled
-                      className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:opacity-40"
+                      className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:opacity-40"
                     >
                       Destroy
                     </button>
@@ -3748,18 +4135,20 @@ export function SolarXGame() {
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => beginVeil(() => departWorld())}
               >
                 Yes
+                <KeyHint k="Y" />
               </button>
               <button
                 type="button"
-                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
                 onClick={() => setLeaveAsk(false)}
               >
                 No
+                <KeyHint k="N" />
               </button>
             </div>
           </div>
@@ -3773,7 +4162,7 @@ export function SolarXGame() {
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => {
                   const sim = simRef.current;
@@ -3784,16 +4173,18 @@ export function SolarXGame() {
                 }}
               >
                 Yes
+                <KeyHint k="Y" />
               </button>
               <button
                 type="button"
-                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
                 onClick={() => {
                   landRef.current.posing = false;
                   setMedAsk(null);
                 }}
               >
                 No
+                <KeyHint k="N" />
               </button>
             </div>
           </div>
@@ -3841,11 +4232,12 @@ export function SolarXGame() {
             </div>
             <button
               type="button"
-              className="mt-5 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              className="relative mt-5 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               onClick={() => startMeditation(Math.max(100, Math.min(2160, medCount)), false)}
             >
               Begin
+              <KeyHint k="Enter" />
             </button>
           </div>
         </div>
@@ -3858,7 +4250,7 @@ export function SolarXGame() {
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
-                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => {
                   landRef.current.tradePrompt = "";
@@ -3871,10 +4263,11 @@ export function SolarXGame() {
                 }}
               >
                 Yes
+                <KeyHint k="Y" />
               </button>
               <button
                 type="button"
-                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
                 onClick={() => {
                   landRef.current.tradePrompt = "";
                   landRef.current.tradeCd = 8;
@@ -3883,6 +4276,7 @@ export function SolarXGame() {
                 }}
               >
                 No
+                <KeyHint k="N" />
               </button>
             </div>
           </div>
@@ -3901,11 +4295,12 @@ export function SolarXGame() {
                   <button
                     type="button"
                     disabled={duelMeta.masterWait > 0 || !!duelMeta.masterGone}
-                    className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
+                    className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
                     style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                     onClick={() => pickDuel("master")}
                   >
                     Master
+                    <KeyHint k="1" inset />
                     {duelMeta.masterGone ? (
                       <span className="mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-white/70">Gone</span>
                     ) : duelMeta.masterWait > 0 ? (
@@ -3915,32 +4310,36 @@ export function SolarXGame() {
                   <button
                     type="button"
                     disabled={!duelMeta.student}
-                    className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
+                    className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:cursor-default disabled:opacity-40"
                     onClick={() => pickDuel("student")}
                   >
                     Student
+                    <KeyHint k="2" inset />
                   </button>
                 </div>
                 <button type="button" className="mt-3 text-xs uppercase tracking-[0.16em] text-white/55" onClick={() => pickDuel("no")}>
-                  Not now
+                  No
+                <KeyHint k="N" />t now
                 </button>
               </>
             ) : (
               <div className="mt-5 flex gap-3">
                 <button
                   type="button"
-                  className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                  className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                   style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                   onClick={() => pickDuel("yes")}
                 >
                   Yes
+                <KeyHint k="Y" />
                 </button>
                 <button
                   type="button"
-                  className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                  className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
                   onClick={() => pickDuel("no")}
                 >
                   No
+                <KeyHint k="N" />
                 </button>
               </div>
             )}
@@ -4008,6 +4407,7 @@ export function SolarXGame() {
                     <>
                       <EnergyGlyph id={id} className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 opacity-80" />
                       <span className="relative">{label}</span>
+                      {i < 4 ? <KeyHint k={String(i + 1)} inset /> : null}
                     </>
                   ) : ""}
                 </button>
@@ -4056,6 +4456,8 @@ export function SolarXGame() {
                 if (body.dojo) restoreDojo(body.name, body.dojo);
                 applyLoot(body.name, body.loot);
                 applyArk(body.name, body.arkAt, body.arkPeace);
+                applyArkTale(body.name, !!body.arkTold);
+                applyArkFlee(body.name, !!body.arkFled);
               }
               if (next.firstWorld) setFirstWorld(next.firstWorld);
               else if (next.land?.firstWorld) setFirstWorld(next.land.firstWorld);
@@ -4712,6 +5114,7 @@ function PlayButton({ compact, onPlay }: { compact?: boolean; onPlay: () => void
         />
         <span className="relative">Play</span>
       </button>
+      <KeyHint k="Enter" />
     </div>
   );
 }
@@ -5220,7 +5623,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
-            <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The slopes are solid. The stairs are the way down, and the door is cut into the base. Inside is a gold room, and the Ark can be taken or broken. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
+            <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The slopes are solid. The stairs are the way down, and the door is cut into the base. Inside is a gold room. Hold Loot on the Ark for ten seconds. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
             <p>Farm fruit can be eaten. Crops burn if a fire attack hits them. The banker stands behind the counter.</p>
             <p>A few worlds grow one sky-tree, in the town square or on a quiet tile. Three to five monks kneel to it at all times. Cut it down and those monks stand, fight, and never forget who destroyed it. At the station, rockets stand on painted launch pads. Some are too tall for the screen. Some worlds keep a large exotic ship there instead.</p>
             <p>Ancient temples open into labyrinths. Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays far more. A Loot button appears when you are close.</p>
@@ -6067,6 +6470,7 @@ function flareLabel(cool: number, massName: string) {
 }
 
 function Joystick({ joy, compact = false, boost = false }: { joy: { current: { ax: number; ay: number } }; compact?: boolean; boost?: boolean }) {
+  const pc = usePcInput();
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const active = useRef<number | null>(null);
@@ -6143,6 +6547,7 @@ function Joystick({ joy, compact = false, boost = false }: { joy: { current: { a
         />
       </div>
       <span className="mt-1.5 text-[10px] tracking-wide text-muted">Move</span>
+      {pc ? <span className="text-[9px] tracking-[0.14em] text-[#fff6e4]/75">WASD</span> : null}
     </div>
   );
 }
@@ -6200,6 +6605,8 @@ function OreDock({
   onToggle,
   onMint,
   buttonRef,
+  bare = false,
+  hint,
 }: {
   kind: OreKind;
   open: boolean;
@@ -6208,11 +6615,14 @@ function OreDock({
   onToggle: () => void;
   onMint?: () => void;
   buttonRef: (node: HTMLButtonElement | null) => void;
+  bare?: boolean;
+  hint?: string;
 }) {
   const copy = oreCopy(kind, hud);
   const mint = kind === "gold" && onMint;
   return (
-    <div className={"relative size-8 shrink-0 " + (open ? "z-30" : "z-10")}>
+    <div className={"relative size-8 shrink-0 " + (open && !bare ? "z-30" : "z-10")}>
+      {bare ? null : (
       <div
         className={
           "absolute w-[9.25rem] rounded-xl bg-black/80 px-2.5 py-2 text-center ring-1 ring-white/30 backdrop-blur-md transition duration-200 " +
@@ -6237,6 +6647,7 @@ function OreDock({
           </button>
         ) : null}
       </div>
+      )}
       <button
         ref={buttonRef}
         type="button"
@@ -6250,6 +6661,7 @@ function OreDock({
       >
         <OreGlyph kind={kind} />
       </button>
+      {hint ? <KeyHint k={hint} /> : null}
     </div>
   );
 }
@@ -6259,14 +6671,21 @@ function ManaDock({
   open,
   hang,
   onToggle,
+  buttonRef,
+  bare = false,
+  hint,
 }: {
   hud: Hud;
   open: boolean;
   hang: Hang;
   onToggle: () => void;
+  buttonRef?: (node: HTMLButtonElement | null) => void;
+  bare?: boolean;
+  hint?: string;
 }) {
   return (
-    <div className={"relative size-8 shrink-0 " + (open ? "z-30" : "z-10")}>
+    <div className={"relative size-8 shrink-0 " + (open && !bare ? "z-30" : "z-10")}>
+      {bare ? null : (
       <div
         className={
           "absolute w-[9.25rem] rounded-xl bg-black/80 px-2.5 py-2 text-center ring-1 ring-[#e8c56a]/80 backdrop-blur-md transition duration-200 " +
@@ -6278,7 +6697,9 @@ function ManaDock({
         <p className="text-sm leading-tight font-medium tabular-nums text-white">{compactAmount(hud.mana, 10)}</p>
         <p className="text-[10px] text-white/70">metric tons</p>
       </div>
+      )}
       <button
+        ref={buttonRef}
         type="button"
         aria-label="Manna"
         aria-expanded={open}
@@ -6287,6 +6708,63 @@ function ManaDock({
       >
         <img src="/ui/mana.png?v=3" alt="" className="size-5 rounded-full object-cover" />
       </button>
+      {hint ? <KeyHint k={hint} /> : null}
+    </div>
+  );
+}
+
+function PauseOreCard({
+  kind,
+  hud,
+  anchor,
+  onMint,
+}: {
+  kind: OreKind | "manna";
+  hud: Hud;
+  anchor: HTMLButtonElement | null;
+  onMint?: () => void;
+}) {
+  const [box, setBox] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    function place() {
+      const width = 148;
+      const node = anchor;
+      const r = node?.getBoundingClientRect();
+      const left = r
+        ? Math.max(8, Math.min(window.innerWidth - width - 8, r.left + r.width / 2 - width / 2))
+        : Math.max(8, (window.innerWidth - width) / 2);
+      const top = r ? r.bottom + 10 : 72;
+      setBox({ left, top });
+    }
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [kind, anchor]);
+  const copy = kind === "manna"
+    ? { title: "Manna", value: compactAmount(hud.mana, 10), unit: "metric tons", gold: true }
+    : { ...oreCopy(kind, hud), gold: false };
+  if (!box) return null;
+  return (
+    <div
+      className={"pointer-events-auto fixed z-30 w-[9.25rem] rounded-xl bg-black/90 px-2.5 py-2 text-center ring-1 backdrop-blur-md " + (copy.gold ? "ring-[#e8c56a]/80" : "ring-white/30")}
+      style={{ left: box.left, top: box.top }}
+    >
+      <p className={"text-[10px] uppercase tracking-[0.16em] " + (copy.gold ? "text-[#f4e2a8]" : "text-white/70")}>{copy.title}</p>
+      <p className="text-sm leading-tight font-medium tabular-nums text-white">{copy.value}</p>
+      <p className="text-[10px] text-white/70">{copy.unit}</p>
+      {onMint ? (
+        <button
+          type="button"
+          className="pointer-events-auto mt-1.5 rounded-full bg-cover bg-center px-3 py-1 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+          style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMint();
+          }}
+        >
+          Manna
+        </button>
+      ) : null}
     </div>
   );
 }

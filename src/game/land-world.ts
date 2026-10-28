@@ -1249,7 +1249,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "pad") {
     if (hit("pad", c, r, 16, 19, 0)) return { zone: "side", c: 10, r: 34, door: 0 };
     if (hit("pad", c, r, 16, 19, 21)) return { zone: "tech", c: 11, r: 1, door: 0 };
-    if (hit("pad", c, r, 19, 20, 9)) return { zone: "ark", c: 10, r: 12, door: 0 };
+    if (hit("pad", c, r, 17, 21, 9)) return { zone: "ark", c: 10, r: 12, door: 0 };
   } else if (zone === "ark") {
     if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 22, door: 0 };
   } else if (zone === "tech") {
@@ -1715,7 +1715,7 @@ export function dressSpots(spots: FolkSpot[], stars: number, kit: number) {
     folk: "",
   };
   for (const spot of spots) {
-    if (spot.role === "god" || spot.role === "master" || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-")) continue;
+    if (spot.role === "god" || spot.role === "master" || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-") || spot.id === "ark-thief" || spot.id === "ark-guard") continue;
     spot.era = era;
     if (spot.hostile) {
       if (spot.arm === "plasma") {
@@ -1819,7 +1819,7 @@ export function dressSpots(spots: FolkSpot[], stars: number, kit: number) {
     if (line) spot.chat = [...spot.chat, line];
   }
   for (const spot of spots) {
-    if (spot.beast || spot.role === "god" || spot.role === "master" || spot.role === "general" || spot.role === "greeter" || spot.role === "banker" || spot.hostile || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-") || spot.id === "k-arena") continue;
+    if (spot.beast || spot.role === "god" || spot.role === "master" || spot.role === "general" || spot.role === "greeter" || spot.role === "banker" || spot.hostile || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-") || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard") continue;
     spot.chat = greetLines(spot.id, spot.role);
   }
   return spots;
@@ -2273,7 +2273,10 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     ];
   }
   if (zone === "ark") {
-    return [at("ark", "keep", 4, 8, 2, { wander: false, chat: ["Touch what you will. The gold was left for the one who landed.", "The Ark is the long chest. The door behind you is the pyramid."] })];
+    return [
+      at("ark", "ark-thief", 12, 13, 3, { wander: false, role: "folk", gender: "m", chat: ["It shall be mine!"] }),
+      at("ark", "ark-guard", 15, 7, 0, { wander: false, role: "monk", gender: "m", cast: "blue", chat: ["Hands off."] }),
+    ];
   }
   return [];
 }

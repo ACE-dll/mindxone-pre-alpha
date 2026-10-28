@@ -41,6 +41,8 @@ export type Body = {
   loot?: string[];
   arkAt?: number;
   arkPeace?: boolean;
+  arkTold?: boolean;
+  arkFled?: boolean;
   weather?: string;
   folkEra?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number }; bouts?: number; shown?: boolean };
@@ -2552,8 +2554,8 @@ function remember(sim, id) {
 }
 function captiveBody(sim, id) {
 	const b = sim.bodies.find((o) => o.id === id && !o.dead);
-	if (!b || !b.bound || b.team !== 0) return null;
-	if (b.kind === "planet" && b.locked) return b;
+	if (!b || !b.bound || b.sinking || b.parent === -4) return null;
+	if (b.kind === "planet" && b.locked && b.parent < 0) return b;
 	if (b.kind === "sun" && b.locked) return b;
 	if (b.kind === "asteroid" && b.locked && b.parent < 0) return b;
 	return null;
@@ -2586,7 +2588,7 @@ export function absorbTarget(sim) {
 export function canZoomBody(b) {
 	if (!b || b.dead) return false;
 	if (b.kind === "star") return true;
-	if (b.kind === "planet" && b.team === 0 && b.bound) return true;
+	if (b.kind === "planet" && b.bound && (b.team === 0 || (b.locked && b.parent < 0))) return true;
 	if (b.kind === "sun" && b.bound && b.locked && b.look !== 11) return true;
 	if (b.kind === "siege" && b.team === 0) return true;
 	return false;
@@ -2888,12 +2890,14 @@ export function absorbNearest(sim, events, rush = false) {
 	for (const s of sim.bodies) {
 		if (s.dead || s.parent !== best.id) continue;
 		if (s.kind === "ship") {
-			s.traitor = true;
-			s.team = 1;
-			s.parent = -1;
-			s.mark = Math.max(s.mark, weaponTier(best.life));
-			s.cool = .4;
-			turned = true;
+			if (best.team === 0 && s.team === 0) {
+				s.traitor = true;
+				s.team = 1;
+				s.parent = -1;
+				s.mark = Math.max(s.mark, weaponTier(best.life));
+				s.cool = .4;
+				turned = true;
+			}
 			continue;
 		}
 		if (s.kind === "asteroid") kill(s);
@@ -4549,8 +4553,16 @@ function updateBound(sim, events) {
 		const rel = hypot(rvx, rvy);
 		const energy = .5 * (rvx * rvx + rvy * rvy) - G * 100 / r;
 		if (b.kind === "planet" && b.team === 1) {
-			if (b.accursed && b.locked) continue;
 			if (b.locked && b.parent >= 0) continue;
+			if (b.locked && b.parent < 0) {
+				b.bound = true;
+				count++;
+				if (r < best) {
+					best = r;
+					nearest = b;
+				}
+				continue;
+			}
 			b.bound = false;
 			b.captureLock = 2;
 			b.lane = -1;
@@ -6864,15 +6876,15 @@ function tendFields(sim, dt, events) {
 		}
 	}
 	const scouts = scoutCount(sim);
-	if (sim.fields.filter((field) => hypot(field.x - star.x, field.y - star.y) < 8200).length < (scouts > 0 ? 3 : 2) && sim.bodies.length < 110 && sim.time > 8) {
+	if (sim.fields.filter((field) => hypot(field.x - star.x, field.y - star.y) < 8200).length < (scouts > 0 ? 6 : 4) && sim.bodies.length < 110 && sim.time > 8) {
 		const sp = hypot(star.vx, star.vy);
 		const ang = sp > 20 ? Math.atan2(star.vy, star.vx) + rand(-.8, .8) : rand(0, Math.PI * 2);
 		const dist = rand(3800, 5200);
 		spawnField(sim, star.x + Math.cos(ang) * dist, star.y + Math.sin(ang) * dist, scouts > 0, .18);
 	}
 	const belts = sim.fields.filter((field) => field.wide).length;
-	if (sim.time > 260 && belts < 2) sim.beltCarry += dt;
-	if (sim.time > 260 && belts < 2 && sim.beltCarry > 120 && sim.bodies.length < 640) {
+	if (sim.time > 260 && belts < 4) sim.beltCarry += dt;
+	if (sim.time > 260 && belts < 4 && sim.beltCarry > 60 && sim.bodies.length < 640) {
 		sim.beltCarry = 0;
 		spawnBelt(sim);
 	}
@@ -6895,7 +6907,7 @@ function maintainField(sim, dt, events) {
 			if (!towed && dist > far && b.kind !== "bolt" && b.kind !== "beam") kill(b);
 		}
 	}
-	if (asteroids < 9 && sim.asteroidCarry > 7 && sim.bodies.length < 96) {
+	if (asteroids < 18 && sim.asteroidCarry > 3.5 && sim.bodies.length < 96) {
 		sim.asteroidCarry = 0;
 		const ang = rand(0, Math.PI * 2);
 		const dist = rand(1600, 2200);
@@ -6908,8 +6920,8 @@ function maintainField(sim, dt, events) {
 	}
 	let holes = 0;
 	for (const b of sim.bodies) if (!b.dead && b.kind === "hole") holes++;
-	if (sim.time > 45 && holes < 2) sim.holeCarry += dt;
-	if (sim.time > 45 && holes < 2 && sim.holeCarry > 36 && sim.bodies.length < 110) {
+	if (sim.time > 45 && holes < 4) sim.holeCarry += dt;
+	if (sim.time > 45 && holes < 4 && sim.holeCarry > 18 && sim.bodies.length < 110) {
 		sim.holeCarry = 0;
 		const ang = rand(0, Math.PI * 2);
 		const dist = rand(11000, 16000);
@@ -6938,7 +6950,7 @@ function maintainField(sim, dt, events) {
 			spawnSun(sim, star.x + Math.cos(ang) * dist, star.y + Math.sin(ang) * dist);
 		}
 	}
-	if (sim.cometCarry > 70 && sim.bodies.length < 70) {
+	if (sim.cometCarry > 35 && sim.bodies.length < 70) {
 		sim.cometCarry = 0;
 		const ang = rand(0, Math.PI * 2);
 		const dist = 1800;
@@ -8333,7 +8345,10 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		const dvy = star.vy - oy;
 		for (const b of sim.bodies) {
 			if (b.dead) continue;
-			if (b.team !== 0) continue;
+			if (b.team !== 0) {
+				const orbiting = b.locked && b.bound && b.parent < 0 && (b.kind === "planet" || b.kind === "asteroid" || b.kind === "sun");
+				if (!orbiting) continue;
+			}
 			if (b.kind === "ship") {
 				const home = sim.bodies.find((p) => p.id === b.parent && p.kind === "planet");
 				if (home && home.parent === -4) continue;

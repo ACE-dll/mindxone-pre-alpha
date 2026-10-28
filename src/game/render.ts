@@ -445,6 +445,51 @@ export function renderDiorama(
   return nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, r: Math.max(n.kind === "rock" ? 14 : 18, n.rad) }));
 }
 
+function drawLordStars(ctx: CanvasRenderingContext2D, w: number, h: number, camX: number, camY: number) {
+  const dots = lordStarfield();
+  ctx.save();
+  for (const s of dots) {
+    const x = ((s.u * w - camX * s.d * 0.18) % w + w) % w;
+    const y = ((s.v * h + camY * s.d * 0.18) % h + h) % h;
+    ctx.globalAlpha = s.a;
+    ctx.fillStyle = s.color;
+    if (s.r < 0.7) ctx.fillRect(x, y, 1, 1);
+    else {
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+let lordDots: { u: number; v: number; d: number; r: number; a: number; color: string }[] | null = null;
+
+function lordStarfield() {
+  if (lordDots) return lordDots;
+  const dots: { u: number; v: number; d: number; r: number; a: number; color: string }[] = [];
+  let seed = 0x51a7c;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 240; i++) {
+    const near = rnd();
+    const spectral = rnd() < 0.22;
+    dots.push({
+      u: rnd(),
+      v: rnd(),
+      d: 0.12 + near * 0.88,
+      r: near > 0.97 ? 0.85 : 0.4,
+      a: 0.28 + rnd() * 0.55,
+      color: spectral ? PAUSE_SPECTRA[(rnd() * PAUSE_SPECTRA.length) | 0] : "#ffffff",
+    });
+  }
+  lordDots = dots;
+  return dots;
+}
+
 export function renderFrame(
   ctx: CanvasRenderingContext2D,
   sim: Sim,
@@ -482,6 +527,7 @@ export function renderFrame(
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#07080c";
   ctx.fillRect(0, 0, w, h);
+  drawLordStars(ctx, w, h, sim.camX, sim.camY);
   drawSky(ctx, sim, w, h);
 
   const [sx, sy] = project(sw.x, sw.y);
