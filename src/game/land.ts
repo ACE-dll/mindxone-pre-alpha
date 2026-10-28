@@ -1173,10 +1173,10 @@ function signFile(label) {
 function homePiece(kit, name) {
 	if (kit > 8) kit = 0;
 	const img = pic(`/land/props/furn/${kit}/${name}.png?v=home2`);
-	if (ready(img)) return img;
+	if (ready(img) || !img.complete) return img;
 	if (kit !== 0) {
 		const earth = pic(`/land/props/furn/0/${name}.png?v=home2`);
-		if (ready(earth)) return earth;
+		if (ready(earth) || !earth.complete) return earth;
 	}
 	return img;
 }
@@ -1209,24 +1209,28 @@ function propArt(kit, p) {
 		const name = signFile(p.label);
 		const own = ((kit % 64) + 64) % 64;
 		const src = archKit(own);
-		const img = firstPic([`/land/signs/${own}/${name}.png`, `/land/signs/${src}/${name}.png`, `/land/signs/0/${name}.png`]);
+		const paths = [];
+		if (own <= 8) paths.push(`/land/signs/${own}/${name}.png`);
+		if (!paths.length || paths[paths.length - 1] !== `/land/signs/${src}/${name}.png`) paths.push(`/land/signs/${src}/${name}.png`);
+		if (src !== 0) paths.push(`/land/signs/0/${name}.png`);
+		const img = firstPic(paths);
 		if (ready(img) && own > 8) return tintWorld(img, own);
 		return img;
 	}
 	if (typeof p.kind === "string" && p.kind.indexOf("crop-") === 0) {
 		const which = p.kind.slice(5);
-		const img = pic(`/land/crops/${kit}/${which}.png`);
-		if (ready(img)) return img;
-		if (kit === 1) {
-			const earth = pic(`/land/crops/0/${which}.png`);
-			if (ready(earth)) return earth;
-		}
+		const cropKit = kit >= 0 && kit <= 8 ? kit : 0;
+		const img = pic(`/land/crops/${cropKit}/${which}.png`);
 		return img;
 	}
 	if (p.kind === "lamp") {
 		const own = ((kit % 64) + 64) % 64;
 		const src = archKit(own);
-		const img = firstPic([`/land/lamps/${own}.png`, `/land/lamps/${src}.png`, `/land/lamps/0.png`]);
+		const paths = [];
+		if (own <= 8) paths.push(`/land/lamps/${own}.png`);
+		if (paths[paths.length - 1] !== `/land/lamps/${src}.png`) paths.push(`/land/lamps/${src}.png`);
+		if (src !== 0) paths.push("/land/lamps/0.png");
+		const img = firstPic(paths);
 		if (ready(img) && own > 8) return tintWorld(img, own);
 		return img;
 	}
@@ -1235,7 +1239,7 @@ function propArt(kit, p) {
 		const name = occupied ? `${p.kind}-in` : p.kind;
 		if (occupied && kinOn(kit, p.id)) {
 			const alt = pic(`/land/kin/${kit <= 1 ? kit : 0}/${name}.png?v=kin1`);
-			if (ready(alt)) return alt;
+			if (ready(alt) || !alt.complete) return alt;
 		}
 		return homePiece(kit, name);
 	}
@@ -1257,13 +1261,14 @@ function propArt(kit, p) {
 	return propSprite(kit, p.kind);
 }
 function firstPic(srcs) {
-	let pending = null;
+	let last = null;
 	for (let i = 0; i < srcs.length; i++) {
 		const img = pic(srcs[i]);
+		last = img;
 		if (img.complete && img.naturalWidth > 2) return img;
-		if (!img.complete && !pending) pending = img;
+		if (!img.complete) return img;
 	}
-	return pending || pic(srcs[0]);
+	return last || pic(srcs[0]);
 }
 const DOJO_LOOK = [
 	{ wall: "#efe4d2", beam: "#4a3424", roof: "#3c2c24", base: "#6e6258", cloth: "#8c2e28", trim: "#f4ead8" },
@@ -1500,6 +1505,8 @@ function propSprite(kit, kind) {
 	}
 	const names = [kind];
 	if (kind === "lab") names.push("hall", "house");
+	const known = { arch: 1, arena: 1, bed: 1, couch: 1, hall: 1, house: 1, lab: 1, spire: 1, table: 1, sign: 1 };
+	if (!known[kind]) return null;
 	const src = archKit(own);
 	const paths = [];
 	const spireQ = kind === "spire" ? "?v=spire4" : "";
@@ -1753,7 +1760,11 @@ function deadIds() {
 }
 function maskSrc(land) {
 	const zone = land.zone;
-	if (zone === "town" || zone === "homes" || zone === "pad" || zone === "sanctuary" || zone === "grounds") return `/land/water/${land.kit}/${zone}.png`;
+	if (zone === "town" || zone === "homes" || zone === "pad" || zone === "sanctuary" || zone === "grounds") {
+		const kit = ((land.kit % 64) + 64) % 64;
+		if (kit > 8) return "";
+		return `/land/water/${kit}/${zone}.png`;
+	}
 	if (zone === "fields") return `/land/water/wild/${land.kit >= 2 ? "fieldsx" : "fields"}.png`;
 	if (zone === "meadow" || zone === "beach") return `/land/water/wild/${zone}.png`;
 	return "";
@@ -6155,7 +6166,7 @@ function farmerImg(kit, face) {
 	if (kit > 8) return null;
 	const dir = ["down", "left", "right", "up"][face] || "down";
 	const img = pic(`/land/farmers/${kit}/${dir}.png`);
-	if (ready(img)) return img;
+	if (ready(img) || !img.complete) return ready(img) ? img : null;
 	if (kit === 1) {
 		const alt = pic(`/land/farmers/0/${dir}.png`);
 		if (ready(alt)) return alt;
@@ -6169,6 +6180,7 @@ function beastImg(kit, beast, face) {
 		const name = beast === "mount" ? front ? "horse-front" : "horse-side" : front ? "dog-front" : "dog-side";
 		const img = pic(`/land/beasts/${kit}/${name}.png?v=face`);
 		if (ready(img)) return img;
+		if (!img.complete) return null;
 		const alt = pic(`/land/beasts/0/${name}.png?v=face`);
 		return ready(alt) ? alt : null;
 	}
@@ -6514,23 +6526,16 @@ function crewImg(kit, role, face) {
 	const roleName = role === "commander" || role === "astronaut" || role === "general" || role === "chief" ? role : "astronaut";
 	const paths = crewFile(species, roleName, dir);
 	if (dir !== "down") paths.push(...crewFile(species, roleName, "down"));
-	let img = null;
-	let used = "down";
-	for (let i = 0; i < paths.length; i++) {
-		const next = pic(paths[i]);
-		if (ready(next)) {
-			img = next;
-			used = paths[i].indexOf("-side") >= 0 ? "side" : paths[i].indexOf("-up") >= 0 ? "up" : "down";
-			break;
-		}
-		if (!img) img = next;
-	}
-	if (img && n !== species && n > 8) {
+	const img = firstPic(paths);
+	if (!img) return null;
+	const src = String(img.src || "");
+	const used = src.indexOf("-side") >= 0 ? "side" : src.indexOf("-up") >= 0 ? "up" : "down";
+	if (n !== species && n > 8 && ready(img)) {
 		const tinted = tintWorld(img, n);
 		if (tinted) tinted.crewDir = used;
 		return tinted;
 	}
-	if (img) img.crewDir = used;
+	img.crewDir = used;
 	return img;
 }
 var poseCache = /* @__PURE__ */ new Map();
@@ -6553,9 +6558,11 @@ function basketImg(kit, folk) {
 	}
 	for (let i = 0; i < sources.length; i++) {
 		const img = pic(sources[i]);
-		if (!ready(img)) continue;
-		if (kit > 1 && bodyKit(kit) !== kit) return tintHue(img, worldTint(kit));
-		return img;
+		if (ready(img)) {
+			if (kit > 1 && bodyKit(kit) !== kit) return tintHue(img, worldTint(kit));
+			return img;
+		}
+		if (!img.complete) return null;
 	}
 	return null;
 }
@@ -6565,9 +6572,7 @@ function peopleSprite(kit, face, gender) {
 	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
 	const key = kit + g + dir;
 	if (poseCache.has(key)) return poseCache.get(key);
-	const own = bodyKit(kit) === kit;
-	const kits = own ? [kit] : [bodyKit(kit)];
-	let pending = false;
+	const kits = bodyKit(kit) === kit ? [kit] : [bodyKit(kit)];
 	for (let k = 0; k < kits.length; k++) {
 		const names = [g + "-" + dir, "m-" + dir, g + "-down", "m-down"];
 		for (let i = 0; i < names.length; i++) {
@@ -6577,10 +6582,10 @@ function peopleSprite(kit, face, gender) {
 				poseCache.set(key, pose);
 				return pose;
 			}
-			if (!img.complete) pending = true;
+			if (!img.complete) return null;
 		}
 	}
-	if (!pending) poseCache.set(key, null);
+	poseCache.set(key, null);
 	return null;
 }
 function wear(pose) {
@@ -6592,14 +6597,19 @@ function monkKneel(kit, folk) {
 	if (kit <= 1 && folk && kinOn(kit, folk.id)) {
 		const kin = pic(`/land/kin/${kit}/monk-kneel.png?v=kneel2`);
 		if (ready(kin)) return kin;
+		if (!kin.complete) return null;
 	}
 	if (kit > 1) {
 		const body = bodyKit(kit);
 		const own = pic(`/land/peoples/${body}/${g}-kneel.png?v=kneel2`);
-		const alt = g === "m" ? null : pic(`/land/peoples/${body}/m-kneel.png?v=kneel2`);
-		const img = ready(own) ? own : alt && ready(alt) ? alt : null;
-		if (!img) return null;
-		return body !== kit ? tintHue(img, worldTint(kit)) : img;
+		if (ready(own)) return body !== kit ? tintHue(own, worldTint(kit)) : own;
+		if (!own.complete) return null;
+		if (g !== "m") {
+			const alt = pic(`/land/peoples/${body}/m-kneel.png?v=kneel2`);
+			if (ready(alt)) return body !== kit ? tintHue(alt, worldTint(kit)) : alt;
+			if (!alt.complete) return null;
+		}
+		return null;
 	}
 	const role = pic(`/land/roles/${kit}/plain/monk-kneel.png?v=head1`);
 	return ready(role) ? role : null;
@@ -6632,6 +6642,7 @@ function kinImg(kit, role, face, gender) {
 		for (let n = 0; n < names.length; n++) {
 			const img = pic(`/land/kin/${kits[k]}/${names[n]}.png?v=kin1`);
 			if (ready(img)) return { img, flip: face === 1 };
+			if (!img.complete) return null;
 		}
 	}
 	return null;
@@ -6665,6 +6676,7 @@ function roleImg(kit, era, role, face) {
 	const eraName = era === "future" ? "future" : "plain";
 	const first = pic(`/land/roles/${kit}/${eraName}/${role}-${dir}.png?v=head1`);
 	if (ready(first)) return first;
+	if (!first.complete) return null;
 	const other = eraName === "future" ? "plain" : "future";
 	const second = pic(`/land/roles/${kit}/${other}/${role}-${dir}.png?v=head1`);
 	return ready(second) ? second : null;
@@ -9922,12 +9934,15 @@ function paintMaster(kit, zone) {
 	const style = styleOf(kit);
 	const v = file === "pad" ? "gate2" : "paint3";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
-	const plain = pic(`/land/paint/${file}.jpg?v=${v}`);
-	const art = styled.complete && styled.naturalWidth > 8 ? styled : plain;
+	let art = styled;
+	let own = true;
+	if (styled.complete && !(styled.naturalWidth > 8)) {
+		art = pic(`/land/paint/${file}.jpg?v=${v}`);
+		own = false;
+	}
 	if (!art.complete) return null;
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
-	const own = art === styled;
 	const key = `paint:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;

@@ -894,14 +894,14 @@ function drawWarpCharge(
   w: number,
   h: number,
 ) {
-  const video = ensureWarpFilm();
   const charge = sim.warpCharge || 0;
   const flash = sim.warpFlash || 0;
   if (charge <= 0 && flash <= 0) {
-    if (warpWas > 0 && video && !video.paused) video.pause();
+    if (warpWas > 0 && warpFilm && !warpFilm.paused) warpFilm.pause();
     warpWas = 0;
     return;
   }
+  const video = ensureWarpFilm();
   const star = sim.bodies[0];
   if (!star) return;
   const t = Math.min(1, charge / 5);

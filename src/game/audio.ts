@@ -185,17 +185,19 @@ export class AudioEngine {
 
   private ensureElements() {
     if (this.signature) return;
-    const track = (src: string) => {
-      const audio = new Audio(src);
-      audio.preload = "auto";
+    const bare = () => {
+      const audio = new Audio();
+      audio.preload = "none";
       audio.volume = 1;
       audio.setAttribute("playsinline", "true");
       return audio;
     };
     const existing = document.getElementById("astra-signature");
-    this.signature = existing instanceof HTMLAudioElement ? existing : track("/music/signature.mp3?v=full");
-    if (!this.signature.src.includes("/music/signature.mp3?v=full")) this.signature.src = "/music/signature.mp3?v=full";
-    this.signature.preload = "auto";
+    this.signature = existing instanceof HTMLAudioElement ? existing : bare();
+    if (!this.signature.src.includes("/music/signature.mp3")) {
+      this.signature.preload = "auto";
+      this.signature.src = "/music/signature.mp3?v=full";
+    }
     this.signature.loop = true;
     this.signature.volume = this.musicTrim;
     this.signature.muted = this.muted;
@@ -203,20 +205,50 @@ export class AudioEngine {
     this.signature.setAttribute("playsinline", "true");
     this.watchPage();
     if (!this.signature.isConnected) document.body.appendChild(this.signature);
-    this.rest = this.rotation.map((src) => {
-      const song = track(src);
+    this.rest = this.rotation.map(() => {
+      const song = bare();
       song.muted = this.muted;
       song.loop = false;
       if (!song.isConnected) document.body.appendChild(song);
       return song;
     });
     this.deal();
+    this.warmAhead();
     this.tracks().forEach((song, i) => {
       song.addEventListener("ended", () => {
         if (i !== this.index) return;
         this.cutToNext();
       });
     });
+  }
+
+  private srcFor(i: number) {
+    if (i <= 0) return "/music/signature.mp3?v=full";
+    return this.rotation[i - 1] || "";
+  }
+
+  private warmIndex(i: number) {
+    const song = this.tracks()[i];
+    const src = this.srcFor(i);
+    if (!song || !src) return;
+    const path = src.split("?")[0] ?? src;
+    const have = song.getAttribute("src") || "";
+    if (have.includes(path)) {
+      if (song.preload === "none") song.preload = "auto";
+      return;
+    }
+    song.preload = "auto";
+    song.src = src;
+  }
+
+  /** Menu keeps the signature theme only. A game buffers the song that is playing and the one after it. */
+  private warmAhead() {
+    this.warmIndex(this.index);
+    if (!this.gameScore) return;
+    const at = this.order.indexOf(this.index);
+    const nextAt = at < 0 ? 0 : at + 1;
+    const next = nextAt >= this.order.length ? this.order[0] : this.order[nextAt];
+    if (next != null && next !== this.index) this.warmIndex(next);
   }
 
   private shuffled(slots: number[]) {
@@ -257,6 +289,7 @@ export class AudioEngine {
     this.index = six;
     this.gameScore = true;
     if (this.signature) this.signature.loop = false;
+    this.warmAhead();
   }
 
   private dealLoadedGame() {
@@ -265,6 +298,7 @@ export class AudioEngine {
     this.index = this.order[0] ?? this.trackSix();
     this.gameScore = true;
     if (this.signature) this.signature.loop = false;
+    this.warmAhead();
   }
 
   private solo() {
@@ -309,6 +343,7 @@ export class AudioEngine {
     }
     this.index = this.order[nextAt] ?? 1;
     if (this.gameScore && this.index === 0) this.index = this.order.find((i) => i > 0) ?? this.trackSix();
+    this.warmAhead();
     const next = songs[this.index];
     if (!next) return;
     try { next.currentTime = 0; } catch { /* not ready yet */ }
@@ -334,6 +369,7 @@ export class AudioEngine {
 
   private playCurrent() {
     if (this.parked || (typeof document !== "undefined" && document.hidden)) return;
+    this.warmAhead();
     const song = this.tracks()[this.index];
     if (!song) return;
     if (!song.paused && !song.ended) return;
@@ -351,6 +387,7 @@ export class AudioEngine {
     } else if (this.index === 0) {
       this.index = this.order.find((i) => i > 0) ?? this.trackSix();
     }
+    this.warmAhead();
     const song = this.tracks()[this.index];
     if (!song) return;
     if (!this.gameScore) this.musicTarget = 1;
@@ -370,6 +407,7 @@ export class AudioEngine {
     this.unlock();
     if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
     this.wireGraph();
+    this.warmAhead();
     this.musicTarget = this.playMusic;
     if (this.musicLevel > this.playMusic) this.musicEase = 4.2;
     this.scoreStarted = true;
