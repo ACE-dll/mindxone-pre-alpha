@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -904,6 +904,8 @@ export function SolarXGame() {
         }
         if (arkToldOf(land.place)) body.arkTold = true;
         else delete body.arkTold;
+        if (arkSeenOf(land.place)) body.arkSeen = true;
+        else delete body.arkSeen;
         if (arkFledOf(land.place)) body.arkFled = true;
         else delete body.arkFled;
       }
@@ -996,7 +998,7 @@ export function SolarXGame() {
     setHint(text);
   }
 
-  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -1017,7 +1019,7 @@ export function SolarXGame() {
     applyScars(body.name || "", body.ruins);
     applyLoot(body.name || "", body.loot);
     applyArk(body.name || "", body.arkAt, body.arkPeace);
-    applyArkTale(body.name || "", !!body.arkTold);
+    applyArkTale(body.name || "", !!body.arkSeen);
     applyArkFlee(body.name || "", !!body.arkFled);
     restoreDojo(body.name || "", body.dojo);
     landRef.current.year = sim.years;
@@ -1356,6 +1358,8 @@ export function SolarXGame() {
         }
         if (arkToldOf(land.place)) body.arkTold = true;
         else delete body.arkTold;
+        if (arkSeenOf(land.place)) body.arkSeen = true;
+        else delete body.arkSeen;
         if (arkFledOf(land.place)) body.arkFled = true;
         else delete body.arkFled;
         const snap = dojoSnapshot(land.place);
@@ -2000,6 +2004,8 @@ export function SolarXGame() {
             }
             if (arkToldOf(landNow.place)) world.arkTold = true;
             else delete world.arkTold;
+            if (arkSeenOf(landNow.place)) world.arkSeen = true;
+            else delete world.arkSeen;
             if (arkFledOf(landNow.place)) world.arkFled = true;
             else delete world.arkFled;
             const snap = dojoSnapshot(landNow.place);
@@ -4456,7 +4462,7 @@ export function SolarXGame() {
                 if (body.dojo) restoreDojo(body.name, body.dojo);
                 applyLoot(body.name, body.loot);
                 applyArk(body.name, body.arkAt, body.arkPeace);
-                applyArkTale(body.name, !!body.arkTold);
+                applyArkTale(body.name, !!body.arkSeen);
                 applyArkFlee(body.name, !!body.arkFled);
               }
               if (next.firstWorld) setFirstWorld(next.firstWorld);

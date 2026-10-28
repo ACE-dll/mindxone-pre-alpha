@@ -42,6 +42,7 @@ export type Body = {
   arkAt?: number;
   arkPeace?: boolean;
   arkTold?: boolean;
+  arkSeen?: boolean;
   arkFled?: boolean;
   weather?: string;
   folkEra?: number;

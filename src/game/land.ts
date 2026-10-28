@@ -794,6 +794,7 @@ export function clearLandMemory() {
 	arkWrath.clear();
 	arkPeace.clear();
 	arkTold.clear();
+	arkSeen.clear();
 	arkFled.clear();
 	climates.clear();
 	weatherCache.clear();
@@ -823,6 +824,7 @@ function holdWorld() {
 		arkWrath,
 		arkPeace,
 		arkTold,
+		arkSeen,
 		arkFled,
 		angered,
 		shrineWrath,
@@ -849,6 +851,7 @@ function blankWorld() {
 	arkWrath = /* @__PURE__ */ new Map();
 	arkPeace = /* @__PURE__ */ new Set();
 	arkTold = /* @__PURE__ */ new Set();
+	arkSeen = /* @__PURE__ */ new Set();
 	arkFled = /* @__PURE__ */ new Set();
 	angered = /* @__PURE__ */ new Set();
 	shrineWrath = /* @__PURE__ */ new Set();
@@ -875,6 +878,7 @@ function restoreWorld(snap) {
 	if (snap.arkWrath) arkWrath = snap.arkWrath;
 	if (snap.arkPeace) arkPeace = snap.arkPeace;
 	if (snap.arkTold) arkTold = snap.arkTold;
+	if (snap.arkSeen) arkSeen = snap.arkSeen;
 	if (snap.arkFled) arkFled = snap.arkFled;
 	angered = snap.angered;
 	shrineWrath = snap.shrineWrath;
@@ -1145,6 +1149,7 @@ var looted = /* @__PURE__ */ new Set();
 var arkWrath = /* @__PURE__ */ new Map();
 var arkPeace = /* @__PURE__ */ new Set();
 var arkTold = /* @__PURE__ */ new Set();
+var arkSeen = /* @__PURE__ */ new Set();
 var arkFled = /* @__PURE__ */ new Set();
 const ARK_MANA = 240;
 var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
@@ -1718,15 +1723,22 @@ export function applyArkFlee(place, fled) {
 export function arkToldOf(place) {
 	return !!(place && arkTold.has(place));
 }
-export function applyArkTale(place, told) {
+export function arkSeenOf(place) {
+	return !!(place && arkSeen.has(place));
+}
+export function applyArkTale(place, seen) {
 	if (!place) return;
 	const key = `${place}:ark-thief`;
-	if (told) {
+	if (seen) {
+		arkSeen.add(place);
 		arkTold.add(place);
 		gone.add(key);
+		folkHp.set(key, 0);
 	} else {
+		arkSeen.delete(place);
 		arkTold.delete(place);
 		gone.delete(key);
+		if (folkHp.get(key) === 0) folkHp.delete(key);
 	}
 	folkKey = "";
 }
@@ -2400,21 +2412,9 @@ function igniteFolk(folk, dps) {
 	folk.playerBurn = true;
 }
 function landingSpot() {
-	const { cols, rows, grid } = metrics("pad");
-	let n = 0;
-	let sc = 0;
-	let sr = 0;
-	for (let r = 0; r < rows; r++) {
-		const row = grid[r] || "";
-		for (let c = 0; c < cols; c++) {
-			if (row[c] !== "T") continue;
-			n++;
-			sc += c;
-			sr += r;
-		}
-	}
-	if (!n) return { x: 0.5, y: 0.28 };
-	return { x: (sc / n + 0.5) / cols, y: (sr / n + 0.5) / rows };
+	const { cols, rows } = metrics("pad");
+	const n = cols > 40 ? 2 : 1;
+	return { x: 17.94 * n / cols, y: 6.7 * n / rows };
 }
 function builtOfStone(p, kit) {
 	if (!p) return false;
@@ -4587,6 +4587,7 @@ function faceTiles(folk, x, y, cols, rows) {
 }
 function markArkTold(land) {
 	if (!land?.place) return;
+	arkSeen.add(land.place);
 	if (!arkTold.has(land.place)) {
 		arkTold.add(land.place);
 		gone.add(`${land.place}:ark-thief`);
@@ -4651,21 +4652,37 @@ function stepArkTale(land, dt) {
 		}
 		return;
 	}
+	ensureProps(land);
 	const spot = arkSpot();
-	const taken = !spot || !!spot.ark.taken;
-	if (taken) {
+	if (!spot) return;
+	if (spot.ark.taken) {
 		markArkTold(land);
 		hushArkThief(land);
 		stepArkHold(land, dt);
 		return;
 	}
-	if (land.place && arkTold.has(land.place)) land.arkTale = "done";
+	const seen = !!(land.place && arkSeen.has(land.place));
+	if (seen) land.arkTale = "done";
 	else if (land.arkTale === "done") {
 		land.arkTale = "";
 		land.arkTaleT = 0;
+		if (land.place) arkTold.delete(land.place);
+	}
+	const mid = land.arkTale === "pursue" || land.arkTale === "shout" || land.arkTale === "chase" || land.arkTale === "struck" || land.arkTale === "mourn";
+	if (!seen && land.place && !mid) {
+		const key = `${land.place}:ark-thief`;
+		if (gone.has(key) || folkHp.get(key) === 0) {
+			gone.delete(key);
+			folkHp.delete(key);
+			arkTold.delete(land.place);
+			folkKey = "";
+			land.arkTale = "wait";
+			land.arkTaleT = 0;
+			return;
+		}
 	}
 	const thiefAlive = folks.some((folk) => folk.id === "ark-thief" && folk.hp > 0);
-	if (!arkTold.has(land.place || "") && !thiefAlive) {
+	if (!seen && !thiefAlive) {
 		if (!land.arkTale || land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout" || land.arkTale === "chase") {
 			land.arkTale = "mourn";
 			land.arkTaleT = 0;
@@ -4678,7 +4695,7 @@ function stepArkTale(land, dt) {
 	if (veiled && (land.arkTale === "wait" || land.arkTale === "pursue")) land.arkTaleT = 0;
 	else if (land.arkTale && land.arkTale !== "done") {
 		land.arkTaleT = (land.arkTaleT || 0) + dt;
-		if (land.arkTale === "wait" && land.arkTaleT >= 5) {
+		if (land.arkTale === "wait" && land.arkTaleT >= 2.5) {
 			land.arkTale = "pursue";
 			land.arkTaleT = 0;
 		} else if (land.arkTale === "pursue" && land.arkTaleT >= 2.6) {
@@ -4777,7 +4794,7 @@ function stepArkFolk(folk, land, dt, cols, rows) {
 	}
 	const spot = arkSpot();
 	const hot = arkHot(land);
-	const told = !!(land.place && arkTold.has(land.place));
+	const told = !!(land.place && arkSeen.has(land.place));
 	if (!spot || spot.ark.taken || hot) {
 		if (folk.id === "ark-thief") return true;
 		return false;
@@ -6198,7 +6215,7 @@ function arkShock(land, dt) {
 	for (const folk of folks) {
 		if (folk.hp <= 0 || folk.role === "god") continue;
 		if (folk.id === "ark-guard") continue;
-		if (folk.id === "ark-thief" && !(land.place && arkTold.has(land.place))) continue;
+		if (folk.id === "ark-thief" && !(land.place && arkSeen.has(land.place))) continue;
 		const d = Math.hypot((folk.x - ax) * cols, (folk.y - ay) * rows);
 		if (d > 2.15) {
 			folk.zap = 0;
@@ -8665,40 +8682,27 @@ function drawSpireAura(ctx, placed, land, cols, rows) {
 }
 function drawPadArkLight(ctx, land) {
 	if (!land || land.zone !== "pad") return;
-	const t = land.clock || 0;
-	const n = 2;
-	const mouthX = (17 * n + 22 * n) / 2 * TILE;
-	const mouthY = (9 * n + 0.55) * TILE;
-	const wobble = Math.sin(t * 23) * Math.sin(t * 11.7 + 0.6);
-	const spike = Math.pow(Math.max(0, Math.sin(t * 37 + Math.sin(t * 8))), 8);
-	const glow = 0.62 + 0.34 * (0.5 + 0.5 * wobble) + spike * 0.7;
-	const rad = TILE * (2.8 + spike * 1.1);
-	const pool = ctx.createRadialGradient(mouthX, mouthY + TILE * 0.7, TILE * 0.2, mouthX, mouthY + TILE * 0.95, rad);
-	pool.addColorStop(0, `rgba(214, 236, 255, ${Math.min(0.62, 0.28 * glow)})`);
-	pool.addColorStop(0.32, `rgba(72, 150, 255, ${Math.min(0.4, 0.16 * glow)})`);
-	pool.addColorStop(0.7, `rgba(30, 70, 180, ${Math.min(0.16, 0.06 * glow)})`);
-	pool.addColorStop(1, "rgba(10, 20, 60, 0)");
+	refreshArk(land);
+	if (land.place && arkWrath.has(land.place)) return;
+	const { cols, rows } = metrics("pad");
+	const nx = cols > 40 ? cols / 36 : 1;
+	const ny = rows > 24 ? rows / 22 : 1;
+	const mouthX = 18.45 * nx * TILE;
+	const mouthY = 9.35 * ny * TILE;
+	const pulse = 0.86 + 0.14 * Math.sin((land.clock || 0) * 2.2);
+	const rad = TILE * 4.6;
+	const pool = ctx.createRadialGradient(mouthX, mouthY, TILE * 0.15, mouthX, mouthY, rad);
+	pool.addColorStop(0, `rgba(236, 246, 255, ${0.96 * pulse})`);
+	pool.addColorStop(0.18, `rgba(150, 210, 255, ${0.82 * pulse})`);
+	pool.addColorStop(0.42, `rgba(40, 130, 255, ${0.5 * pulse})`);
+	pool.addColorStop(0.72, `rgba(16, 60, 190, ${0.22 * pulse})`);
+	pool.addColorStop(1, "rgba(8, 16, 48, 0)");
 	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
 	ctx.fillStyle = pool;
 	ctx.beginPath();
-	ctx.ellipse(mouthX, mouthY + TILE * 1.05, rad * 0.78, rad * 1.2, 0, 0, Math.PI * 2);
+	ctx.ellipse(mouthX, mouthY, rad * 0.72, rad * 0.95, 0, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.globalCompositeOperation = "lighter";
-	ctx.strokeStyle = `rgba(230, 244, 255, ${0.12 + spike * 0.8})`;
-	ctx.lineWidth = 1.2 + spike * 2.4;
-	ctx.lineJoin = "miter";
-	const bolts = 2 + (spike > 0.45 ? 2 : 0);
-	for (let i = 0; i < bolts; i++) {
-		const seed = Math.sin(t * 19 + i * 2.3);
-		const ax = mouthX + TILE * (seed * 0.55);
-		const ay = mouthY - TILE * 0.15;
-		ctx.beginPath();
-		ctx.moveTo(ax, ay);
-		ctx.lineTo(ax + TILE * (0.18 + seed * 0.12), ay + TILE * 0.22);
-		ctx.lineTo(ax + TILE * (seed * 0.08), ay + TILE * 0.36);
-		ctx.lineTo(mouthX + TILE * (0.15 - seed * 0.2), ay + TILE * 0.55);
-		ctx.stroke();
-	}
 	ctx.restore();
 }
 export function renderLand(ctx, w, h, land) {
@@ -9932,7 +9936,7 @@ function paintMaster(kit, zone) {
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const v = file === "pad" ? "gate2" : "paint3";
+	const v = file === "pad" ? "gate3" : "paint3";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
 	let art = styled;
 	let own = true;
