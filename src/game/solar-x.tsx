@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -406,7 +406,7 @@ export function SolarXGame() {
   const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
   const pinchedRef = useRef(false);
   const audioRef = useRef<AudioEngine | null>(null);
-  const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0, windAt: 0 });
+  const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0, windAt: 0, struck: 0 });
   const wakeRef = useRef(false);
   const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm" | "hand" | "ring">("");
   const wakeAt = useRef(0);
@@ -1899,17 +1899,17 @@ export function SolarXGame() {
             const quake = onLand && (landNow.quake || 0) > 0;
             const charging = onLand && !!landNow.powering;
             const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < 1.15);
-            if (inbound) {
-              if (!gaitRef.current.windAt) gaitRef.current.windAt = now;
-              if (now - gaitRef.current.windAt >= 1000) {
-                const rush = landNow.dropWait ? 0.62 : 0.72 + Math.min(1, (landNow.dropT || 0) / 1.15) * 0.28;
-                audioNow.jet(rush);
-              } else audioNow.jet(0);
-            } else {
+            if (inbound) audioNow.jet(landNow.dropWait ? 0.9 : 1);
+            else {
               gaitRef.current.windAt = 0;
               audioNow.jet(0);
             }
-            if (quake) audioNow.rumble(landNow.quake, "land");
+            if (shaking && !gaitRef.current.struck) {
+              gaitRef.current.struck = 1;
+              audioNow.play("land-hit");
+            }
+            if (!landNow.dropping) gaitRef.current.struck = 0;
+            if (quake) audioNow.rumble(landNow.quake, shaking ? "land" : "quake");
             else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
             else audioNow.rumble(0);
@@ -1924,8 +1924,9 @@ export function SolarXGame() {
                 sim.gold += gained;
                 sim.mana = (sim.mana || 0) + arkManaGift();
                 audioNow.play("ark-crack");
-                audioNow.play("shine");
-                audioNow.play("coins");
+                const spot = lootPoint(landNow, "ark");
+                flingLand("gold", gained, spot.x, spot.y);
+                flingLand("manna", arkManaGift(), spot.x, spot.y - 0.02);
                 showHint(`+${gained} gold and ${arkManaGift()} manna from the Ark of the Covenant. The monks will not forget.`);
               }
               lootIdRef.current = "";
@@ -2573,6 +2574,22 @@ export function SolarXGame() {
     }
   }
 
+  function flingLand(kind: LootKind, amount: number, nx: number, ny: number) {
+    const board = boardRef.current?.getBoundingClientRect();
+    const view = canvasRef.current?.getBoundingClientRect();
+    const land = landRef.current;
+    if (!board || !view || view.width < 2) return false;
+    const spot = landScreen(land, view.width, view.height, nx, ny);
+    const sx = view.left + spot.x - board.left;
+    const sy = view.top + spot.y - board.top;
+    const icon = (kind === "manna" ? manaRef.current : oreRefs.current[kind])?.getBoundingClientRect();
+    const tx = icon ? icon.left + icon.width / 2 - board.left : board.width - 22;
+    const ty = icon ? icon.top + icon.height / 2 - board.top : 28;
+    const id = moteSeq.current++;
+    setMotes((list) => [...list.slice(-16), { id, kind, amount, x: sx, y: sy, tx, ty, land: true }]);
+    return true;
+  }
+
   function grabLoot() {
     const sim = simRef.current;
     const found = lootRef.current;
@@ -2585,9 +2602,10 @@ export function SolarXGame() {
         showHint("The fruit is sweet. You feel steadier.");
       }
     } else if (sim && gained > 0) {
-      ensureAudio().play("shine");
+      sim.gold += gained;
+      const spot = lootPoint(landRef.current, found.id);
+      if (!flingLand("gold", gained, spot.x, spot.y)) ensureAudio().play("gold-loot");
       showHint(`+${gained} gold from the ${found.name}.`);
-      ensureAudio().play("coins");
     }
     lootIdRef.current = "";
     setLootAsk(null);
@@ -3374,9 +3392,10 @@ export function SolarXGame() {
               key={mote.id}
               mote={mote}
               onArrive={(id) => {
-                if (mote.kind === "gold") ensureAudio().play("coins");
+                if (mote.kind === "gold") ensureAudio().play(mote.land ? "gold-loot" : "coins");
                 else if (mote.kind === "gem") ensureAudio().play("shine");
                 else if (mote.kind === "he3") ensureAudio().play("techno");
+                else if (mote.kind === "manna" && mote.land) ensureAudio().play("shine");
                 setMotes((list) => list.filter((item) => item.id !== id));
                 const moteNow = mote;
                 setTicks((list) => [
@@ -6559,20 +6578,22 @@ function Joystick({ joy, compact = false, boost = false }: { joy: { current: { a
 }
 
 type OreKind = "gold" | "gem" | "he3";
+type LootKind = OreKind | "manna";
 
 type LootMote = {
   id: number;
-  kind: OreKind;
+  kind: LootKind;
   amount: number;
   x: number;
   y: number;
   tx: number;
   ty: number;
+  land?: boolean;
 };
 
 type LootTick = {
   id: number;
-  kind: OreKind;
+  kind: LootKind;
   amount: number;
   x: number;
   y: number;
@@ -6584,8 +6605,8 @@ function oreCopy(kind: OreKind, hud: Hud) {
   return { title: "Helium-3", value: compactAmount(hud.he3 / 1e6, 10), unit: "million fl oz" };
 }
 
-function oreDelta(kind: OreKind, amount: number) {
-  if (kind === "gold") return `+${compactAmount(amount, 10)} t`;
+function oreDelta(kind: LootKind, amount: number) {
+  if (kind === "gold" || kind === "manna") return `+${compactAmount(amount, 10)} t`;
   if (kind === "gem") return `+${compactAmount(amount, 10)} t`;
   return `+${compactAmount(amount / 1e6, 10)} M fl oz`;
 }
@@ -6873,8 +6894,9 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
   const node = useRef<HTMLDivElement>(null);
   const done = useRef(onArrive);
   done.current = onArrive;
-  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#6ec8ff" : "#3dff9a";
-  const hot = mote.kind === "gold" ? "#fff6d0" : mote.kind === "gem" ? "#e7f6ff" : "#e9fff3";
+  const manna = mote.kind === "manna";
+  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#6ec8ff" : manna ? "#ffffff" : "#3dff9a";
+  const hot = mote.kind === "gold" ? "#fff6d0" : mote.kind === "gem" ? "#e7f6ff" : manna ? "#ffffff" : "#e9fff3";
   const width = 28;
   useEffect(() => {
     const dx = mote.tx - mote.x;
@@ -6916,10 +6938,12 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
       className="pointer-events-none absolute z-30"
       style={{
         width,
-        height: 1,
+        height: manna ? 2 : 1,
         borderRadius: 999,
-        background: `linear-gradient(90deg, transparent 0%, ${color} 78%, ${hot} 100%)`,
-        boxShadow: `0 0 3px ${color}`,
+        background: manna
+          ? "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 42%, #ffffff 78%, #ffffff 100%)"
+          : `linear-gradient(90deg, transparent 0%, ${color} 78%, ${hot} 100%)`,
+        boxShadow: manna ? "0 0 6px #fff, 0 0 14px #ffffff, 0 0 22px rgba(255,255,255,0.9)" : `0 0 3px ${color}`,
         transformOrigin: "100% 50%",
         left: mote.x - width,
         top: mote.y - 0.5,
@@ -6935,7 +6959,7 @@ function OreTick({ tick, onDone }: { tick: LootTick; onDone: (id: number) => voi
     const timer = window.setTimeout(() => done.current(tick.id), 900);
     return () => window.clearTimeout(timer);
   }, [tick.id]);
-  const color = tick.kind === "gold" ? "#f0c040" : tick.kind === "gem" ? "#d8f6ff" : "#7dffb0";
+  const color = tick.kind === "gold" ? "#f0c040" : tick.kind === "gem" ? "#d8f6ff" : tick.kind === "manna" ? "#ffffff" : "#7dffb0";
   return (
     <div
       className="pointer-events-none absolute z-30 text-[11px] font-semibold tabular-nums"

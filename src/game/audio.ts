@@ -37,6 +37,14 @@ export class AudioEngine {
   private lastStormCrack = 0;
   private lastArkCrack = 0;
   private lastScream = 0;
+  private sonicBuffer: AudioBuffer | null = null;
+  private sonicLoading: Promise<AudioBuffer | null> | null = null;
+  private sonicSrc: AudioBufferSourceNode | null = null;
+  private landBuffer: AudioBuffer | null = null;
+  private landLoading: Promise<AudioBuffer | null> | null = null;
+  private goldBuffer: AudioBuffer | null = null;
+  private goldLoading: Promise<AudioBuffer | null> | null = null;
+  private goldSrc: AudioBufferSourceNode | null = null;
   muted = false;
   private signature: HTMLAudioElement | null = null;
   private rest: HTMLAudioElement[] = [];
@@ -124,6 +132,8 @@ export class AudioEngine {
     this.ensureElements();
     this.wireGraph();
     this.watchPage();
+    this.armLanding();
+    this.armGold();
   }
 
   resume() {
@@ -144,6 +154,7 @@ export class AudioEngine {
     this.applyMute();
     if (muted) {
       this.stopFly();
+      this.stopJet();
       this.stopRumble();
       this.stopFlame();
       this.stopPower();
@@ -1608,7 +1619,7 @@ export class AudioEngine {
     this.ringBed(gain, sources, 1.8);
   }
 
-  rumble(power: number, loud: boolean | "land" = false) {
+  rumble(power: number, loud: boolean | "land" | "quake" = false) {
     const amount = Math.max(0, Math.min(1, power));
     if (amount <= 0.02) {
       this.stopRumble();
@@ -1616,7 +1627,7 @@ export class AudioEngine {
     }
     this.startRumble();
     if (this.rumbleGain && this.ctx) {
-      const scale = loud === "land" ? 1.05 : loud ? 0.62 : 0.2;
+      const scale = loud === "land" ? 2.2 : loud === "quake" ? 1.05 : loud ? 0.62 : 0.2;
       this.rumbleGain.gain.setTargetAtTime(amount * scale, this.ctx.currentTime, 0.05);
     }
   }
@@ -1692,7 +1703,7 @@ export class AudioEngine {
       this.startJet();
     }
     if (this.jetGain && this.ctx) {
-      this.jetGain.gain.setTargetAtTime(Math.max(0.0001, next * 0.78), this.ctx.currentTime, 0.08);
+      this.jetGain.gain.setTargetAtTime(Math.max(0.0001, next * 0.95), this.ctx.currentTime, 0.08);
     }
     if (next <= 0.02 && this.jetOn) {
       if (this.jetStop) window.clearTimeout(this.jetStop);
@@ -1703,80 +1714,118 @@ export class AudioEngine {
     }
   }
 
-  private startJet() {
-    if (this.jetOn || this.muted) return;
-    this.unlock();
-    if (!this.ctx || !this.sfx || !this.noise) return;
+  private armLanding() {
+    if (!this.ctx || this.landBuffer || this.landLoading) return;
+    const ctx = this.ctx;
+    this.landLoading = fetch("/sfx/landing-air.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.landBuffer = audio;
+        if (this.jetLevel > 0.02 && !this.jetOn) this.playLanding(audio);
+        return audio;
+      })
+      .catch(() => {
+        this.landLoading = null;
+        return null;
+      });
+  }
+
+  private playLanding(buffer: AudioBuffer) {
+    if (this.jetOn || this.muted || this.jetLevel <= 0.02 || !this.ctx || !this.sfx) return;
     this.jetOn = true;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.setValueAtTime(Math.max(0.0001, this.jetLevel * 0.95), now);
     gain.connect(this.sfx);
-    const sources: AudioScheduledSourceNode[] = [];
-    const roar = ctx.createBufferSource();
-    const hp = ctx.createBiquadFilter();
-    const bp = ctx.createBiquadFilter();
-    const roarGain = ctx.createGain();
-    roar.buffer = this.noise;
-    roar.loop = true;
-    hp.type = "highpass";
-    hp.frequency.value = 150;
-    bp.type = "bandpass";
-    bp.Q.value = 0.72;
-    bp.frequency.setValueAtTime(980, now);
-    bp.frequency.exponentialRampToValueAtTime(620, now + 1.5);
-    roarGain.gain.value = 0.74;
-    roar.connect(hp);
-    hp.connect(bp);
-    bp.connect(roarGain);
-    roarGain.connect(gain);
-    roar.start();
-    sources.push(roar);
-    const howl = ctx.createOscillator();
-    const howlGain = ctx.createGain();
-    howl.type = "sawtooth";
-    howl.frequency.setValueAtTime(142, now);
-    howl.frequency.exponentialRampToValueAtTime(92, now + 1.5);
-    howlGain.gain.value = 0.055;
-    const howlLp = ctx.createBiquadFilter();
-    howlLp.type = "lowpass";
-    howlLp.frequency.value = 360;
-    howl.connect(howlLp);
-    howlLp.connect(howlGain);
-    howlGain.connect(gain);
-    howl.start();
-    sources.push(howl);
-    const body = ctx.createOscillator();
-    const bodyGain = ctx.createGain();
-    body.type = "sine";
-    body.frequency.setValueAtTime(46, now);
-    body.frequency.exponentialRampToValueAtTime(34, now + 1.5);
-    bodyGain.gain.value = 0.52;
-    body.connect(bodyGain);
-    bodyGain.connect(gain);
-    body.start();
-    sources.push(body);
-    const sub = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    sub.type = "sine";
-    sub.frequency.setValueAtTime(28, now);
-    sub.frequency.exponentialRampToValueAtTime(22, now + 1.5);
-    subGain.gain.value = 0.36;
-    sub.connect(subGain);
-    subGain.connect(gain);
-    sub.start();
-    sources.push(sub);
-    const tear = ctx.createOscillator();
-    const tearDepth = ctx.createGain();
-    tear.frequency.value = 11;
-    tearDepth.gain.value = 70;
-    tear.connect(tearDepth);
-    tearDepth.connect(bp.frequency);
-    tear.start();
-    sources.push(tear);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    src.start();
     this.jetGain = gain;
-    this.jetSources = sources;
+    this.jetSources = [src];
+  }
+
+  private startJet() {
+    if (this.jetOn || this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.sfx) return;
+    if (this.landBuffer) {
+      this.playLanding(this.landBuffer);
+      return;
+    }
+    this.armLanding();
+  }
+
+  private landHit() {
+    if (!this.ctx || !this.sfx || !this.noise || this.muted) return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastImpact < 0.09) return;
+    this.lastImpact = t;
+    const ctx = this.ctx;
+    const bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(this.sfx);
+
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(58, t);
+    sub.frequency.exponentialRampToValueAtTime(24, t + 0.34);
+    sg.gain.setValueAtTime(0.0001, t);
+    sg.gain.exponentialRampToValueAtTime(1.15, t + 0.008);
+    sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    sub.connect(sg);
+    sg.connect(bus);
+    sub.start(t);
+    sub.stop(t + 0.44);
+
+    const body = ctx.createOscillator();
+    const bg = ctx.createGain();
+    body.type = "sine";
+    body.frequency.setValueAtTime(36, t);
+    body.frequency.exponentialRampToValueAtTime(18, t + 0.4);
+    bg.gain.setValueAtTime(0.0001, t);
+    bg.gain.exponentialRampToValueAtTime(0.78, t + 0.012);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+    body.connect(bg);
+    bg.connect(bus);
+    body.start(t);
+    body.stop(t + 0.5);
+
+    const air = ctx.createBufferSource();
+    const lp = ctx.createBiquadFilter();
+    const ng = ctx.createGain();
+    air.buffer = this.noise;
+    lp.type = "lowpass";
+    lp.Q.value = 0.5;
+    lp.frequency.setValueAtTime(180, t);
+    lp.frequency.exponentialRampToValueAtTime(42, t + 0.26);
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.92, t + 0.006);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    air.connect(lp);
+    lp.connect(ng);
+    ng.connect(bus);
+    air.start(t);
+    air.stop(t + 0.36);
+
+    const click = ctx.createBufferSource();
+    const bp = ctx.createBiquadFilter();
+    const cg = ctx.createGain();
+    click.buffer = this.noise;
+    bp.type = "lowpass";
+    bp.frequency.value = 320;
+    bp.Q.value = 0.35;
+    cg.gain.setValueAtTime(0.0001, t);
+    cg.gain.exponentialRampToValueAtTime(0.42, t + 0.002);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    click.connect(bp);
+    bp.connect(cg);
+    cg.connect(bus);
+    click.start(t);
+    click.stop(t + 0.07);
   }
 
   private stopJet() {
@@ -1979,6 +2028,97 @@ export class AudioEngine {
     this.noiseSweep(0.09, 0.2, 3400, 700, 1.1, "highpass");
   }
 
+  private armGold() {
+    if (!this.ctx || this.goldBuffer || this.goldLoading) return;
+    const ctx = this.ctx;
+    this.goldLoading = fetch("/sfx/gold-loot.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.goldBuffer = audio;
+        return audio;
+      })
+      .catch(() => {
+        this.goldLoading = null;
+        return null;
+      });
+  }
+
+  private goldLoot() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const ctx = this.ctx;
+    const start = (buffer: AudioBuffer) => {
+      if (!this.sfx) return;
+      if (this.goldSrc) {
+        try { this.goldSrc.stop(); } catch { /* already finished */ }
+        this.goldSrc = null;
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(this.sfx);
+      src.onended = () => {
+        if (this.goldSrc === src) this.goldSrc = null;
+      };
+      src.start();
+      this.goldSrc = src;
+    };
+    if (this.goldBuffer) {
+      start(this.goldBuffer);
+      return;
+    }
+    this.armGold();
+    void this.goldLoading?.then((audio) => {
+      if (audio) start(audio);
+    });
+  }
+
+  private armSonic() {
+    if (!this.ctx || this.sonicBuffer || this.sonicLoading) return;
+    const ctx = this.ctx;
+    this.sonicLoading = fetch("/sfx/sonic-boom.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.sonicBuffer = audio;
+        return audio;
+      })
+      .catch(() => null);
+  }
+
+  private sonicBoom() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const ctx = this.ctx;
+    const start = (buffer: AudioBuffer) => {
+      if (!this.sfx) return;
+      if (this.sonicSrc) {
+        try { this.sonicSrc.stop(); } catch { /* already finished */ }
+        this.sonicSrc = null;
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      gain.gain.value = 0.92;
+      src.connect(gain);
+      gain.connect(this.sfx);
+      src.onended = () => {
+        if (this.sonicSrc === src) this.sonicSrc = null;
+      };
+      src.start();
+      this.sonicSrc = src;
+    };
+    if (this.sonicBuffer) {
+      start(this.sonicBuffer);
+      return;
+    }
+    this.armSonic();
+    void this.sonicLoading?.then((audio) => {
+      if (audio) start(audio);
+    });
+  }
+
   play(type: string) {
     if (type === "hum") {
       this.startHum();
@@ -1986,6 +2126,10 @@ export class AudioEngine {
     }
     if (type === "hum-off") {
       this.releaseHum();
+      return;
+    }
+    if (type === "sonic-arm") {
+      this.armSonic();
       return;
     }
     if (!this.ctx || this.muted) return;
@@ -2004,12 +2148,15 @@ export class AudioEngine {
     else if (type === "zap") this.arc();
     else if (type === "ark-crack") this.arkCrack();
     else if (type === "scream") this.scream();
+    else if (type === "sonic") this.sonicBoom();
+    else if (type === "land-hit") this.landHit();
     else if (type === "boom" || type === "dead") this.explode(type === "dead");
     else if (type === "hole") this.hole();
     else if (type === "seal") this.seal();
     else if (type === "seal-shut") this.sealShut();
     else if (type === "gamma") this.gammaBurst();
     else if (type === "burn") this.burnOut();
+    else if (type === "gold-loot") this.goldLoot();
     else if (type === "gold" || type === "coins") this.goldChime();
     else if (type === "gem" || type === "shine") this.shine();
     else if (type === "he3" || type === "techno") this.techno();

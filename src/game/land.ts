@@ -1652,6 +1652,32 @@ export function takeLoot(land, id) {
 	if (p.kind === "crop-tree" || p.kind === "crop-bush") return -1;
 	return lootAmount(p.kind);
 }
+export function lootPoint(land, id) {
+	ensureProps(land);
+	const p = props.find((item) => item.id === id);
+	const { cols, rows } = metrics(land.zone || "pad");
+	if (!p) return { x: land.x, y: Math.max(0, land.y - 0.04) };
+	return { x: (p.c + p.cw / 2) / cols, y: (p.r + p.ch * 0.42) / rows };
+}
+export function landScreen(land, w, h, nx, ny) {
+	const { cols, rows } = metrics(land.zone || "pad");
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const charPx = 768 * CHAR;
+	const zoom = Math.min(2.15, Math.max(0.62, land.zoom || 1));
+	const scale = h * 0.078 / charPx * zoom;
+	const viewW = w / scale;
+	const viewH = h / scale;
+	const heroY = worldY(land, viewH, ah);
+	const focusY = (land.dropping ? land.y : heroY) * ah;
+	let camX = land.x * aw - viewW / 2;
+	let camY = focusY - viewH * 0.46;
+	if (land.zone === "side") camY -= viewH * 0.22;
+	if (land.zone === "vista") camY += viewH * 0.16;
+	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
+	camY = ah < viewH ? (ah - viewH) / 2 : Math.min(Math.max(0, ah - viewH), Math.max(0, camY));
+	return { x: (nx * aw - camX) * scale, y: (ny * ah - camY) * scale };
+}
 export function arkManaGift() {
 	return ARK_MANA;
 }
@@ -5948,7 +5974,10 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			const rush = land.rush;
 			const wasFly = land.gear === "fly";
 			land.gear = rush >= 2 ? "fly" : "walk";
-			if (!wasFly && land.gear === "fly") land.boom = .4;
+			if (!wasFly && land.gear === "fly") {
+				land.boom = .4;
+				hear(land, "sonic-arm");
+			}
 			if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
 			else land.flyTime = 0;
 			const wasSonic = !!land.sonic;
@@ -5956,7 +5985,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			if (land.sonic && !wasSonic) {
 				land.boom = Math.max(land.boom || 0, .55);
 				land.cone = 2.6;
-				hear(land, "boom");
+				hear(land, "sonic");
 			}
 			if (land.sonic) land.cone = Math.max(0, (land.cone || 0) - dt);
 			else land.cone = 0;
