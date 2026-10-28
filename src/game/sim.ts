@@ -38,6 +38,9 @@ export type Body = {
   accursed?: boolean;
   dawn?: number;
   ruins?: { id: string; at: number; need: number; forever?: boolean }[];
+  loot?: string[];
+  arkAt?: number;
+  arkPeace?: boolean;
   weather?: string;
   folkEra?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number }; bouts?: number; shown?: boolean };

@@ -14,6 +14,7 @@ export function freshLand() {
 		anim: 0,
 		rush: 0,
 		gear: "walk",
+		sonic: false,
 		dropping: false,
 		dropT: 0,
 		dropWait: false,
@@ -133,6 +134,8 @@ export function freshLand() {
 		duel: null as null | { on: boolean; kind: string; id: string; paused: boolean; used?: Record<string, number> },
 		duelPrompt: "" as string,
 		dojoAsked: false,
+		tradePrompt: "" as string,
+		tradeCd: 0,
 		tapLine: null as null | { id: string; say: string; t: number }
 	};
 }
@@ -881,6 +884,8 @@ export function clearLandMemory() {
 	propKey = "";
 	folkKey = "";
 	looted.clear();
+	arkWrath.clear();
+	arkPeace.clear();
 	climates.clear();
 	weatherCache.clear();
 	thawSheets.clear();
@@ -906,6 +911,8 @@ function holdWorld() {
 		gone,
 		folkHp,
 		looted,
+		arkWrath,
+		arkPeace,
 		angered,
 		shrineWrath,
 		props,
@@ -928,6 +935,8 @@ function blankWorld() {
 	gone = /* @__PURE__ */ new Set();
 	folkHp = /* @__PURE__ */ new Map();
 	looted = /* @__PURE__ */ new Set();
+	arkWrath = /* @__PURE__ */ new Map();
+	arkPeace = /* @__PURE__ */ new Set();
 	angered = /* @__PURE__ */ new Set();
 	shrineWrath = /* @__PURE__ */ new Set();
 	props = [];
@@ -950,6 +959,8 @@ function restoreWorld(snap) {
 	gone = snap.gone;
 	folkHp = snap.folkHp;
 	looted = snap.looted;
+	if (snap.arkWrath) arkWrath = snap.arkWrath;
+	if (snap.arkPeace) arkPeace = snap.arkPeace;
 	angered = snap.angered;
 	shrineWrath = snap.shrineWrath;
 	props = snap.props;
@@ -1216,7 +1227,10 @@ export function judgeStars(land, p) {
 }
 var gone = /* @__PURE__ */ new Set();
 var looted = /* @__PURE__ */ new Set();
-var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 140 };
+var arkWrath = /* @__PURE__ */ new Map();
+var arkPeace = /* @__PURE__ */ new Set();
+const ARK_MANA = 240;
+var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
 var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
 var folkHp = /* @__PURE__ */ new Map();
 var angered = /* @__PURE__ */ new Set();
@@ -1676,7 +1690,7 @@ export function lootNear(land) {
 	ensureProps(land);
 	const { cols, rows } = metrics(land.zone);
 	let best = null;
-	let bestD = 1.35;
+	let bestD = 1.7;
 	for (const p of props) {
 		if (!lootable(p.kind) || p.taken || (p.hp > 0 && p.hpNow <= 0)) continue;
 		const cx = (p.c + p.cw / 2) / cols;
@@ -1700,8 +1714,78 @@ export function takeLoot(land, id) {
 	if (!near || near.id !== id) return 0;
 	p.taken = true;
 	looted.add(saveKey(land, id));
+	if (p.kind === "ark" && land.place) {
+		arkWrath.set(land.place, land.year || 0);
+		arkPeace.delete(land.place);
+		propKey = "";
+	}
 	if (p.kind === "crop-tree" || p.kind === "crop-bush") return -1;
 	return lootAmount(p.kind);
+}
+export function arkManaGift() {
+	return ARK_MANA;
+}
+function refreshArk(land) {
+	if (!land?.place) return;
+	const at = arkWrath.get(land.place);
+	if (at == null) return;
+	if ((land.year || 0) - at < 100) return;
+	arkWrath.delete(land.place);
+	arkPeace.delete(land.place);
+	looted.delete(`${land.place}:ark:ark`);
+	propKey = "";
+}
+function arkHot(land) {
+	refreshArk(land);
+	return !!(land?.place && arkWrath.has(land.place) && !arkPeace.has(land.place));
+}
+export function arkRecord(place) {
+	if (!place || !arkWrath.has(place)) return null;
+	return { at: arkWrath.get(place) || 0, peace: arkPeace.has(place) };
+}
+export function pardonArk(place) {
+	if (place && arkWrath.has(place)) arkPeace.add(place);
+}
+export function lootSnapshot(place) {
+	const prefix = `${place}:`;
+	const out = [];
+	for (const key of looted) if (String(key).startsWith(prefix)) out.push(String(key).slice(prefix.length));
+	return out;
+}
+export function applyLoot(place, ids) {
+	if (!place) return;
+	const prefix = `${place}:`;
+	for (const key of [...looted]) if (String(key).startsWith(prefix)) looted.delete(key);
+	for (const id of ids || []) looted.add(prefix + id);
+	propKey = "";
+}
+export function applyArk(place, at, peace) {
+	if (!place) return;
+	arkWrath.delete(place);
+	arkPeace.delete(place);
+	if (at == null || Number.isNaN(Number(at))) return;
+	arkWrath.set(place, Number(at) || 0);
+	if (peace) arkPeace.add(place);
+}
+function isMonk(folk) {
+	if (!folk || folk.role === "god" || folk.hp <= 0) return false;
+	return folk.role === "monk" || String(folk.id).indexOf("monk") >= 0;
+}
+function offerTrade(land) {
+	if (!land || land.zone !== "lab" || land.tradePrompt || land.med > 0 || land.downed || land.dropping || land.veilPhase) return;
+	if ((land.tradeCd || 0) > 0) return;
+	const folk = folks.find((one) => one.id === "k-lab" && one.hp > 0);
+	if (!folk) return;
+	const { cols, rows } = metrics("lab");
+	const dist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (dist > 1.5) return;
+	land.tradePrompt = "offer";
+	folk.say = "Would you like to trade?";
+	folk.sayT = 2.8;
+	folk.sayCd = 4;
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
 }
 function propGone(p) {
 	return p.hp > 0 && p.hpNow <= 0;
@@ -1775,7 +1859,7 @@ function solid(land, x, y, flying) {
 	if (ch === "X" && !flying) return true;
 	const dead = deadIds();
 	for (const p of props) {
-		if (dead.has(p.id)) continue;
+		if (dead.has(p.id) || p.taken) continue;
 		if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") continue;
 		if (propBlocks(p, c, r)) return true;
 	}
@@ -2462,6 +2546,11 @@ function hurtProp(land, p, amount) {
 		judgeStars(land, p);
 	}
 }
+const ARK_GRUDGE = [
+	"The Ark is gone. Every monk on this world saw who took it.",
+	"Put the covenant back. We will not kneel to a thief.",
+	"One hundred years. That is how long we will hunt you."
+];
 const TITAN_GRUDGE = [
 	"You destroyed it. We will say that until the end of this world.",
 	"The sky-tree is gone, and you are the one who felled it.",
@@ -4526,6 +4615,15 @@ function stepFolks(land, dt) {
 		} else if (land.duelPrompt) land.duelPrompt = "";
 	}
 	ensureFolks(land);
+	refreshArk(land);
+	if ((land.tradeCd || 0) > 0) land.tradeCd = Math.max(0, land.tradeCd - dt);
+	if (land.zone === "lab" && land.tradePrompt) {
+		const keeper = folks.find((one) => one.id === "k-lab" && one.hp > 0);
+		const room = metrics("lab");
+		const away = !keeper || Math.hypot((land.x - keeper.x) * room.cols, (land.y - keeper.y) * room.rows) > 2.4;
+		if (away) land.tradePrompt = "";
+	}
+	offerTrade(land);
 	const mind = (land.kit === 2 || land.kit === 5) && !peopleSprite(land.kit, 0, "m");
 	const { cols, rows } = metrics(land.zone);
 	for (const folk of folks) {
@@ -4659,7 +4757,14 @@ function stepFolks(land, dt) {
 		}
 		if (String(folk.id).indexOf("grove-monk") === 0) {
 			const fallen = broken.has(`${land.place}:town:titan`);
-			if (!fallen) {
+			if (arkHot(land)) {
+				folk.pose = "stand";
+				folk.hostile = true;
+				folk.cast = folk.cast || "blue";
+				folk.wander = false;
+				if (!folk.ai || folk.ai === "still") folk.ai = "fight";
+				if (!folk.chat || folk.chat === TITAN_GRUDGE) folk.chat = ARK_GRUDGE;
+			} else if (!fallen) {
 				folk.pose = "kneel";
 				folk.hostile = false;
 				folk.ai = "";
@@ -4711,6 +4816,20 @@ function stepFolks(land, dt) {
 		const dy = land.y - folk.y;
 		const distTiles = Math.hypot(dx * cols, dy * rows) || 1e-4;
 		const dist = Math.hypot(dx, dy) || 1e-4;
+		const treeMonk = String(folk.id).indexOf("grove-monk") === 0 && broken.has(`${land.place}:town:titan`);
+		if (isMonk(folk) && folk.ai === "fight" && !arkHot(land) && !treeMonk) {
+			folk.ai = "";
+			folk.hostile = false;
+			if (folk.chat === ARK_GRUDGE) folk.chat = [];
+		}
+		if (!folk.ai && arkHot(land) && isMonk(folk) && distTiles < 16) {
+			folk.hostile = true;
+			folk.ai = "fight";
+			folk.pose = "stand";
+			folk.cast = folk.cast || "blue";
+			folk.wander = false;
+			if (!folk.chat || !folk.chat.length) folk.chat = ARK_GRUDGE;
+		}
 		if (!folk.ai && folk.role === "monk" && folk.pose !== "sleep" && folk.pose !== "sit") {
 			if (distTiles < 2.3 || (folk.pose === "kneel" && distTiles < 3.2)) {
 				folk.pose = "kneel";
@@ -5827,7 +5946,23 @@ function drawLoot(ctx, item, time) {
 		const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
 		const dh = h;
 		const dw = dh * aspect;
-		if (!taken) {
+		if (!taken && kind === "ark") {
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			const rad = Math.max(dw, dh) * 4.4;
+			const glow = ctx.createRadialGradient(x, y - dh * 0.5, rad * 0.015, x, y - dh * 0.44, rad);
+			glow.addColorStop(0, "rgba(255,250,236,0.28)");
+			glow.addColorStop(0.1, "rgba(255,232,170,0.16)");
+			glow.addColorStop(0.28, "rgba(236,186,72,0.08)");
+			glow.addColorStop(0.52, "rgba(214,156,48,0.035)");
+			glow.addColorStop(0.78, "rgba(180,120,32,0.01)");
+			glow.addColorStop(1, "rgba(180,120,32,0)");
+			ctx.fillStyle = glow;
+			ctx.beginPath();
+			ctx.arc(x, y - dh * 0.46, rad, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+		} else if (!taken) {
 			ctx.save();
 			ctx.globalCompositeOperation = "lighter";
 			const glow = ctx.createRadialGradient(x, y - dh * 0.45, TILE * 0.05, x, y - dh * 0.4, Math.max(dw, dh) * 0.72);
@@ -8477,7 +8612,7 @@ export function renderLand(ctx, w, h, land) {
 					}
 					return;
 				}
-				if (item.p.taken && String(item.p.kind).indexOf("crop-") === 0) return;
+				if (item.p.taken) return;
 				if (item.img) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 				else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);

@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyScars, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, nextSanctArt, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyLoot, applyScars, arkManaGift, arkRecord, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, lootNear, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -432,6 +432,11 @@ export function SolarXGame() {
   const medAskRef = useRef<null | "ask" | "count">(null);
   medAskRef.current = medAsk;
   const [duelAsk, setDuelAsk] = useState<null | string>(null);
+  const [tradeAsk, setTradeAsk] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const tradeAskRef = useRef(false);
+  tradeAskRef.current = tradeAsk;
+  const tradeHeld = useRef(false);
   const duelAskRef = useRef<null | string>(null);
   duelAskRef.current = duelAsk;
   const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
@@ -489,7 +494,7 @@ export function SolarXGame() {
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
-  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || mintOpen || logOpen || mixOpen || account !== null;
+  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || mintOpen || tradeOpen || logOpen || mixOpen || account !== null;
   const healRef = useRef<() => void>(() => {});
   const metaSnapRef = useRef(false);
   const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
@@ -832,6 +837,17 @@ export function SolarXGame() {
       const body = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === land.place);
       const snap = sealDojo(land);
       if (body && snap) body.dojo = snap;
+      if (body) {
+        body.loot = lootSnapshot(land.place);
+        const ark = arkRecord(land.place);
+        if (ark) {
+          body.arkAt = ark.at;
+          body.arkPeace = ark.peace;
+        } else {
+          delete body.arkAt;
+          delete body.arkPeace;
+        }
+      }
     }
     land.on = false;
     land.posing = false;
@@ -844,6 +860,10 @@ export function SolarXGame() {
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
+    setTradeAsk(false);
+    tradeAskRef.current = false;
+    setTradeOpen(false);
+    tradeHeld.current = false;
     setMedHide(false);
     setMedShade(0);
     pushBanner("", 0, false);
@@ -861,6 +881,10 @@ export function SolarXGame() {
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
+    setTradeAsk(false);
+    tradeAskRef.current = false;
+    setTradeOpen(false);
+    tradeHeld.current = false;
     wheelRef.current = false;
     setWheelOpen(false);
     joyRef.current = { ax: 0, ay: 0 };
@@ -908,7 +932,7 @@ export function SolarXGame() {
     setHint(text);
   }
 
-  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -927,6 +951,8 @@ export function SolarXGame() {
     landRef.current.prominence = sim.prominence || 0;
     adoptClimate(landRef.current, body.weather, body.folkEra);
     applyScars(body.name || "", body.ruins);
+    applyLoot(body.name || "", body.loot);
+    applyArk(body.name || "", body.arkAt, body.arkPeace);
     restoreDojo(body.name || "", body.dojo);
     landRef.current.year = sim.years;
     grantInnatePush(body.name || "", sim.years, Math.floor(body.life));
@@ -959,6 +985,19 @@ export function SolarXGame() {
     setMintOpen(false);
     if (mintHeld.current) {
       mintHeld.current = false;
+      setModeBoth("play");
+    }
+  }
+
+  function closeTrade() {
+    setTradeOpen(false);
+    setTradeAsk(false);
+    tradeAskRef.current = false;
+    const land = landRef.current;
+    land.tradePrompt = "";
+    land.tradeCd = 8;
+    if (tradeHeld.current) {
+      tradeHeld.current = false;
       setModeBoth("play");
     }
   }
@@ -1240,6 +1279,15 @@ export function SolarXGame() {
         body.ruins = planetScars(land.place);
         body.weather = land.weather || body.weather || "fair";
         body.folkEra = land.folkEra || body.folkEra || 0;
+        body.loot = lootSnapshot(land.place);
+        const ark = arkRecord(land.place);
+        if (ark) {
+          body.arkAt = ark.at;
+          body.arkPeace = ark.peace;
+        } else {
+          delete body.arkAt;
+          delete body.arkPeace;
+        }
         const snap = dojoSnapshot(land.place);
         if (snap) body.dojo = snap;
       }
@@ -1837,6 +1885,15 @@ export function SolarXGame() {
           }
           if (world) {
             world.ruins = planetScars(landNow.place);
+            world.loot = lootSnapshot(landNow.place);
+            const ark = arkRecord(landNow.place);
+            if (ark) {
+              world.arkAt = ark.at;
+              world.arkPeace = ark.peace;
+            } else {
+              delete world.arkAt;
+              delete world.arkPeace;
+            }
             const snap = dojoSnapshot(landNow.place);
             if (snap) world.dojo = snap;
           }
@@ -1845,6 +1902,11 @@ export function SolarXGame() {
             duelAskRef.current = prompt || null;
             setDuelAsk(prompt || null);
             if (prompt === "who") setDuelMeta(dojoChoices(landNow));
+          }
+          const trading = landNow.tradePrompt === "offer";
+          if (trading !== tradeAskRef.current) {
+            tradeAskRef.current = trading;
+            setTradeAsk(trading);
           }
           if (landNow.iceSealed) {
             landNow.iceSealed = false;
@@ -2210,7 +2272,7 @@ export function SolarXGame() {
         if (modeNow === "menu") {
           ctx.fillStyle = "#000";
           ctx.fillRect(0, 0, w, h);
-        } else if (landRef.current.on && modeNow !== "menu") {
+        } else if (landRef.current.on) {
           renderLand(ctx, w, h, landRef.current);
         } else if (modeNow === "paused") {
           if ((live.ascend || 0) > 0) live.ascend = Math.max(0, live.ascend - frameDt);
@@ -3140,8 +3202,15 @@ export function SolarXGame() {
                           }
                         } else if (sim && gained > 0) {
                           sim.gold += gained;
+                          if (found.kind === "ark") {
+                            sim.mana = (sim.mana || 0) + arkManaGift();
+                            ensureAudio().play("shine");
+                            showHint(`+${gained} gold and ${arkManaGift()} manna from the ${found.name}. The monks will not forget.`);
+                          } else {
+                            ensureAudio().play("shine");
+                            showHint(`+${gained} gold from the ${found.name}.`);
+                          }
                           ensureAudio().play("coins");
-                          showHint(`+${gained} gold from the ${found.name}.`);
                         }
                         lootIdRef.current = "";
                         setLootAsk(null);
@@ -3782,6 +3851,44 @@ export function SolarXGame() {
         </div>
       ) : null}
 
+      {tradeAsk && !tradeOpen ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-2xl leading-tight text-white">Would you like to trade?</h2>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => {
+                  landRef.current.tradePrompt = "";
+                  landRef.current.tradeCd = 8;
+                  tradeAskRef.current = false;
+                  setTradeAsk(false);
+                  tradeHeld.current = modeRef.current === "play";
+                  if (tradeHeld.current) setModeBoth("paused");
+                  setTradeOpen(true);
+                }}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => {
+                  landRef.current.tradePrompt = "";
+                  landRef.current.tradeCd = 8;
+                  tradeAskRef.current = false;
+                  setTradeAsk(false);
+                }}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {duelAsk ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
@@ -3839,6 +3946,20 @@ export function SolarXGame() {
             )}
           </div>
         </div>
+      ) : null}
+
+      {tradeOpen && simRef.current ? (
+        <TradeMana
+          sim={simRef.current}
+          place={landRef.current.place}
+          tick={nameTick}
+          onBought={() => {
+            ensureAudio().unlock();
+            ensureAudio().play("upgrade");
+            setNameTick((n) => n + 1);
+          }}
+          onClose={closeTrade}
+        />
       ) : null}
 
       <div className="med-shade pointer-events-none absolute inset-0 z-[90] bg-black" style={{ opacity: medShade }} />
@@ -3931,7 +4052,10 @@ export function SolarXGame() {
               clearLandMemory();
               restoreSanctGifts(next.sanctGifts);
               for (const body of next.bodies) {
-                if (body.kind === "planet" && body.name && body.dojo) restoreDojo(body.name, body.dojo);
+                if (body.kind !== "planet" || !body.name) continue;
+                if (body.dojo) restoreDojo(body.name, body.dojo);
+                applyLoot(body.name, body.loot);
+                applyArk(body.name, body.arkAt, body.arkPeace);
               }
               if (next.firstWorld) setFirstWorld(next.firstWorld);
               else if (next.land?.firstWorld) setFirstWorld(next.land.firstWorld);
@@ -3989,6 +4113,10 @@ export function SolarXGame() {
             evolveHeld.current = false;
             setMintOpen(false);
             mintHeld.current = false;
+            setTradeOpen(false);
+            tradeHeld.current = false;
+            setTradeAsk(false);
+            tradeAskRef.current = false;
             setLogOpen(false);
             logHeld.current = false;
             setGuideOpen(false);
@@ -5537,6 +5665,39 @@ function EvolveShop({
   );
 }
 
+function TradeMana({
+  sim,
+  place,
+  tick,
+  onBought,
+  onClose,
+}: {
+  sim: Sim;
+  place: string;
+  tick: number;
+  onBought: () => void;
+  onClose: () => void;
+}) {
+  const body = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === place && b.team === 0);
+  return (
+    <div className="side-sheet absolute inset-0 z-[82] flex items-end justify-center bg-black/55 p-3 pb-[max(1rem,env(safe-area-inset-bottom))]" data-tick={tick}>
+      <div className="w-full max-w-sm rounded-2xl bg-[#0c0d12]/95 p-5 ring-1 ring-[#e8c56a]/80">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">Trade</p>
+            <h2 className="font-display text-3xl leading-none text-white">{body?.name || "This world"}</h2>
+          </div>
+          <button type="button" className="min-h-11 px-2 text-sm text-white" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-white/80">Give this world manna. The next star ends the monks' hunt.</p>
+        {body ? <ConsciousnessOffer sim={sim} body={body} onBought={onBought} /> : <p className="mt-3 text-sm text-white">This world cannot take manna.</p>}
+      </div>
+    </div>
+  );
+}
+
 function ConsciousnessOffer({ sim, body, lit, onBought }: { sim: Sim; body: Body; lit?: boolean; onBought: () => void }) {
   const stars = Math.min(7, Math.max(0, Math.floor(body.life)));
   const cost = stars >= 7 ? 0 : starManaCost(stars);
@@ -5565,7 +5726,11 @@ function ConsciousnessOffer({ sim, body, lit, onBought }: { sim: Sim; body: Body
             disabled={mana + 1e-6 < cost}
             className="mt-2 rounded-full px-3 py-1.5 text-[11px] text-white ring-1 ring-white disabled:opacity-35"
             onClick={() => {
-              if (fillConsciousness(sim, body.id)) onBought();
+              if (fillConsciousness(sim, body.id)) {
+                pardonArk(body.name);
+                if (body.arkAt != null) body.arkPeace = true;
+                onBought();
+              }
             }}
           >
             Fill
