@@ -4656,13 +4656,13 @@ export function SolarXGame() {
               g.fillStyle = "#000";
               g.fillRect(0, 0, canvas.width, canvas.height);
             }
+            ensureAudio().fadeInScore();
           }}
           onSpeak={() => {
             if (spokeRef.current) return;
             spokeRef.current = true;
             setOne("arrive");
             setBorn(true);
-            ensureAudio().fadeInScore();
             say("I SEE A LIGHT…");
             handToStar(2000);
           }}
@@ -4673,15 +4673,16 @@ export function SolarXGame() {
           onDone={() => {
             if (!riteRef.current) return;
             ensureAudio().stopHum();
+            const starShown = (simRef.current?.veil ?? -1) >= 0;
             if (modeRef.current !== "play") ignite(true);
-            if (simRef.current && (simRef.current.veil ?? -1) >= 0) simRef.current.veil = -1;
+            if (starShown && simRef.current) simRef.current.veil = -1;
             setOpening(false);
             riteRef.current = false;
             setBorn(true);
             if (!spokeRef.current) {
               spokeRef.current = true;
               setOne("live");
-              ensureAudio().fadeInScore();
+              if (!starShown) ensureAudio().fadeInScore();
               say("I SEE A LIGHT…");
               handToStar(2000);
             }
