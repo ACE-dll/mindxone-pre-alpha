@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, portalAt, portalCells, propBlocks, propsFor, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
+import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
 import { hasArt, peopleById, peopleFor } from "./land-peoples";
 import { folkName, vantName } from "./land-names";
 
@@ -559,6 +559,9 @@ export function armLandArt() {
 		}
 	}
 }
+export const DROP_FALL = 0.575;
+export const DROP_HIT = 1.075;
+export const DROP_END = 3.575;
 export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false) {
 	armLandArt();
 	const next = freshLand();
@@ -802,6 +805,7 @@ export function clearLandMemory() {
 	dojos.clear();
 	sanctGifts.clear();
 	godGreeted = false;
+	resetArkWatch();
 }
 export function invadeGodLives(land) {
 	if (!land || !land.invadeGod || !land.war) return false;
@@ -838,7 +842,9 @@ function holdWorld() {
 		prints,
 		motes,
 		sandMark,
-		climates
+		climates,
+		arkOwed: arkWatchState().owed,
+		arkWatch: arkWatchState().place,
 	};
 }
 function blankWorld() {
@@ -893,6 +899,7 @@ function restoreWorld(snap) {
 	motes = snap.motes;
 	sandMark = snap.sandMark;
 	climates = snap.climates;
+	if ("arkOwed" in snap || "arkWatch" in snap) restoreArkWatch(!!snap.arkOwed, snap.arkWatch || "");
 }
 const LAND_CLIPS = [
 	{ zone: "town", kit: 0, place: "Earth", stars: 4, clock: 220, dur: 8.4, art: "ki", god: "ares", godArt: "push", title: "Ares", gender: "m" },
@@ -1647,6 +1654,7 @@ export function takeLoot(land, id) {
 	if (p.kind === "ark" && land.place) {
 		arkWrath.set(land.place, land.year || 0);
 		arkPeace.delete(land.place);
+		noteArkTheft();
 		propKey = "";
 	}
 	if (p.kind === "crop-tree" || p.kind === "crop-bush") return -1;
@@ -2153,7 +2161,7 @@ function shiftCrowd(spots, land) {
 		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 		return seed / 4294967296;
 	};
-	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard" || spot.camp === "vant" || spot.camp === "admire" || spot.camp === "watch";
+	const rooted = (spot) => spot.role === "god" || spot.role === "master" || spot.vow || spot.pose === "kneel" || spot.pose === "sleep" || String(spot.id).indexOf("god-monk") === 0 || String(spot.id).indexOf("ark-monk") === 0 || String(spot.id).indexOf("grove-monk") === 0 || String(spot.id).indexOf("dojo-") === 0 || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard" || spot.camp === "vant" || spot.camp === "admire" || spot.camp === "watch";
 	const cells = openCells(land);
 	if (cells.length) {
 		const used = /* @__PURE__ */ new Set();
@@ -2249,6 +2257,7 @@ function ensureFolks(land) {
 	const duelId = land.duel && land.duel.on ? land.duel.id || "" : "";
 	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}`;
 	if (folkKey === key) return;
+	if (land.zone === "ark" && land.place && !looted.has(`${land.place}:ark:ark`) && !broken.has(`${land.place}:ark:ark`)) armArkWatch(land.place);
 	folkKey = key;
 	bolts = [];
 	let spots = folkSpots(land.zone, night, land.door, land.place, land.kit);
@@ -5755,10 +5764,10 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	}
 	if (Math.hypot(ax, ay) <= .16 && (melee || energy || land.jab > 0 || land.firing > 0 || land.charging)) aimMark(land);
 	if (land.dropping) {
-		if (!land.dropWait && (land.dropT || 0) < 1.15) land.face = 0;
+		if (!land.dropWait && (land.dropT || 0) < DROP_FALL) land.face = 0;
 		if (!land.dropWait) {
 			land.dropT += dt;
-			if (land.dropT >= 4.15) land.dropping = false;
+			if (land.dropT >= DROP_END) land.dropping = false;
 		}
 	} else if (land.gear === "fly" && land.pose !== "hover") {
 		if (attack) {
@@ -6791,7 +6800,7 @@ function pickOnePose(state) {
 	};
 	if (state.dropping) {
 		const t = state.dropT || 0;
-		const img = t < 1.15 ? airPose : t < 1.65 ? hitPose : settlePose;
+		const img = t < DROP_FALL ? airPose : t < DROP_HIT ? hitPose : settlePose;
 		return {
 			img: img ?? drop,
 			flip: false,
@@ -7329,8 +7338,8 @@ function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
 	return [feetX + x, feetY + y];
 }
 function worldY(land, viewH, ah) {
-	if (!land.dropping || land.dropWait || (land.dropT || 0) >= 1.15) return land.y;
-	const fall = Math.min(1, land.dropT / 1.15);
+	if (!land.dropping || land.dropWait || (land.dropT || 0) >= DROP_FALL) return land.y;
+	const fall = Math.min(1, land.dropT / DROP_FALL);
 	const eased = fall * fall;
 	const span = viewH && ah ? (viewH * 0.3) / ah : 0.16;
 	const start = Math.max(0.012, land.y - span);
@@ -7382,7 +7391,7 @@ function stepMotes(land, dt) {
 		m.life -= dt;
 		if (m.life <= 0) motes.splice(i, 1);
 	}
-	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.15;
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < DROP_FALL;
 	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
 	if (!flying && !falling) return;
 	const mat = falling ? "stone" : footGround(land.zone, land.x, land.y, land.kit | 0);
@@ -7507,7 +7516,7 @@ function stepWake(land, dt) {
 		wake[i].life -= dt * (wake[i].sonic ? 1.05 : 2.6);
 		if (wake[i].life <= 0) wake.splice(i, 1);
 	}
-	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.15;
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < DROP_FALL;
 	const flying = land.gear === "fly" && land.pose !== "hover" && !land.dropping;
 	if (!flying && !falling) return;
 	const hereY = falling ? worldY(land) : land.y;
@@ -7568,7 +7577,7 @@ function drawWake(ctx, land, aw, ah, height) {
 	ctx.restore();
 }
 function drawSonicCone(ctx, land, aw, ah, height, viewH) {
-	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < 1.25;
+	const falling = land.dropping && !land.dropWait && (land.dropT || 0) < DROP_FALL + 0.1;
 	const left = falling ? Math.max(land.cone || 0, 1.6) : land.cone || 0;
 	if (left <= 0) return;
 	fxArt();
@@ -8154,7 +8163,7 @@ function propSize(p, img) {
 		return { dw, dh };
 	}
 	if (p.kind === "fence") return fitBox(aspect, TILE * 1.05, TILE * .9);
-	if (p.kind === "arch") return fitBox(aspect, p.cw * TILE, TILE * 5.4);
+	if (p.kind === "arch") return { dw: Math.max(TILE * 2, p.cw * TILE), dh: Math.max(TILE * 2, p.cw * TILE) / Math.max(.08, aspect) };
 	if (p.kind === "sign") return fitBox(aspect, TILE * .72, TILE * .95);
 	if (p.kind === "lamp") return fitBox(aspect, TILE * .75, TILE * 1.75);
 	if (p.kind === "bed" || p.kind === "couch" || p.kind === "table" || p.kind === "dresser" || p.kind === "shelf" || p.kind === "hearth" || p.kind === "console" || p.kind === "screen" || p.kind === "desk") {
@@ -8309,10 +8318,10 @@ function rubbleImg(kit, p) {
 function rubbleSize(p, img) {
 	const size = bitmapSize(img);
 	const aspect = size ? size[0] / Math.max(1, size[1]) : 1.4;
-	const wide = Math.max(TILE * 0.9, p.cw * TILE * (p.cw >= 3 ? 1.15 : 1.05));
+	const wide = p.kind === "arch" ? Math.max(TILE * 2, p.cw * TILE) : Math.max(TILE * 0.9, p.cw * TILE * (p.cw >= 3 ? 1.15 : 1.05));
 	let dw = wide;
 	let dh = dw / aspect;
-	const cap = p.kind === "station" || p.kind === "fuel" || p.kind === "hall" || p.kind === "arena" || p.kind === "lab" || p.kind === "house" ? TILE * 2.4 : p.kind === "arch" ? TILE * 2.6 : TILE * 1.7;
+	const cap = p.kind === "station" || p.kind === "fuel" || p.kind === "hall" || p.kind === "arena" || p.kind === "lab" || p.kind === "house" ? TILE * 2.4 : p.kind === "arch" ? Infinity : TILE * 1.7;
 	if (dh > cap) {
 		dh = cap;
 		dw = dh * aspect;
@@ -8818,8 +8827,8 @@ export function renderLand(ctx, w, h, land) {
 	ctx.save();
 	let shakeX = 0;
 	let shakeY = 0;
-	if (land.dropping && land.dropT >= 1.15 && land.dropT < 4.15) {
-		const t = land.dropT - 1.15;
+	if (land.dropping && land.dropT >= DROP_FALL && land.dropT < DROP_END) {
+		const t = land.dropT - DROP_FALL;
 		const mag = (1 - t / 3) * 8;
 		shakeX = Math.sin(t * 46) * mag;
 		shakeY = Math.cos(t * 33) * mag * .65;

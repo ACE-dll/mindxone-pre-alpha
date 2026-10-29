@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, TriangleAlert, Volume2, VolumeX } from "lucide-react";
 import { AudioEngine } from "./audio";
-import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId } from "./render";
+import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId, aimPoint } from "./render";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
   createSim,
@@ -501,7 +502,7 @@ export function SolarXGame() {
   const [medHide, setMedHide] = useState(false);
   const [medShade, setMedShade] = useState(0);
   const medShadeRef = useRef(0);
-  const veilRef = useRef({ on: false, t: 0, applied: false, hidUi: false });
+  const veilRef = useRef({ on: false, t: 0, applied: false, hidUi: false, land: false });
   const veilApply = useRef<null | (() => void)>(null);
   const washShown = useRef(0);
   const [wash, setWash] = useState(0);
@@ -937,9 +938,9 @@ export function SolarXGame() {
     pushBanner("", 0, false);
   }
 
-  function beginVeil(apply: () => void) {
+  function beginVeil(apply: () => void, land = false) {
     if (veilRef.current.on) return;
-    veilRef.current = { on: true, t: 0, applied: false, hidUi: true };
+    veilRef.current = { on: true, t: 0, applied: false, hidUi: true, land };
     veilApply.current = apply;
     washShown.current = 0;
     setWash(0);
@@ -970,7 +971,12 @@ export function SolarXGame() {
       showHint(`${body.name} has no life yet.`);
       return;
     }
-    beginVeil(() => landBody(body));
+    const sim = simRef.current;
+    if (sim) {
+      sim.selectedId = body.id;
+      setSelectedId(body.id);
+    }
+    beginVeil(() => landBody(body), true);
   }
 
   function pickDuel(pick: string) {
@@ -1398,6 +1404,11 @@ export function SolarXGame() {
     clone.sanctMed = land.sanctMed || 0;
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
+    const watch = arkWatchState();
+    if (watch.owed) clone.arkOwed = true;
+    else delete clone.arkOwed;
+    if (watch.place) clone.arkWatch = watch.place;
+    else delete clone.arkWatch;
     return JSON.stringify(clone);
   }
 
@@ -1438,6 +1449,7 @@ export function SolarXGame() {
     audio.setMuted(muted);
     if (!silent) audio.beginPlayScore();
     simRef.current = freshSim();
+    resetArkWatch();
     accRef.current = 0;
     landRef.current.art = "push";
     landRef.current.arts = ["push"];
@@ -1711,17 +1723,18 @@ export function SolarXGame() {
       if (veil.on) {
         veil.t += frameDt;
         const t = veil.t;
-        const rise = 0.9;
-        const fadeIn = 0.55;
+        const landDive = veil.land;
+        const rise = landDive ? 0.32 : 0.9;
+        const fadeIn = landDive ? 0.4 : 0.55;
         const hold = 1.16;
         const fadeOut = 0.85;
         const peak = rise + fadeIn;
         let nextWash = 0;
-        if (t < rise) nextWash = (t / rise) * 0.28;
+        if (t < rise) nextWash = landDive ? 0 : (t / rise) * 0.28;
         else if (t < peak) {
           const u = (t - rise) / fadeIn;
-          const s = u * u * (3 - 2 * u);
-          nextWash = 0.28 + s * 0.72;
+          const s = landDive ? u * u * u : u * u * (3 - 2 * u);
+          nextWash = landDive ? s : 0.28 + s * 0.72;
         } else if (t < peak + hold) nextWash = 1;
         else {
           const u = Math.min(1, (t - peak - hold) / fadeOut);
@@ -1900,10 +1913,10 @@ export function SolarXGame() {
             const aloft = onLand && !landNow.dropping && landNow.gear === "fly";
             audioNow.setFly(aloft ? landNow.sonic ? 1 : 0.55 : 0);
             audioNow.setPower(onLand && landNow.powering ? 0.35 + (landNow.energy || 0) * 0.65 : 0);
-            const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= 1.15 && landNow.dropT < 4.15;
+            const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= DROP_FALL && landNow.dropT < DROP_END;
             const quake = onLand && (landNow.quake || 0) > 0;
             const charging = onLand && !!landNow.powering;
-            const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < 1.15);
+            const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < DROP_FALL);
             if (inbound) audioNow.jet(landNow.dropWait ? 0.9 : 1);
             else {
               gaitRef.current.windAt = 0;
@@ -1915,7 +1928,7 @@ export function SolarXGame() {
             }
             if (!landNow.dropping) gaitRef.current.struck = 0;
             if (quake) audioNow.rumble(landNow.quake, shaking ? "land" : "quake");
-            else if (shaking) audioNow.rumble(1 - (landNow.dropT - 1.15) / 3, "land");
+            else if (shaking) audioNow.rumble(1 - (landNow.dropT - DROP_FALL) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
             else audioNow.rumble(0);
             if (landNow.arkReady) {
@@ -4499,6 +4512,7 @@ export function SolarXGame() {
               }
               if (next.firstWorld) setFirstWorld(next.firstWorld);
               else if (next.land?.firstWorld) setFirstWorld(next.land.firstWorld);
+              restoreArkWatch(!!next.arkOwed, next.arkWatch || "");
               const spot = next.land;
               if (spot?.on && spot.place) {
                 resumeLand(landRef.current, spot);
@@ -5413,9 +5427,9 @@ function TheOneMark({
     const canvas = board.current;
     if (!canvas) return;
     const imgs: Record<string, HTMLImageElement> = {};
-    for (const name of ["n", "open", "fist", "throw", "warp-open", "warp-fist", "release", "release-out", "absorb-tap", "rest", "seal-open", "seal-fist", "seal-end", "move-u", "move-d", "move-l", "move-r"]) {
+    for (const name of ["n", "open", "fist", "throw", "warp-open", "warp-fist", "release", "release-out", "absorb-tap", "rest", "seal-open", "seal-fist", "seal-end", "move-u", "move-d", "move-l", "move-r", "dive"]) {
       const img = new Image();
-      img.src = `/ui/one/${name}.png?v=17`;
+      img.src = name === "dive" ? "/ui/one/dive.png?v=dive1" : `/ui/one/${name}.png?v=17`;
       imgs[name] = img;
     }
     let raf = 0;
@@ -5433,6 +5447,8 @@ function TheOneMark({
     let wasWarp = false;
     let warpOpen = 0;
     let lift = 0;
+    let diveT = 0;
+    let wasClimb = false;
     const tick = (now: number) => {
       if (dead) return;
       raf = requestAnimationFrame(tick);
@@ -5512,8 +5528,13 @@ function TheOneMark({
       const joy = joyRef.current;
       const keys = keysRef.current;
       const climbing = departRef.current;
-      if (climbing) lift = Math.min(1, lift + dt / 0.85);
-      else lift = 0;
+      if (climbing) {
+        if (!wasClimb) diveT = 0;
+        diveT += dt;
+      } else diveT = 0;
+      wasClimb = climbing;
+      lift = 0;
+      const handing = climbing && diveT < 0.32;
       let mx = joy.ax;
       let my = joy.ay;
       if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
@@ -5536,8 +5557,8 @@ function TheOneMark({
       const collapsing = !!(live && live.rebirth === "hole");
       const name = collapsing
         ? "n"
-        : climbing
-        ? "move-u"
+        : handing
+        ? "rest"
         : posed
         ? posed
         : warping
@@ -5547,6 +5568,40 @@ function TheOneMark({
           : absorbPose
             ? grip < 0.7 ? "n" : grip < 1.45 ? "open" : "fist"
             : (releasing || closeLeft > 0) ? "release" : side > 0 ? "release-out" : moveName ? moveName : restRef.current ? "rest" : "n";
+      const diving = climbing && diveT >= 0.32 && imgs.dive?.complete && imgs.dive.naturalWidth;
+      if (diving) {
+        const dive = imgs.dive;
+        const u = Math.min(1, (diveT - 0.32) / 0.4);
+        const rush = u * u * u;
+        const aspect = dive.naturalWidth / Math.max(1, dive.naturalHeight);
+        const baseH = landscape ? Math.min(pw * 0.46, ph * 0.78) : pw * 0.96;
+        const scale = Math.max(0.04, 1 - rush * 0.96);
+        const cssHd = baseH * scale;
+        const cssWd = cssHd * aspect;
+        const homeX = charLeft + boxW * cssW * 0.5;
+        const homeY = charTop + boxH * cssH * 0.5;
+        const tx = aimPoint.on ? aimPoint.x : pw * 0.5;
+        const ty = aimPoint.on ? aimPoint.y : ph * 0.42;
+        const cx = homeX + (tx - homeX) * rush;
+        const cy = homeY + (ty - homeY) * rush;
+        const dprD = Math.min(2, window.devicePixelRatio || 1);
+        const dbw = Math.max(1, Math.round(cssWd * dprD));
+        const dbh = Math.max(1, Math.round(cssHd * dprD));
+        if (canvas.width !== dbw || canvas.height !== dbh) {
+          canvas.width = dbw;
+          canvas.height = dbh;
+        }
+        canvas.style.width = `${cssWd}px`;
+        canvas.style.height = `${cssHd}px`;
+        canvas.style.left = `${cx - cssWd / 2}px`;
+        canvas.style.top = `${cy - cssHd / 2}px`;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, dbw, dbh);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(dive, 0, 0, dbw, dbh);
+        return;
+      }
       const sprite = imgs[name]?.complete && imgs[name].naturalWidth ? imgs[name] : base;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, bw, bh);

@@ -1070,11 +1070,55 @@ function scaleProps(zone: Zone, list: PropDef[]): PropDef[] {
   }));
 }
 
+function roadUnder(zone: Zone, p: PropDef) {
+  const { cols, rows } = metrics(zone);
+  const rowsHere: number[] = [];
+  const top = Math.max(0, Math.floor(p.r));
+  const bot = Math.min(rows - 1, Math.ceil(p.r + p.ch) - 1);
+  for (let r = top; r <= bot; r++) rowsHere.push(r);
+  if (!rowsHere.length) rowsHere.push(Math.max(0, Math.min(rows - 1, Math.floor(p.r))));
+  for (const extra of [top - 1, bot + 1, top - 2, bot + 2]) {
+    if (extra >= 0 && extra < rows && !rowsHere.includes(extra)) rowsHere.push(extra);
+  }
+  let best: { c: number; cw: number; score: number } | null = null;
+  for (let i = 0; i < rowsHere.length; i++) {
+    const r = rowsHere[i];
+    let c = 0;
+    while (c < cols) {
+      if (groundAt(zone, c, r) !== "p") {
+        c++;
+        continue;
+      }
+      let end = c + 1;
+      while (end < cols && groundAt(zone, end, r) === "p") end++;
+      const cw = end - c;
+      const overlaps = p.c < end && p.c + p.cw > c;
+      const near = i < Math.max(1, bot - top + 1);
+      if (cw >= 2 && (overlaps || near || i > 0)) {
+        const score = (overlaps ? 200 : 0) + (near ? 40 : 0) + cw - Math.abs((c + cw / 2) - (p.c + p.cw / 2));
+        if (!best || score > best.score) best = { c, cw, score };
+      }
+      c = end;
+    }
+    if (best && best.score >= 200) break;
+  }
+  return best;
+}
+
+function seatArches(zone: Zone, list: PropDef[]) {
+  return list.map((p) => {
+    if (p.kind !== "arch") return p;
+    const road = roadUnder(zone, p);
+    if (!road) return p;
+    return { ...p, c: road.c, cw: road.cw };
+  });
+}
+
 export function propsFor(zone: Zone, kit = 0, door = 0) {
   const key = `${zone}:${kit | 0}:${door | 0}`;
   const hit = propCache.get(key);
   if (hit) return hit;
-  const list = scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp");
+  const list = seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"));
   const all = list.concat(streetLamps(zone, list, kit | 0));
   propCache.set(key, all);
   return all;
@@ -1616,7 +1660,36 @@ const GODS: GodDef[] = [
   { id: "lakshmi", title: "Lakshmi", art: "ki", gender: "f", line: "Fortune smiles. Thank you for your blessings." },
 ];
 
-/** Fifteen percent of worlds host one god. The first world always has theirs in the sanctuary. */
+let arkOwed = false;
+let arkWatch = "";
+
+/** The One stole an Ark. The next pyramid that still has one is watched. */
+export function noteArkTheft() {
+  arkOwed = true;
+  arkWatch = "";
+}
+
+export function arkWatchState() {
+  return { owed: arkOwed, place: arkWatch };
+}
+
+export function restoreArkWatch(owed: boolean, place?: string) {
+  arkOwed = !!owed;
+  arkWatch = place || "";
+}
+
+export function resetArkWatch() {
+  arkOwed = false;
+  arkWatch = "";
+}
+
+/** Lock the debt onto the pyramid The One is looking at, if it still holds an Ark. */
+export function armArkWatch(place: string) {
+  if (!arkOwed || !place) return false;
+  arkWatch = place;
+  arkOwed = false;
+  return true;
+}
 export function godVisit(place: string, zone: Zone, first = false): FolkSpot[] {
   const roll = mixHash((place || "world") + ":god");
   const forced = !!first && zone === "sanctuary";
@@ -1656,7 +1729,31 @@ export function godVisit(place: string, zone: Zone, first = false): FolkSpot[] {
       chat: [],
     }));
   }
-  return [deity, ...monks];
+  return standBeforeArch(home, [deity, ...monks]);
+}
+
+function standBeforeArch(zone: Zone, spots: FolkSpot[]) {
+  const arch = propsFor(zone, 0, 0).find((p) => p.kind === "arch");
+  const god = spots.find((spot) => spot.role === "god");
+  if (!arch || !god) return spots;
+  const { cols, rows } = metrics(zone);
+  const left = arch.c / cols;
+  const right = (arch.c + arch.cw) / cols;
+  const foot = (arch.r + arch.ch) / rows;
+  if (god.x < left - 0.02 || god.x > right + 0.02 || god.y > foot + 0.004) return spots;
+  const mid = (arch.c + arch.cw / 2) / cols;
+  god.x = mid;
+  god.y = (arch.r + arch.ch + 0.8) / rows;
+  god.face = 0;
+  const party = spots.filter((spot) => spot.id.startsWith("god-monk"));
+  party.forEach((spot, i) => {
+    const span = Math.min(arch.cw * 0.28, 1.7);
+    const along = party.length === 1 ? 0 : ((i / (party.length - 1)) - 0.5) * 2;
+    spot.x = mid + (along * span) / cols;
+    spot.y = god.y + 0.35 / rows;
+    spot.face = 0;
+  });
+  return spots;
 }
 
 /** The god who already lives here, if this world has one. Same roll as a visit. */
@@ -1715,6 +1812,12 @@ export function dressSpots(spots: FolkSpot[], stars: number, kit: number) {
     folk: "",
   };
   for (const spot of spots) {
+    if (spot.id.startsWith("ark-monk")) {
+      spot.era = era;
+      spot.role = "monk";
+      spot.cast = "blue";
+      continue;
+    }
     if (spot.role === "god" || spot.role === "master" || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-") || spot.id === "ark-thief" || spot.id === "ark-guard") continue;
     spot.era = era;
     if (spot.hostile) {
@@ -1819,7 +1922,7 @@ export function dressSpots(spots: FolkSpot[], stars: number, kit: number) {
     if (line) spot.chat = [...spot.chat, line];
   }
   for (const spot of spots) {
-    if (spot.beast || spot.role === "god" || spot.role === "master" || spot.role === "general" || spot.role === "greeter" || spot.role === "banker" || spot.hostile || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("dojo-") || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard") continue;
+    if (spot.beast || spot.role === "god" || spot.role === "master" || spot.role === "general" || spot.role === "greeter" || spot.role === "banker" || spot.hostile || spot.vow || spot.id.startsWith("god-monk") || spot.id.startsWith("ark-monk") || spot.id.startsWith("dojo-") || spot.id === "k-arena" || spot.id === "ark-thief" || spot.id === "ark-guard") continue;
     spot.chat = greetLines(spot.id, spot.role);
   }
   return spots;
@@ -2273,10 +2376,47 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     ];
   }
   if (zone === "ark") {
-    return [
+    const spots: FolkSpot[] = [
       at("ark", "ark-thief", 12, 13, 3, { wander: false, role: "folk", gender: "m", chat: ["It shall be mine!"] }),
-      at("ark", "ark-guard", 15, 7, 0, { wander: false, role: "monk", gender: "m", cast: "blue", chat: ["Hands off."] }),
     ];
+    const roll = mixHash((place || "world") + ":ark-god");
+    if (arkWatch === (place || "") || roll % 100 < 20) {
+      const resident = residentGod(place, false);
+      let i = (roll >>> 8) % GODS.length;
+      if (resident && GODS[i]?.id === resident.id) i = (i + 3) % GODS.length;
+      const god = GODS[i] ?? GODS[0];
+      const ark = propsFor("ark", 0, 0).find((p) => p.kind === "ark");
+      const { cols, rows } = metrics("ark");
+      const mid = ark ? (ark.c + ark.cw / 2) / cols : 11 / cols;
+      const front = ark ? (ark.r + ark.ch + 0.85) / rows : 10.5 / rows;
+      spots.push(at("ark", `god-${god.id}`, 10, 10, 0, {
+        role: "god",
+        god: god.id,
+        art: god.art,
+        title: god.title,
+        gender: god.gender,
+        wander: false,
+        scale: 1.08,
+        chat: [god.line, "The Ark stays. So do I."],
+        x: mid,
+        y: front,
+      }));
+      for (let n = 0; n < 2; n++) {
+        const side = n === 0 ? -1.55 : 1.55;
+        spots.push(at("ark", `ark-monk-${n}`, 8 + n * 4, 10, 0, {
+          role: "monk",
+          gender: n === 0 ? "m" : "f",
+          wander: false,
+          cast: "blue",
+          chat: ["We keep the Ark.", "The god stands with this world."],
+          x: mid + side / cols,
+          y: front + 0.35 / rows,
+        }));
+      }
+    } else {
+      spots.push(at("ark", "ark-guard", 15, 7, 0, { wander: false, role: "monk", gender: "m", cast: "blue", chat: ["Hands off."] }));
+    }
+    return spots;
   }
   return [];
 }
