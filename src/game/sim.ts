@@ -8831,6 +8831,23 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	tendHoles(sim, dt, events);
 	return events;
 }
+function playerSystemMass(sim) {
+	let total = sim.mass || 0;
+	const worlds = new Set();
+	for (const b of sim.bodies) {
+		if (b.dead || b.sinking || b.kind === "star") continue;
+		if (b.kind === "planet" && b.team === 0 && b.bound && b.locked && b.parent !== -4) {
+			total += b.mass || 0;
+			worlds.add(b.id);
+		} else if (b.kind === "sun" && b.team !== 1 && b.bound && b.locked && b.look !== 11) total += b.mass || 0;
+	}
+	for (const b of sim.bodies) {
+		if (b.dead || b.sinking || b.kind !== "asteroid" || b.team === 1) continue;
+		if (b.parent > 0 && worlds.has(b.parent)) total += b.mass || 0;
+		else if (b.locked && b.bound && b.parent < 0) total += b.mass || 0;
+	}
+	return total;
+}
 export function snapshotHud(sim) {
 	let best = null;
 	for (const b of sim.bodies) {
@@ -8840,6 +8857,7 @@ export function snapshotHud(sim) {
 	const meal = absorbTarget(sim);
 	const target = sim.bodies.find((b) => b.id === sim.releaseId);
 	const mass = massReadout(sim.mass);
+	const system = playerSystemMass(sim);
 	const focus = sim.bodies.find((b) => b.id === sim.selectedId && !b.dead);
 	const siege = sim.bodies.find((b) => !b.dead && b.kind === "siege" && b.team === 0);
 	let siegeLine = "";
@@ -8868,6 +8886,7 @@ export function snapshotHud(sim) {
 		siegeLine,
 		siegeFill,
 		mass: sim.mass,
+		systemMass: system,
 		massLayer: mass.layer,
 		massFill: mass.fill,
 		massWarn: mass.warn,

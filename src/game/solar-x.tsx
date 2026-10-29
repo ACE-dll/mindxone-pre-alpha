@@ -146,6 +146,7 @@ type Hud = {
   massFill: number;
   massWarn: boolean;
   massName: string;
+  systemMass: number;
   mindFill: number;
   mindStars: number;
   canWarp: boolean;
@@ -595,6 +596,7 @@ export function SolarXGame() {
     massFill: 42 / 80,
     massWarn: false,
     massName: "Brown Dwarf",
+    systemMass: 42,
     mindFill: 0,
     mindStars: 0,
     canWarp: false,
@@ -1459,6 +1461,7 @@ export function SolarXGame() {
       massFill: 42 / 80,
       massWarn: false,
       massName: "Brown Dwarf",
+      systemMass: 42,
       mindFill: 0,
       mindStars: 0,
       canWarp: false,
@@ -2464,6 +2467,7 @@ export function SolarXGame() {
           prev.massFill === snap.massFill &&
           prev.massWarn === snap.massWarn &&
           prev.massName === snap.massName &&
+          Math.abs(prev.systemMass - snap.systemMass) < 0.5 &&
           Math.abs(prev.mindFill - snap.mindFill) < 0.01 &&
           prev.mindStars === snap.mindStars &&
           prev.canWarp === snap.canWarp &&
@@ -2505,6 +2509,7 @@ export function SolarXGame() {
                 massFill: snap.massFill,
                 massWarn: snap.massWarn,
                 massName: snap.massName,
+                systemMass: snap.systemMass,
                 mindFill: snap.mindFill,
                 mindStars: snap.mindStars,
                 canWarp: snap.canWarp,
@@ -3444,6 +3449,7 @@ export function SolarXGame() {
                 }}
               />
             </div>
+            <p className="mt-1 text-[9px] leading-tight tracking-normal text-white/75" aria-label="Total solar system mass">{systemMassLabel(hud.systemMass)}</p>
             </>
             )}
             {landed || hud.mindStars > 0 ? (
@@ -6402,6 +6408,11 @@ function PlanetDossier({ sim, body }: { sim: Sim; body: Body; tick: number }) {
 function millionTons(mass: number) {
   const tons = (mass / 100) * 0.08 * 1.9885e18;
   return `${Math.round(tons).toLocaleString()} million tons`;
+}
+
+function systemMassLabel(mass: number) {
+  const tons = (mass / 100) * 0.08 * 1.9885e18;
+  return `${compactAmount(tons, 9)} million tons`;
 }
 
 function PauseStats({ sim }: { sim: Sim | null; tick: number }) {
