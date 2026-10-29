@@ -125,6 +125,7 @@ export type Sim = {
   lineTime: number;
   voiceSent: boolean;
   ascend: number;
+  veil?: number;
   years: number;
   raid: number;
   gold: number;
@@ -8828,6 +8829,10 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	sim.wormholes = sim.wormholes.filter((w) => w.life > 0);
 	applyMassForm(sim);
 	sim.enemySeen = Math.max(0, (sim.enemySeen || 0) - dt);
+	if (typeof sim.veil === "number" && sim.veil >= 0) {
+		sim.veil += dt;
+		if (sim.veil > 8) sim.veil = -1;
+	}
 	tendHoles(sim, dt, events);
 	return events;
 }

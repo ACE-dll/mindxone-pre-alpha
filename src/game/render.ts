@@ -734,6 +734,38 @@ export function renderFrame(
   }
   drawRadio(ctx, sim, project);
   flushTags(ctx);
+  veilBirth(ctx, sim, w, h, sx, sy, zoom);
+}
+
+function birthEase(t: number) {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+}
+
+function veilBirth(
+  ctx: CanvasRenderingContext2D,
+  sim: Sim,
+  w: number,
+  h: number,
+  sx: number,
+  sy: number,
+  zoom: number,
+) {
+  if (typeof sim.veil !== "number" || sim.veil < 0) return;
+  const starA = birthEase(sim.veil / 3.8);
+  const worldA = sim.veil < 2 ? 0 : birthEase((sim.veil - 2) / 3.8);
+  if (worldA >= 0.999) return;
+  ctx.save();
+  ctx.globalAlpha = 1 - worldA;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+  const extra = worldA >= 1 ? 0 : Math.max(0, (starA - worldA) / (1 - worldA));
+  if (extra <= 0.001) return;
+  ctx.save();
+  ctx.globalAlpha = extra;
+  drawStar(ctx, sim, sx, sy, zoom);
+  ctx.restore();
 }
 
 function drawRadio(

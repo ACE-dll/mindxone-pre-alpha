@@ -363,6 +363,7 @@ export function SolarXGame() {
   const threatHold = useRef(0);
   const modeRef = useRef<Mode>("menu");
   const riteRef = useRef(false);
+  const spokeRef = useRef(false);
   const medRef = useRef<HTMLVideoElement | null>(null);
   const filmRef = useRef<HTMLVideoElement | null>(null);
   const [opening, setOpening] = useState(false);
@@ -1534,6 +1535,7 @@ export function SolarXGame() {
     audio.stopHum();
     audio.hush();
     riteRef.current = true;
+    spokeRef.current = false;
     setOne("off");
     setBorn(false);
     setUiIn(false);
@@ -4646,7 +4648,23 @@ export function SolarXGame() {
           bang={filmRef.current}
           onIgnite={() => {
             if (modeRef.current !== "play") ignite(true);
+            if (simRef.current) simRef.current.veil = 0;
+            const canvas = canvasRef.current;
+            const g = canvas?.getContext("2d");
+            if (canvas && g) {
+              g.setTransform(1, 0, 0, 1, 0, 0);
+              g.fillStyle = "#000";
+              g.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          }}
+          onSpeak={() => {
+            if (spokeRef.current) return;
+            spokeRef.current = true;
             setOne("arrive");
+            setBorn(true);
+            ensureAudio().fadeInScore();
+            say("I SEE A LIGHT…");
+            handToStar(2000);
           }}
           onHum={() => ensureAudio().startHum()}
           onRelease={() => ensureAudio().releaseHum()}
@@ -4656,13 +4674,17 @@ export function SolarXGame() {
             if (!riteRef.current) return;
             ensureAudio().stopHum();
             if (modeRef.current !== "play") ignite(true);
+            if (simRef.current && (simRef.current.veil ?? -1) >= 0) simRef.current.veil = -1;
             setOpening(false);
-            ensureAudio().fadeInScore();
             riteRef.current = false;
             setBorn(true);
-            setOne("live");
-            say("I SEE A LIGHT…");
-            handToStar(2000);
+            if (!spokeRef.current) {
+              spokeRef.current = true;
+              setOne("live");
+              ensureAudio().fadeInScore();
+              say("I SEE A LIGHT…");
+              handToStar(2000);
+            }
           }}
         />
       ) : null}
@@ -4743,6 +4765,7 @@ function Opening({
   med,
   bang,
   onIgnite,
+  onSpeak,
   onDone,
   onHum,
   onRelease,
@@ -4752,6 +4775,7 @@ function Opening({
   med: HTMLVideoElement | null;
   bang: HTMLVideoElement | null;
   onIgnite: () => void;
+  onSpeak: () => void;
   onDone: () => void;
   onHum: () => void;
   onRelease: () => void;
@@ -4762,8 +4786,8 @@ function Opening({
   const board = useRef<HTMLCanvasElement>(null);
   const scratch = useRef<HTMLCanvasElement | null>(null);
   const halt = useRef(false);
-  const bag = useRef({ onIgnite, onDone, onHum, onRelease, onQuiet, loud });
-  bag.current = { onIgnite, onDone, onHum, onRelease, onQuiet, loud };
+  const bag = useRef({ onIgnite, onSpeak, onDone, onHum, onRelease, onQuiet, loud });
+  bag.current = { onIgnite, onSpeak, onDone, onHum, onRelease, onQuiet, loud };
   useEffect(() => {
     const clip = med;
     const burst = bang;
@@ -4771,13 +4795,14 @@ function Opening({
     const key = scratch.current;
     let raf = 0;
     let closed = false;
-    let phase: "veil" | "in" | "med" | "hold" | "ring" | "dip" | "gap" | "bang" | "dark" | "words" | "dawn" = "veil";
+    let phase: "veil" | "in" | "med" | "hold" | "ring" | "dip" | "gap" | "bang" | "dark" | "quote" | "words" | "dawn" = "veil";
     let phaseAt = performance.now();
     let keyed = false;
     let lastStamp = -1;
     let head = { x: 0.5, y: 0.3 };
     let hummed = false;
     let lit = false;
+    let spoke = false;
     const enter = (next: typeof phase) => {
       phase = next;
       phaseAt = performance.now();
@@ -4868,9 +4893,24 @@ function Opening({
       const u = Math.max(0, Math.min(1, t));
       return u * u * (3 - 2 * u);
     };
+    const quote = "And as all things have been & arose from one by the mediation of one: so all things have their birth from this one thing by adaptation.";
+    const wrapQuote = (ctx: CanvasRenderingContext2D, maxW: number) => {
+      const words = quote.split(" ");
+      const lines: string[] = [];
+      let line = "";
+      for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(next).width > maxW) {
+          lines.push(line);
+          line = word;
+        } else line = next;
+      }
+      if (line) lines.push(line);
+      return lines;
+    };
     const lines = [
-      { text: "What happened?", type: 1.45, hold: 2.95, out: 0.42 },
-      { text: "What am I?", type: 1.15, hold: 3.05, out: 0.42 },
+      { text: "WHAT HAPPENED?", type: 1.45, hold: 2.95, out: 0.42 },
+      { text: "WHAT AM I?", type: 1.15, hold: 3.05, out: 0.42 },
     ];
     const wordAt = (t: number) => {
       let cursor = 0;
@@ -5032,7 +5072,36 @@ function Opening({
                 burst.volume = 0;
                 burst.pause();
               }
-              enter("dark");
+              enter("quote");
+            }
+          } else if (phase === "quote") {
+            const fadeIn = 1.6;
+            const hold = 6;
+            const fadeOut = 1.3;
+            let alpha = 1;
+            if (local < fadeIn) alpha = smooth(local / fadeIn);
+            else if (local > fadeIn + hold) alpha = 1 - smooth((local - fadeIn - hold) / fadeOut);
+            if (local >= fadeIn + hold + fadeOut) enter("words");
+            else if (alpha > 0.01) {
+              const size = Math.max(18, Math.min(28, rect.width * 0.05));
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = "rgba(244, 236, 214, 0.96)";
+              ctx.font = `italic 460 ${size}px Fraunces, "Iowan Old Style", Palatino, Georgia, serif`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              const lines = wrapQuote(ctx, Math.min(rect.width * 0.8, 620));
+              const lead = size * 1.48;
+              const block = lines.length * lead + size * 1.35;
+              let y = rect.height / 2 - block / 2 + lead / 2;
+              for (const line of lines) {
+                ctx.fillText(line, rect.width / 2, y);
+                y += lead;
+              }
+              ctx.font = `italic 460 ${Math.max(13, size * 0.62)}px Fraunces, Palatino, Georgia, serif`;
+              ctx.fillStyle = "rgba(232, 197, 106, 0.92)";
+              ctx.fillText("— Hermes", rect.width / 2, y + size * 0.45);
+              ctx.restore();
             }
           } else if (phase === "dark") {
             if (local >= 2) enter("words");
@@ -5040,14 +5109,16 @@ function Opening({
             const word = wordAt(local);
             if (word.done) enter("dawn");
             else if (word.shown && word.alpha > 0) {
-              const size = 14;
+              const size = 15;
               ctx.save();
               ctx.globalAlpha = Math.max(0, word.alpha);
-              ctx.fillStyle = "rgba(255,246,228,1)";
-              ctx.font = `400 ${size}px Outfit, system-ui, sans-serif`;
+              ctx.fillStyle = "#e8c56a";
+              ctx.font = `500 ${size}px Outfit, system-ui, sans-serif`;
+              ctx.letterSpacing = "0.22em";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.fillText(word.shown, rect.width / 2, rect.height / 2);
+              ctx.letterSpacing = "0px";
               ctx.restore();
             }
           } else {
@@ -5055,8 +5126,13 @@ function Opening({
               lit = true;
               bag.current.onIgnite();
             }
-            root.style.opacity = String(1 - smooth(local / 2.7));
-            if (local >= 2.7) finish();
+            root.style.opacity = "0";
+            root.style.pointerEvents = "none";
+            if (!spoke && local >= 2) {
+              spoke = true;
+              bag.current.onSpeak();
+            }
+            if (local >= 5.8) finish();
           }
         }
       }
@@ -5493,8 +5569,8 @@ function TheOneMark({
       aria-hidden
       className="one-mark pointer-events-none absolute z-[18]"
       style={{
-        transform: here ? "translateX(0)" : "translateX(-120%)",
-        transition: arrive ? "transform 2.7s cubic-bezier(0.45, 0.05, 0.2, 1)" : "none",
+        opacity: here ? 1 : 0,
+        transition: arrive ? "opacity 3.8s ease" : "none",
       }}
     />
   );

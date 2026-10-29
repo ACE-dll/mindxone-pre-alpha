@@ -2111,7 +2111,8 @@ export class AudioEngine {
       const src = ctx.createBufferSource();
       const gain = ctx.createGain();
       src.buffer = buffer;
-      gain.gain.value = 0.5;
+      src.playbackRate.value = 0.86;
+      gain.gain.value = 0.35;
       src.connect(gain);
       gain.connect(this.sfx);
       src.onended = () => {
