@@ -1724,8 +1724,10 @@ export function SolarXGame() {
         veil.t += frameDt;
         const t = veil.t;
         const landDive = veil.land;
-        const rise = landDive ? 0.32 : 0.9;
-        const fadeIn = landDive ? 0.4 : 0.55;
+        const hand = 0.32;
+        const flight = 1.9;
+        const rise = landDive ? hand + flight - 0.45 : 0.9;
+        const fadeIn = landDive ? 0.45 : 0.55;
         const hold = 1.16;
         const fadeOut = 0.85;
         const peak = rise + fadeIn;
@@ -5571,12 +5573,23 @@ function TheOneMark({
       const diving = climbing && diveT >= 0.32 && imgs.dive?.complete && imgs.dive.naturalWidth;
       if (diving) {
         const dive = imgs.dive;
-        const u = Math.min(1, (diveT - 0.32) / 0.4);
-        const rush = u * u * u;
+        const elapsed = diveT - 0.32;
+        const burst = 0.4;
+        const extra = 1.5;
         const aspect = dive.naturalWidth / Math.max(1, dive.naturalHeight);
         const baseH = landscape ? Math.min(pw * 0.46, ph * 0.78) : pw * 0.96;
-        const scale = Math.max(0.04, 1 - rush * 0.96);
-        const cssHd = baseH * scale;
+        let rush = 1;
+        let scale = 0.04;
+        if (elapsed <= burst) {
+          const u = elapsed / burst;
+          rush = u * u * u;
+          scale = Math.max(0.04, 1 - rush * 0.96);
+        } else {
+          const e = Math.min(1, (elapsed - burst) / extra);
+          rush = 1;
+          scale = 0.04 + (0.008 - 0.04) * e;
+        }
+        const cssHd = Math.max(1, baseH * scale);
         const cssWd = cssHd * aspect;
         const homeX = charLeft + boxW * cssW * 0.5;
         const homeY = charTop + boxH * cssH * 0.5;
@@ -5760,7 +5773,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>The tall bar is mass. A brown dwarf is cold and slow. It climbs through yellow, white, and brilliant, then toward a singularity. Empty mass burns the star out. A full bar collapses it.</p>
             <p>The thin rainbow bar is consciousness: the stars of every world still loyal to you, out of 42. Higher consciousness draws stronger enemies and stronger help.</p>
             <p>Pause opens the star menu. From there you save, load, create a planet, turn the camera, and read what you hold.</p>
-            <p>Evolve, on your star, buys Hull, Gravity well, Drive, Flare coil, and Appetite. Hull soaks damage. Gravity reaches farther. Drive moves faster. Appetite gets more mass from what you swallow. Flare coil is dark.</p>
+            <p>Evolve, on your star, buys Hull, Gravity well, Drive, and Appetite. Hull soaks damage. Gravity reaches farther. Drive moves faster. Appetite gets more mass from what you swallow.</p>
             <p>Black Hole needs a Brilliant Star or hotter. It asks first. Yes turns the star into a black hole. The system is squeezed in and destroyed, then The One wakes on a new brown dwarf. Gold, diamonds, helium-3, and manna stay.</p>
             <p>At 90% of a singularity the Black Hole button becomes a gamma ray burst. It clears the sky. Your gold, diamonds, helium-3, and manna stay, and The One wakes on a new brown dwarf.</p>
             <p>Warp jumps to another part of the universe once it is charged. Black holes pull and do not give mass back. A hot enough star can climb out. Stand on the warning and close the hole.</p>
@@ -6158,9 +6171,10 @@ function EvolveShop({
     setPulse({ name: label, n: performance.now() });
     onBought(label);
   }
-  const rows = (list: { name: string; blurb: string }[], track: "star" | "world" | "ship", bag: number[]) =>
+  const rows = (list: { name: string; blurb: string; slot?: number }[], track: "star" | "world" | "ship", bag: number[]) =>
     list.map((item, index) => {
-      const rank = bag[index] ?? 0;
+      const slot = item.slot ?? index;
+      const rank = bag[slot] ?? 0;
       const cost = quoteUpgrade(track, rank, index);
       const maxed = rank >= 5;
       const lit = pulse?.name === item.name;
@@ -6179,7 +6193,7 @@ function EvolveShop({
             disabled={maxed || !canAfford(sim, cost)}
             className="shrink-0 rounded-full px-3 py-1.5 text-[11px] text-white ring-1 ring-white disabled:opacity-35"
             onClick={() => {
-              if (buyUpgrade(sim, body.id, track, index)) bought(item.name);
+              if (buyUpgrade(sim, body.id, track, slot)) bought(item.name);
             }}
           >
             Buy

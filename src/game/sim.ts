@@ -5452,11 +5452,10 @@ export function setAffinity(sim, id, affinity) {
 	return true;
 }
 export const STAR_UPS = [
-	{ name: "Hull", blurb: "The star soaks more damage." },
-	{ name: "Gravity well", blurb: "The capture field reaches farther." },
-	{ name: "Drive", blurb: "The star moves faster." },
-	{ name: "Flare coil", blurb: "Dark. The star no longer flares." },
-	{ name: "Appetite", blurb: "Swallowed bodies add more mass." }
+	{ name: "Hull", blurb: "The star soaks more damage.", slot: 0 },
+	{ name: "Gravity well", blurb: "The capture field reaches farther.", slot: 1 },
+	{ name: "Drive", blurb: "The star moves faster.", slot: 2 },
+	{ name: "Appetite", blurb: "Swallowed bodies add more mass.", slot: 4 }
 ];
 export const WORLD_UPS = [
 	{ name: "Growth", blurb: "This world levels faster." },
@@ -5555,7 +5554,7 @@ export function fillConsciousness(sim, id) {
 export function buyUpgrade(sim, id, track, index) {
 	const body = sim.bodies.find((b) => b.id === id && !b.dead);
 	if (!body || index < 0 || index > 4) return false;
-	if (track === "star" && body.kind !== "star") return false;
+	if (track === "star" && (body.kind !== "star" || index === 3)) return false;
 	if (track !== "star" && (body.kind !== "planet" || body.team !== 0)) return false;
 	const bag = track === "ship" ? body.fleet : body.ranks;
 	const rank = bag[index] ?? 0;
