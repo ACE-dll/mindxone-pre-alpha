@@ -820,6 +820,7 @@ export function clearLandMemory() {
 	gone.clear();
 	folkHp.clear();
 	fruitLeft.clear();
+	basketStrikes.clear();
 	props = [];
 	folks = [];
 	bolts = [];
@@ -858,6 +859,7 @@ function holdWorld() {
 		gone,
 		folkHp,
 		fruitLeft,
+		basketStrikes,
 		looted,
 		arkWrath,
 		arkPeace,
@@ -888,6 +890,7 @@ function blankWorld() {
 	gone = /* @__PURE__ */ new Set();
 	folkHp = /* @__PURE__ */ new Map();
 	fruitLeft = /* @__PURE__ */ new Map();
+	basketStrikes = /* @__PURE__ */ new Map();
 	looted = /* @__PURE__ */ new Set();
 	arkWrath = /* @__PURE__ */ new Map();
 	arkPeace = /* @__PURE__ */ new Set();
@@ -916,6 +919,7 @@ function restoreWorld(snap) {
 	gone = snap.gone;
 	folkHp = snap.folkHp;
 	if (snap.fruitLeft) fruitLeft = snap.fruitLeft;
+	if (snap.basketStrikes) basketStrikes = snap.basketStrikes;
 	looted = snap.looted;
 	if (snap.arkWrath) arkWrath = snap.arkWrath;
 	if (snap.arkPeace) arkPeace = snap.arkPeace;
@@ -1207,6 +1211,7 @@ var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
 var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
 var folkHp = /* @__PURE__ */ new Map();
 var fruitLeft = /* @__PURE__ */ new Map();
+var basketStrikes = /* @__PURE__ */ new Map();
 var angered = /* @__PURE__ */ new Set();
 var shrineWrath = /* @__PURE__ */ new Set();
 var pics = /* @__PURE__ */ new Map();
@@ -1707,7 +1712,7 @@ function basketNear(land) {
 	let best = null;
 	let bestD = 1.65;
 	for (const folk of folks) {
-		if (folk.camp !== "admire" || folk.hp <= 0 || (folk.fruit ?? 3) <= 0) continue;
+		if (folk.camp !== "admire" || folk.hp <= 0 || (folk.fruit ?? 3) <= 0 || (folk.strikes || 0) >= 2) continue;
 		const d = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
 		if (d < bestD) {
 			bestD = d;
@@ -2465,6 +2470,7 @@ function ensureFolks(land) {
 		if (folk.camp === "admire") {
 			const key = `${land.place}:${folk.id}`;
 			folk.fruit = fruitLeft.has(key) ? fruitLeft.get(key) : 3;
+			folk.strikes = basketStrikes.get(key) || 0;
 			folk.met = false;
 		}
 		return folk;
@@ -2502,6 +2508,22 @@ function hurtFolk(folk, land, amount) {
 	folk.num = amount;
 	folk.numT = .7;
 	folk.sayT = 0;
+	if (folk.camp === "admire" && land.swing < 4000) {
+		const key = `${land.place}:${folk.id}`;
+		const n = (basketStrikes.get(key) || 0) + 1;
+		basketStrikes.set(key, n);
+		folk.strikes = n;
+		if (n >= 2 && folk.hp <= 0) {
+			folk.hp = 1;
+			folkHp.set(key, 1);
+		}
+		if (n === 2) {
+			folk.say = "You hurt me. I am leaving.";
+			folk.sayT = 2.4;
+			folk.sayCd = 4;
+			folk.ai = "flee";
+		}
+	}
 	if (!(folk.camp === "vant" && !folk.boss)) folkHp.set(`${land.place}:${folk.id}`, folk.hp);
 	if (folk.role === "god" && !(land.swing >= 4000) && folk.camp !== "siege") angered.add(`${land.place}:${folk.id}`);
 	if (land.fireBeam && folk.hp > 0) igniteFolk(folk, Math.max(3, Math.round((amount || 8) * .4)));
@@ -2526,6 +2548,10 @@ function hurtFolk(folk, land, amount) {
 		if (land.mark === folk.id) land.mark = "";
 		if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
+		return;
+	}
+	if (folk.camp === "admire" && (folk.strikes || 0) >= 2) {
+		folk.ai = "flee";
 		return;
 	}
 	if (folk.role === "master" && !official && !(land.swing >= 4000)) {
@@ -4873,6 +4899,22 @@ function stepAdmire(folk, land, dt, cols, rows) {
 			folk.say = WATCH_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % WATCH_LINES.length];
 			folk.sayT = 2.6;
 			folk.sayCd = 4.2;
+		}
+		return;
+	}
+	const strikes = folk.strikes || basketStrikes.get(`${land.place}:${folk.id}`) || 0;
+	if (strikes >= 2) {
+		const key = `${land.place}:${folk.id}`;
+		const dx = folk.x - land.x;
+		const dy = folk.y - land.y;
+		const n = Math.hypot(dx, dy) || 1e-4;
+		const moved = moveFolk(folk, land, dx / n, dy / n, 4.6, dt, cols, rows);
+		if (!moved) fleeOff(folk, dt, cols, rows);
+		if (folk.hp <= 0 || folk.x < -0.02 || folk.x > 1.02 || folk.y < -0.02 || folk.y > 1.02) {
+			folk.hp = 0;
+			gone.add(key);
+			folkHp.set(key, 0);
+			if (land.mark === folk.id) land.mark = "";
 		}
 		return;
 	}
@@ -7543,10 +7585,17 @@ function gaitFrame(sprite, folk) {
 	if (!sprite || !folk.gait || folk.ride || folk.pose === "sit" || folk.pose === "sleep") return sprite;
 	return strideOf(sprite, folk.step * 6 | 0);
 }
+var castShade = 0;
 function paint(ctx, img, x, y, height, flip, flash = false) {
 	const size = bitmapSize(img);
 	if (!size) return 0;
 	const w = height * (size[0] / size[1]);
+	const dim = castShade > 0.05 && !flash;
+	if (dim) {
+		ctx.save();
+		ctx.filter = `brightness(${(1 - Math.min(0.62, castShade * 0.58)).toFixed(3)})`;
+	}
+	let drawn = 0;
 	if (flash && typeof document !== "undefined") {
 		if (!flashCanvas) flashCanvas = document.createElement("canvas");
 		const pw = Math.max(1, Math.ceil(w));
@@ -7570,21 +7619,24 @@ function paint(ctx, img, x, y, height, flip, flash = false) {
 			g.fillRect(0, 0, pw, ph);
 			g.globalCompositeOperation = "source-over";
 			ctx.drawImage(flashCanvas, x - w / 2, y - height, w, height);
-			return w;
+			drawn = w;
 		}
 	}
-	if (!flip) {
+	if (!drawn && !flip) {
 		if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(img, x - w / 2, y - height, w, height);
-		return w;
+		drawn = w;
+	} else if (!drawn) {
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.scale(-1, 1);
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(img, -w / 2, -height, w, height);
+		ctx.restore();
+		drawn = w;
 	}
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.scale(-1, 1);
-	ctx.imageSmoothingEnabled = false;
-	ctx.drawImage(img, -w / 2, -height, w, height);
-	ctx.restore();
-	return w;
+	if (dim) ctx.restore();
+	return drawn;
 }
 var inkMemo = new WeakMap();
 function inkBlack(img) {
@@ -7806,7 +7858,7 @@ function syncPods(land, dt) {
 			jet = 1;
 			if (!pod.sonic && age >= POD_FALL * 0.62) {
 				pod.sonic = true;
-				hear(land, "sonic");
+				hear(land, "sonic-pod");
 			}
 		} else if (!pod.hit) {
 			pod.hit = true;
@@ -9420,20 +9472,79 @@ function snowCap(ctx, item) {
 	const dh = Math.min(item.dh * 0.22, dw * (img.naturalHeight / Math.max(1, img.naturalWidth)));
 	ctx.drawImage(img, item.cx - dw / 2, item.foot - item.dh - dh * 0.08, dw, dh);
 }
+function spireShade(tc, tr) {
+	let best = 0;
+	for (let i = 0; i < props.length; i++) {
+		const p = props[i];
+		if (p.kind !== "spire" || !(p.hpNow > 0)) continue;
+		const fx = p.c + p.cw / 2;
+		const fy = p.r + (p.kind === "spire" ? 0.68 : p.ch);
+		const sx = fx + 0.85;
+		const sy = fy + 1.15;
+		const dx = tc - sx;
+		const dy = tr - sy;
+		const along = dx * 0.62 + dy * 0.78;
+		const across = dx * 0.78 - dy * 0.62;
+		const n = along * along / (1.85 * 1.85) + across * across / (0.62 * 0.62);
+		if (n < 1) best = Math.max(best, 1 - n);
+	}
+	return best;
+}
+function drawSpireShadows(ctx, placed, see) {
+	ctx.save();
+	for (const item of placed) {
+		if (item.p.kind !== "spire" || item.rubble || !(item.p.hpNow > 0)) continue;
+		const x = item.cx + TILE * 0.7;
+		const y = item.foot + TILE * 0.85;
+		if (see && !see(x - TILE * 2.4, y - TILE * 1.6, x + TILE * 2.4, y + TILE * 1.6)) continue;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(0.68);
+		const glow = ctx.createRadialGradient(0, 0, TILE * 0.08, 0, 0, TILE * 1.85);
+		glow.addColorStop(0, "rgba(8, 10, 18, 0.5)");
+		glow.addColorStop(0.45, "rgba(8, 10, 18, 0.28)");
+		glow.addColorStop(1, "rgba(8, 10, 18, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, TILE * 1.85, TILE * 0.58, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
+	ctx.restore();
+}
 function drawHealRings(ctx, placed, land, see) {
 	if (lightsOut(land)) return;
 	if (!(land.zone in { pad: 1, town: 1 })) return;
-	ctx.save();
-	ctx.strokeStyle = "rgba(255,255,255,0.92)";
-	ctx.lineWidth = 1.25;
+	const clock = land.clock || 0;
 	const rad = HEAL_REACH * TILE;
+	ctx.save();
 	for (const item of placed) {
 		if (item.p.kind !== "spire" || item.rubble || !(item.p.hpNow > 0)) continue;
 		const x = (item.p.c + item.p.cw / 2) * TILE;
 		const y = (item.p.r + item.p.ch / 2) * TILE;
-		if (see && !see(x - rad, y - rad, x + rad, y + rad)) continue;
+		if (see && !see(x - rad - 16, y - rad - 16, x + rad + 16, y + rad + 16)) continue;
+		const pulse = 0.5 + 0.5 * Math.sin(clock * 1.65 + item.p.c * 0.7);
+		const glow = ctx.createRadialGradient(x, y, rad * 0.55, x, y, rad * 1.08);
+		glow.addColorStop(0, "rgba(255, 214, 120, 0)");
+		glow.addColorStop(0.72, `rgba(232, 186, 74, ${0.05 + 0.08 * pulse})`);
+		glow.addColorStop(0.9, `rgba(255, 210, 110, ${0.16 + 0.22 * pulse})`);
+		glow.addColorStop(1, "rgba(255, 196, 70, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(x, y, rad * 1.08, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.shadowColor = `rgba(255, 196, 80, ${0.45 + 0.5 * pulse})`;
+		ctx.shadowBlur = 10 + 16 * pulse;
+		ctx.strokeStyle = `rgba(255, 214, 120, ${0.28 + 0.62 * pulse})`;
+		ctx.lineWidth = 2.4;
 		ctx.beginPath();
 		ctx.arc(x, y, rad, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.shadowBlur = 0;
+		ctx.strokeStyle = `rgba(255, 246, 214, ${0.12 + 0.4 * pulse})`;
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.arc(x, y, rad * (0.94 + 0.05 * pulse), 0, Math.PI * 2);
 		ctx.stroke();
 	}
 	ctx.restore();
@@ -9595,11 +9706,13 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillRect(item.p.c * TILE, item.p.r * TILE, item.p.cw * TILE, item.p.ch * TILE);
 		}
 	}
+	drawSpireShadows(ctx, placed, see);
 	drawHealRings(ctx, placed, land, see);
 	if (land.war) drawPods(ctx, land, aw, ah);
 	const drawFolk = (folk) => {
 		if (folk.sealed) return;
 		if (folk.hp <= 0 && !(folk.id === "ark-thief" && (land.arkFlash || 0) > 0)) return;
+		castShade = spireShade(folk.x * cols, folk.y * rows);
 		const mind = (kit === 2 || kit === 5) && !peopleSprite(kit, 0, "m");
 		const casting = folk.cast === "yellow" || folk.cast === "blue" || folk.cast === "twin";
 		const attacking = folk.atk > .05;
@@ -9800,6 +9913,7 @@ export function renderLand(ctx, w, h, land) {
 	};
 	const drawHero = () => {
 		if (land.dropping && land.dropWait) return;
+		castShade = spireShade(land.x * cols, land.y * rows);
 		const feetX = land.x * aw;
 		const feetY = heroY * ah;
 		const hurt = land.ouchT > .04 && Math.floor(land.ouchT / .09) % 2 === 0;
@@ -9962,6 +10076,7 @@ export function renderLand(ctx, w, h, land) {
 	}
 	layers.sort((a, b) => a.y - b.y);
 	for (const layer of layers) layer.draw();
+	castShade = 0;
 	if (land.shock > 0) drawShock(ctx, land.x * aw, heroY * ah, land.shock, land.art || "push");
 	const night = (indoor ? sky.dark * .62 : sky.dark);
 	if (night > 0.004) {

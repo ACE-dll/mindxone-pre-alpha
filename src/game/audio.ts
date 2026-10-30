@@ -2140,7 +2140,7 @@ export class AudioEngine {
       .catch(() => null);
   }
 
-  private sonicBoom() {
+  private sonicBoom(level = 0.35) {
     if (!this.ctx || !this.sfx || this.muted) return;
     const ctx = this.ctx;
     const start = (buffer: AudioBuffer) => {
@@ -2153,7 +2153,7 @@ export class AudioEngine {
       const gain = ctx.createGain();
       src.buffer = buffer;
       src.playbackRate.value = 0.86;
-      gain.gain.value = 0.35;
+      gain.gain.value = level;
       src.connect(gain);
       gain.connect(this.sfx);
       src.onended = () => {
@@ -2204,7 +2204,8 @@ export class AudioEngine {
     else if (type === "zap") this.arc();
     else if (type === "ark-crack") this.arkCrack();
     else if (type === "scream") this.scream();
-    else if (type === "sonic") this.sonicBoom();
+    else if (type === "sonic") this.sonicBoom(0.16);
+    else if (type === "sonic-pod") this.sonicBoom(0.35);
     else if (type === "land-hit") this.landHit();
     else if (type === "boom" || type === "dead") this.explode(type === "dead");
     else if (type === "hole") this.hole();
