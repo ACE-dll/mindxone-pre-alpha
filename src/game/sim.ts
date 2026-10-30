@@ -46,7 +46,7 @@ export type Body = {
   arkFled?: boolean;
   weather?: string;
   folkEra?: number;
-  dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number }; bouts?: number; shown?: boolean };
+  dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
 };
 
 export type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; radius: number; color: string; hot: boolean };
@@ -3462,7 +3462,7 @@ function playRebirth(sim, dt, events) {
 		p.x += p.vx * dt;
 		p.y += p.vy * dt;
 	}
-	sim.particles = sim.particles.filter((p) => p.life > 0);
+	keepLiving(sim.particles, (p) => p.life > 0);
 }
 function plantBrownDwarf(sim, events) {
 	const gold = sim.gold || 0;
@@ -3621,7 +3621,7 @@ function playEnding(sim, dt, events) {
 		p.x += p.vx * dt;
 		p.y += p.vy * dt;
 	}
-	sim.particles = sim.particles.filter((p) => p.life > 0);
+	keepLiving(sim.particles, (p) => p.life > 0);
 	const done = hole ? 5.2 : swallowed ? 2.7 : 2.1;
 	if (sim.endingTime >= done && !sim.deathSent) {
 		sim.over = true;
@@ -7328,7 +7328,7 @@ function sacredPrey(sim) {
 }
 function tendEmpathy(sim) {
 	if (!sim.ashes) sim.ashes = [];
-	sim.ashes = sim.ashes.filter((a) => a.until > sim.time - .05);
+	keepLiving(sim.ashes, (a) => a.until > sim.time - .05);
 	if (!empathyField(sim)) return;
 	for (const p of sim.bodies) {
 		if (p.dead || p.kind !== "planet" || p.team !== 0) continue;
@@ -7465,9 +7465,9 @@ function playGamma(sim, dt, events) {
 		p.x += p.vx * dt;
 		p.y += p.vy * dt;
 	}
-	sim.particles = sim.particles.filter((p) => p.life > 0);
+	keepLiving(sim.particles, (p) => p.life > 0);
 	for (const r of sim.rings) r.life -= dt * .35;
-	sim.rings = sim.rings.filter((r) => r.life > 0);
+	keepLiving(sim.rings, (r) => r.life > 0);
 	if (sim.gamma < 7) return;
 	finishGamma(sim, events);
 }
@@ -8281,6 +8281,11 @@ function attackTarget(sim, ship) {
 	if (world && Math.floor(world.life) >= 4 && (!craft || craftD > 260)) return world;
 	return craft ?? cannon ?? world ?? star;
 }
+function keepLiving(list, pred) {
+	let w = 0;
+	for (let i = 0; i < list.length; i++) if (pred(list[i], i)) list[w++] = list[i];
+	list.length = w;
+}
 export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	const events = [];
 	sim.time += dt;
@@ -8309,9 +8314,9 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 			p.x += p.vx * dt;
 			p.y += p.vy * dt;
 		}
-		sim.particles = sim.particles.filter((p) => p.life > 0);
+		keepLiving(sim.particles, (p) => p.life > 0);
 		for (const r of sim.rings) r.life -= dt * .8;
-		sim.rings = sim.rings.filter((r) => r.life > 0);
+		keepLiving(sim.rings, (r) => r.life > 0);
 		return events;
 	}
 	const star = starOf(sim);
@@ -8797,9 +8802,9 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		p.vx *= .98;
 		p.vy *= .98;
 	}
-	sim.particles = sim.particles.filter((p) => p.life > 0);
+	keepLiving(sim.particles, (p) => p.life > 0);
 	for (const r of sim.rings) r.life -= dt * 1.1;
-	sim.rings = sim.rings.filter((r) => r.life > 0);
+	keepLiving(sim.rings, (r) => r.life > 0);
 	maintainField(sim, dt, events);
 	for (const b of sim.bodies) {
 		if (b.dead || b.kind !== "beam") continue;
@@ -8816,7 +8821,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 			b.y = src.y;
 		}
 	}
-	sim.bodies = sim.bodies.filter((b, i) => i === 0 || !b.dead);
+	keepLiving(sim.bodies, (b, i) => i === 0 || !b.dead);
 	if (sim.warpCool > 0) sim.warpCool = Math.max(0, sim.warpCool - dt);
 	if ((sim.warpFlash || 0) > 0) sim.warpFlash = Math.max(0, sim.warpFlash - dt / .4);
 	if ((sim.warpCharge || 0) > 0 && !sim.ending && !sim.over) {
@@ -8827,7 +8832,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		}
 	} else if (sim.ending || sim.over) sim.warpCharge = 0;
 	for (const w of sim.wormholes) w.life -= dt * .5;
-	sim.wormholes = sim.wormholes.filter((w) => w.life > 0);
+	keepLiving(sim.wormholes, (w) => w.life > 0);
 	applyMassForm(sim);
 	sim.enemySeen = Math.max(0, (sim.enemySeen || 0) - dt);
 	if (typeof sim.veil === "number" && sim.veil >= 0) {

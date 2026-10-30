@@ -109,6 +109,10 @@ export function freshLand() {
 		warEnd: "",
 		fleeZone: "",
 		pendingWar: false,
+		podKey: "",
+		pods: null,
+		podJet: 0,
+		podQuake: 0,
 		intro: "",
 		scriptFire: false,
 		planetId: 0,
@@ -250,6 +254,10 @@ var flameJet = null;
 var flameFrames = [null, null, null, null];
 var burnFrames = [null, null, null];
 var podImg = null;
+var plasmaRifle = null;
+var plasmaSword = null;
+var plasmaBolt = null;
+var podSeen = new Map();
 var guardPose = null;
 export const ICE_YEARS = 10800;
 var heroArt = "push";
@@ -552,6 +560,12 @@ export function armLandArt() {
 		}
 		podImg = new Image();
 		podImg.src = "/land/fx/pod.png?v=vant1";
+		plasmaRifle = new Image();
+		plasmaRifle.src = "/land/fx/plasma-rifle.png?v=red1";
+		plasmaSword = new Image();
+		plasmaSword.src = "/land/fx/plasma-sword.png?v=red1";
+		plasmaBolt = new Image();
+		plasmaBolt.src = "/land/fx/plasma-bolt.png?v=red1";
 		for (const name of ["00", "01"]) {
 			const img = new Image();
 			img.src = `/land/walk2/${name}.png?v=neo1`;
@@ -587,6 +601,15 @@ export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false)
 	weatherCache.clear();
 	thawSheets.clear();
 	Object.assign(land, next);
+	for (const [key, pods] of podSeen) {
+		if (!String(key).startsWith(`${next.place}|`)) continue;
+		for (const pod of pods) {
+			pod.opened = true;
+			pod.hit = true;
+			pod.sonic = true;
+			pod.t = POD_FALL + POD_HATCH;
+		}
+	}
 	if (!firstWorld && next.place) firstWorld = next.place;
 	land.firstWorld = firstWorld;
 	rememberArts(land);
@@ -692,6 +715,7 @@ export function resetVant(place) {
 	const prefix = `${place}:vant`;
 	for (const key of [...gone]) if (String(key).startsWith(prefix)) gone.delete(key);
 	for (const key of [...folkHp.keys()]) if (String(key).startsWith(prefix)) folkHp.delete(key);
+	for (const key of [...podSeen.keys()]) if (String(key).startsWith(`${place}|`)) podSeen.delete(key);
 	folkKey = "";
 }
 export function bindWar(land, war) {
@@ -788,6 +812,7 @@ export function clearLandMemory() {
 	ruins.clear();
 	gone.clear();
 	folkHp.clear();
+	fruitLeft.clear();
 	props = [];
 	folks = [];
 	bolts = [];
@@ -804,6 +829,7 @@ export function clearLandMemory() {
 	thawSheets.clear();
 	dojos.clear();
 	sanctGifts.clear();
+	podSeen.clear();
 	godGreeted = false;
 	resetArkWatch();
 }
@@ -824,6 +850,7 @@ function holdWorld() {
 		ruins,
 		gone,
 		folkHp,
+		fruitLeft,
 		looted,
 		arkWrath,
 		arkPeace,
@@ -853,6 +880,7 @@ function blankWorld() {
 	ruins = /* @__PURE__ */ new Map();
 	gone = /* @__PURE__ */ new Set();
 	folkHp = /* @__PURE__ */ new Map();
+	fruitLeft = /* @__PURE__ */ new Map();
 	looted = /* @__PURE__ */ new Set();
 	arkWrath = /* @__PURE__ */ new Map();
 	arkPeace = /* @__PURE__ */ new Set();
@@ -880,6 +908,7 @@ function restoreWorld(snap) {
 	ruins = snap.ruins;
 	gone = snap.gone;
 	folkHp = snap.folkHp;
+	if (snap.fruitLeft) fruitLeft = snap.fruitLeft;
 	looted = snap.looted;
 	if (snap.arkWrath) arkWrath = snap.arkWrath;
 	if (snap.arkPeace) arkPeace = snap.arkPeace;
@@ -1077,6 +1106,14 @@ export function resumeLand(land, snap) {
 }
 var props = [];
 var propKey = "";
+var propPlace = "";
+var propZone = "";
+var propKit = null;
+var propDoor = null;
+var blockBits = null;
+var blockCols = 0;
+var blockRows = 0;
+var blockDirty = true;
 var broken = /* @__PURE__ */ new Set();
 var ruins = /* @__PURE__ */ new Map();
 function ruinYears(p) {
@@ -1162,6 +1199,7 @@ const ARK_MANA = 240;
 var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
 var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
 var folkHp = /* @__PURE__ */ new Map();
+var fruitLeft = /* @__PURE__ */ new Map();
 var angered = /* @__PURE__ */ new Set();
 var shrineWrath = /* @__PURE__ */ new Set();
 var pics = /* @__PURE__ */ new Map();
@@ -1563,9 +1601,22 @@ function launchPadFor(zone, rocket) {
 	};
 }
 function ensureProps(land) {
-	const key = `${land.place}:${land.zone}:${land.kit}:${land.door}`;
-	if (propKey === key) return;
+	const door = land.door;
+	const kit = land.kit;
+	if (propKey && propPlace === land.place && propZone === land.zone && propKit === kit && propDoor === door) return;
+	const key = `${land.place}:${land.zone}:${kit}:${door}`;
+	if (propKey === key) {
+		propPlace = land.place;
+		propZone = land.zone;
+		propKit = kit;
+		propDoor = door;
+		return;
+	}
 	propKey = key;
+	propPlace = land.place;
+	propZone = land.zone;
+	propKit = kit;
+	propDoor = door;
 	props = propsFor(land.zone, land.kit, land.door | 0).map((p) => ({
 		...p,
 		hpNow: p.hp === 0 ? 0 : broken.has(saveKey(land, p.id)) ? 0 : p.hp,
@@ -1612,6 +1663,7 @@ function ensureProps(land) {
 		}
 		props.push(...pads);
 	}
+	blockDirty = true;
 }
 function lootAmount(kind) {
 	if (kind === "crop-tree" || kind === "crop-bush") return 0;
@@ -1622,6 +1674,8 @@ function lootable(kind) {
 }
 export function lootNear(land) {
 	if (!land?.on || land.veilPhase) return null;
+	const woman = basketNear(land);
+	if (woman) return woman;
 	if (land.zone !== "maze" && land.zone !== "ark" && land.zone !== "fields") return null;
 	ensureProps(land);
 	const { cols, rows } = metrics(land.zone);
@@ -1641,8 +1695,42 @@ export function lootNear(land) {
 	const fruit = best.kind === "crop-tree" || best.kind === "crop-bush";
 	return { id: best.id, kind: best.kind, amount: fruit ? 0 : lootAmount(best.kind), name: fruit ? "fruit" : (LOOT_NAME[best.kind] || "relic") };
 }
+function basketNear(land) {
+	const { cols, rows } = metrics(land.zone);
+	let best = null;
+	let bestD = 1.65;
+	for (const folk of folks) {
+		if (folk.camp !== "admire" || folk.hp <= 0 || (folk.fruit ?? 3) <= 0) continue;
+		const d = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+		if (d < bestD) {
+			bestD = d;
+			best = folk;
+		}
+	}
+	if (!best) return null;
+	return { id: best.id, kind: "basket", amount: best.fruit ?? 3, name: "fruit" };
+}
+function tasteFruit(land) {
+	land.hp = Math.min(1, (land.hp || 0) + 0.06);
+}
 export function takeLoot(land, id) {
 	if (!land?.on) return 0;
+	if (String(id).indexOf("admire-") === 0) {
+		const folk = folks.find((one) => one.id === id && one.camp === "admire" && one.hp > 0);
+		if (!folk || (folk.fruit ?? 3) <= 0) return 0;
+		const { cols, rows } = metrics(land.zone);
+		if (Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows) > 1.65) return 0;
+		folk.fruit = (folk.fruit ?? 3) - 1;
+		fruitLeft.set(`${land.place}:${folk.id}`, folk.fruit);
+		tasteFruit(land);
+		queueProminence(land, 0.035);
+		if (folk.fruit <= 0) {
+			folk.say = STAY_LINES[Math.abs(kinHash(folk.id)) % STAY_LINES.length];
+			folk.sayT = 3.4;
+			folk.sayCd = 3.2;
+		}
+		return -1;
+	}
 	ensureProps(land);
 	const p = props.find((item) => item.id === id);
 	if (!p || p.taken || !lootable(p.kind)) return 0;
@@ -1650,6 +1738,7 @@ export function takeLoot(land, id) {
 	const heldArk = p.kind === "ark" && land.zone === "ark" && (land.arkReady || (land.arkPull || 0) >= 9.95);
 	if ((!near || near.id !== id) && !heldArk) return 0;
 	p.taken = true;
+	blockDirty = true;
 	looted.add(saveKey(land, id));
 	if (p.kind === "ark" && land.place) {
 		arkWrath.set(land.place, land.year || 0);
@@ -1657,7 +1746,10 @@ export function takeLoot(land, id) {
 		noteArkTheft();
 		propKey = "";
 	}
-	if (p.kind === "crop-tree" || p.kind === "crop-bush") return -1;
+	if (p.kind === "crop-tree" || p.kind === "crop-bush") {
+		tasteFruit(land);
+		return -1;
+	}
 	return lootAmount(p.kind);
 }
 export function lootPoint(land, id) {
@@ -1799,10 +1891,35 @@ function offerTrade(land) {
 function propGone(p) {
 	return p.hp > 0 && p.hpNow <= 0;
 }
-function deadIds() {
-	const set = /* @__PURE__ */ new Set();
-	for (const p of props) if (propGone(p)) set.add(p.id);
-	return set;
+function rebuildBlocks(land) {
+	const { cols, rows } = metrics(land.zone);
+	const n = cols * rows;
+	if (!blockBits || blockBits.length !== n) blockBits = new Uint8Array(n);
+	else blockBits.fill(0);
+	blockCols = cols;
+	blockRows = rows;
+	for (const p of props) {
+		if (p.taken || propGone(p) || p.block === "none") continue;
+		if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") continue;
+		const c0 = p.c < 0 ? 0 : p.c;
+		const r0 = p.r < 0 ? 0 : p.r;
+		const c1 = p.c + p.cw > cols ? cols : p.c + p.cw;
+		const r1 = p.r + p.ch > rows ? rows : p.r + p.ch;
+		for (let rr = r0; rr < r1; rr++) {
+			const row = rr * cols;
+			for (let cc = c0; cc < c1; cc++) if (propBlocks(p, cc, rr)) blockBits[row + cc] = 1;
+		}
+	}
+	blockDirty = false;
+}
+function blockedCell(land, c, r) {
+	if (blockDirty || !blockBits) rebuildBlocks(land);
+	else if (c >= 0 && r >= 0) {
+		const { cols } = metrics(land.zone);
+		if (cols !== blockCols) rebuildBlocks(land);
+	}
+	if (!blockBits || c < 0 || r < 0 || c >= blockCols || r >= blockRows) return false;
+	return blockBits[r * blockCols + c] === 1;
 }
 function maskSrc(land) {
 	const zone = land.zone;
@@ -1870,12 +1987,7 @@ function solid(land, x, y, flying) {
 	const ch = groundAt(land.zone, c, r, land.kit);
 	if (ch === "#" || ch === "H") return true;
 	if (ch === "X" && !flying) return true;
-	const dead = deadIds();
-	for (const p of props) {
-		if (dead.has(p.id) || p.taken) continue;
-		if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") continue;
-		if (propBlocks(p, c, r)) return true;
-	}
+	if (blockedCell(land, c, r)) return true;
 	if (flying) return false;
 	const src = maskSrc(land);
 	if (src) {
@@ -2120,7 +2232,10 @@ function blankFolk(spot) {
 		homeY: spot.y,
 		down: 0,
 		pokeT: 0,
-		pokeId: ""
+		pokeId: "",
+		sealed: false,
+		slash: 0,
+		mix: 0
 	};
 }
 function zoneDead(land) {
@@ -2340,6 +2455,11 @@ function ensureFolks(land) {
 		}
 		const saved = folkHp.get(`${land.place}:${spot.id}`);
 		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) folk.hp = saved;
+		if (folk.camp === "admire") {
+			const key = `${land.place}:${folk.id}`;
+			folk.fruit = fruitLeft.has(key) ? fruitLeft.get(key) : 3;
+			folk.met = false;
+		}
 		return folk;
 	}).filter((folk) => folk.hp > 0);
 	if (land.tapLine) {
@@ -2361,7 +2481,7 @@ function folkLine(land, folk) {
 		return lines[(Math.random() * lines.length) | 0];
 	}
 	if (land.hero && folk.camp !== "vant") {
-		if (folk.camp === "admire") return ADMIRE_LINES[Math.abs(kinHash(folk.id)) % ADMIRE_LINES.length];
+		if (folk.camp === "admire") return offeringLine(land, folk, true);
 		return HERO_LINES[Math.abs(kinHash(folk.id)) % HERO_LINES.length];
 	}
 	const lines = folk.chat.length ? folk.chat : [`Welcome to ${land.place || "this world"}.`];
@@ -2541,6 +2661,7 @@ function hurtProp(land, p, amount) {
 	if (land.fireBeam) igniteProp(p, land.kit);
 	if (land.zone === "sanctuary" || land.zone === "temple") shrineWrath.add(`${land.place}:${land.zone}`);
 	if (p.hpNow <= 0) {
+		blockDirty = true;
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
 		if (p.kind === "ark") fellArk(land);
@@ -2608,6 +2729,7 @@ function smashProp(land, p, amount) {
 	p.num = amount;
 	p.numT = 0.7;
 	if (p.hpNow <= 0) {
+		blockDirty = true;
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
 		if (p.kind === "silo") detonateSilo(land, p, false);
@@ -2646,6 +2768,7 @@ function detonateSilo(land, p, blamed) {
 		const oy = (other.r + other.ch * 0.5) / rows;
 		if (Math.hypot((ox - x) * cols, (oy - y) * rows) >= reach * 0.72) continue;
 		other.hpNow = 0;
+		blockDirty = true;
 		broken.add(saveKey(land, other.id));
 		markRuin(land, other);
 		if (blamed) {
@@ -3020,7 +3143,7 @@ function propHitBox(kit, p) {
 	return { x: foot.cx - size.dw / 2, y: foot.foot - size.dh, w: size.dw, h: size.dh };
 }
 function nick(land, amount) {
-	const taken = Math.max(0, amount) * 0.8;
+	const taken = Math.max(0, amount) * 0.64;
 	land.hp = Math.max(0, land.hp - taken);
 	land.ouch = Math.max(1, Math.round(taken * 100));
 	land.ouchT = .36;
@@ -3064,8 +3187,8 @@ function noteMasterLesson(land, folk) {
 	if (!energy) return;
 	const rec = dojoOf(land.place);
 	rec.shown = true;
-	if ((art === "fire" || art === "ice" || art === "push") && rec.arts[art] == null) rec.arts[art] = (land.year || 0) + 100;
-	if (land.duel && land.duel.on && land.duel.id === folk.id && (art === "fire" || art === "ice" || art === "push")) {
+	if ((art === "fire" || art === "ice" || art === "push" || art === "ki") && rec.arts[art] == null) rec.arts[art] = (land.year || 0) + 100;
+	if (land.duel && land.duel.on && land.duel.id === folk.id && (art === "fire" || art === "ice" || art === "push" || art === "ki")) {
 		if (!land.duel.used) land.duel.used = {};
 		land.duel.used[art] = 1;
 	}
@@ -3088,7 +3211,7 @@ function commitDuelLessons(land) {
 	if (!duel || duel.kind !== "master" || !duel.used) return;
 	const rec = dojoOf(land.place);
 	const unlock = (land.year || 0) + 100;
-	for (const art of ["fire", "ice", "push"]) {
+	for (const art of ["fire", "ice", "push", "ki"]) {
 		if (!duel.used[art]) continue;
 		rec.shown = true;
 		if (rec.arts[art] == null) rec.arts[art] = unlock;
@@ -3251,8 +3374,9 @@ export function dojoSnapshot(place) {
 		if (rec.arts.fire != null) arts.fire = rec.arts.fire;
 		if (rec.arts.ice != null) arts.ice = rec.arts.ice;
 		if (rec.arts.push != null) arts.push = rec.arts.push;
+		if (rec.arts.ki != null) arts.ki = rec.arts.ki;
 	}
-	const learned = arts.fire != null || arts.ice != null || arts.push != null;
+	const learned = arts.fire != null || arts.ice != null || arts.push != null || arts.ki != null;
 	const bouts = rec.bouts || 0;
 	const shown = !!rec.shown;
 	if (rec.deadAt < 0 && !learned && !bouts && !shown) return null;
@@ -3269,7 +3393,8 @@ export function restoreDojo(place, snap) {
 	if (src.fire != null) arts.fire = src.fire;
 	if (src.ice != null) arts.ice = src.ice;
 	if (src.push != null) arts.push = src.push;
-	const shown = snap.shown != null ? !!snap.shown : arts.fire != null || arts.ice != null || arts.push != null;
+	if (src.ki != null) arts.ki = src.ki;
+	const shown = snap.shown != null ? !!snap.shown : arts.fire != null || arts.ice != null || arts.push != null || arts.ki != null;
 	const bouts = snap.bouts || (shown ? 1 : 0);
 	dojos.set(place, { deadAt: typeof snap.deadAt === "number" ? snap.deadAt : -1, arts, bouts, shown });
 }
@@ -3320,6 +3445,9 @@ function offerDojo(land, folk, cols, rows) {
 	const dy = land.y - folk.y;
 	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
 }
+function kiNative(land) {
+	return ((land && land.stars) | 0) >= 4;
+}
 function masterArts(land) {
 	const duel = land && land.duel;
 	if (duel && duel.on && !duel.paused && duel.kind === "master" && duel.first) return [];
@@ -3327,18 +3455,20 @@ function masterArts(land) {
 	if (masterReady(land, "push")) arts.push("push");
 	if (masterReady(land, "fire")) arts.push("fire");
 	if (masterReady(land, "ice")) arts.push("ice");
+	if (masterReady(land, "ki") || kiNative(land)) arts.push("ki");
 	const god = dojoMasterGod(land && land.place, !!(land && land.firstWorld && land.place === land.firstWorld));
-	if (god && arts.indexOf(god.art) < 0) arts.push(god.art);
+	if (god && !(god.art === "ki" && !kiNative(land) && !masterReady(land, "ki")) && arts.indexOf(god.art) < 0) arts.push(god.art);
 	return arts;
 }
 function studentArts(land) {
 	const rec = dojoOf(land && land.place);
 	const year = land && land.year || 0;
-	const arts = [];
-	for (const name of ["push", "fire", "ice"]) {
+	const arts = ["push"];
+	for (const name of ["fire", "ice", "ki"]) {
 		const at = rec.arts && rec.arts[name];
 		if (at != null && year >= at + 200) arts.push(name);
 	}
+	if (kiNative(land) && arts.indexOf("ki") < 0) arts.push("ki");
 	return arts;
 }
 function masterBeamHits(folk, land, cols, rows) {
@@ -3860,6 +3990,7 @@ function castIceBeam(folk, land, cols, rows) {
 	hear(land, "ice-beam");
 }
 function stepWarGod(folk, land, dt, cols, rows) {
+	if (folk.art === "ki" && !kiNative(land)) folk.art = "push";
 	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
 	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
 	if (folk.firing > 0) folk.firing = Math.max(0, folk.firing - dt);
@@ -3879,6 +4010,50 @@ function stepWarGod(folk, land, dt, cols, rows) {
 	const dy = mark.y - folk.y;
 	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
 	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	if (invade) {
+		folk.arm = "";
+		const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0 || folk.ball > 0;
+		if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+		const meleeTurn = ((folk.mix || 0) % 2) === 1;
+		const guarding = land.firstWar && folks.some((one) => one.camp === "defend" && one.hp > 0);
+		if (!busy && dist < 1.42) {
+			folk.jab = .2;
+			folk.atk = .28;
+			folk.atkCd = .48;
+			folk.mix = (folk.mix || 0) + 1;
+			if (mark.folk) pokeFolk(mark.folk, land, 32, folk.id);
+			else if (mark.kind === "one") nick(land, .055);
+			else if (mark.prop && !guarding) smashProp(land, mark.prop, 30);
+		} else if (!busy && !meleeTurn && dist > 1.5 && dist < 7.6) {
+			folk.mix = (folk.mix || 0) + 1;
+			if (folk.art === "ki") {
+				launchFolkBallAt(folk, mark.x, mark.y, cols, rows, land);
+				folk.atkCd = .9;
+			} else if (folk.art === "ice") {
+				if (dist > 3.6) {
+					launchFolkBallAt(folk, mark.x, mark.y, cols, rows, land, "ice");
+					folk.atkCd = .72;
+				} else castIceBeam(folk, land, cols, rows);
+			} else if (folk.art === "fire") {
+				launchFolkBallAt(folk, mark.x, mark.y, cols, rows, land, "fire");
+				folk.atkCd = .84;
+			} else {
+				folk.art = folk.art || "push";
+				folk.firing = .22;
+				folk.atkCd = .86;
+				hear(land, "push");
+				if (mark.folk) pokeFolk(mark.folk, land, 18, folk.id);
+				else if (mark.kind === "one") nick(land, .06);
+				else if (mark.prop && !guarding) smashProp(land, mark.prop, 18);
+			}
+		}
+		if (dist > 1.12) flyGod(folk, land, mark.x, mark.y, dt, cols, rows, meleeTurn ? 4.05 : 3.45);
+		else {
+			folk.gait = false;
+			folk.gear = "hover";
+		}
+		return;
+	}
 	const busy = folk.jab > 0 || folk.firing > 0 || folk.shot > 0 || folk.ball > 0;
 	if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
 	else if (!busy && dist < 1.25 && mark.folk) {
@@ -3937,6 +4112,7 @@ function pushHits(folk, land, cols, rows) {
 	}
 }
 function stepGod(folk, land, dt, cols, rows) {
+	if (folk.art === "ki" && !kiNative(land)) folk.art = "push";
 	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
 	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
 	if (folk.firing > 0) {
@@ -4173,14 +4349,20 @@ const HERO_LINES = [
 	"This world is still ours because of you.",
 	"I will tell them your name."
 ];
-const ADMIRE_LINES = [
-	"Thank you. The fruit is yours. So am I.",
-	"Hero. Eat. I will follow.",
-	"You saved us. Take the fruit. Take me.",
-	"I brought the basket. I brought myself.",
-	"Stay. The square is sweeter with you in it.",
-	"The fruit is for you. I am, too."
+const STAY_LINES = [
+	"The basket is empty. Will you stay with me?",
+	"I have given you all the fruit I have. Will you stay?",
+	"There is nothing left to offer. Stay with me?"
 ];
+function offeringLine(land, folk, first) {
+	const place = land.place || "this";
+	const lines = [
+		`Welcome to ${place} planet! Please accept this humble offering if you will!`,
+		"We welcome you to our home! Please accept this offering!"
+	];
+	const salt = first ? folk.id : folk.id + "|" + ((land.clock || 0) | 0);
+	return lines[Math.abs(kinHash(salt)) % lines.length];
+}
 const WATCH_LINES = [
 	"We're watching you.",
 	"Better go back the way you came.",
@@ -4220,6 +4402,8 @@ function vantSpot(land, id, cell, kind) {
 	const seed = kinHash(`${land.place}|${land.warSeed}|${id}`);
 	const skin = VANT_RACES[seed % VANT_RACES.length];
 	const female = kind === "mage" ? (seed & 1) === 1 : seed % 7 === 0;
+	const arm = (seed & 4) ? "psword" : "plasma";
+	const blade = arm === "psword";
 	return {
 		id,
 		x: cell.x,
@@ -4229,7 +4413,7 @@ function vantSpot(land, id, cell, kind) {
 		scale: kind === "general" ? 1.24 : 1,
 		key: "",
 		wander: false,
-		chat: kind === "general" ? ["I am Marshal Ash Vant. This world is occupied.", "Hold until I fall. Not before.", "The cloak dies last."] : kind === "mage" ? ["Hoods up. The natives break.", "Push or ki. Either clears a street."] : ["Plasma live.", "Black cloth, open sights.", "We leave when the Marshal says."],
+		chat: kind === "general" ? ["I am Marshal Ash Vant. This world is occupied.", "Hold until I fall. Not before.", blade ? "The blade stays with me." : "The rifle stays with me."] : blade ? ["Plasma blade.", "Close in. Cut them down.", "Fists if they slip the edge.", "We leave when the Marshal says."] : ["Plasma live.", "Black cloth, open sights.", "Fists when they get close.", "We leave when the Marshal says."],
 		role: "folk",
 		gender: female ? "f" : "m",
 		cast: kind === "mage" ? (seed & 2) ? "blue" : "yellow" : "",
@@ -4237,7 +4421,7 @@ function vantSpot(land, id, cell, kind) {
 		beast: "",
 		ride: "",
 		hostile: true,
-		arm: kind === "mage" ? "" : "plasma",
+		arm,
 		god: "",
 		art: "",
 		title: kind === "general" ? "Marshal Ash Vant" : "",
@@ -4267,6 +4451,12 @@ function vantSpots(land) {
 		if (zone === "station" && i === 0) spot.ward = "vant-general";
 		spots.push(spot);
 	}
+	const troop = spots.filter((spot) => !spot.boss);
+	if (troop.length > 1 && troop.every((spot) => spot.arm === troop[0].arm)) {
+		const spot = troop[0];
+		spot.arm = spot.arm === "plasma" ? "psword" : "plasma";
+		spot.chat = spot.arm === "psword" ? ["Plasma blade.", "Close in. Cut them down.", "Fists if they slip the edge.", "We leave when the Marshal says."] : ["Plasma live.", "Black cloth, open sights.", "Fists when they get close.", "We leave when the Marshal says."];
+	}
 	return spots;
 }
 function admireSpots(land) {
@@ -4276,14 +4466,12 @@ function escortSpots(land) {
 	if (land.war) return [];
 	if (land.zone !== "pad" && land.zone !== "town") return [];
 	const rep = Math.max(-1, Math.min(1, Number(land.prominence) || 0));
-	if (Math.abs(rep) < 0.02) return [];
-	const n = Math.min(5, Math.max(1, Math.ceil(Math.abs(rep) * 5)));
-	const yin = rep < 0;
-	const cells = openCells(land);
-	const spots = [];
-	for (let i = 0; i < n; i++) {
-		const cell = cells.length ? cells[(i * 2) % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
-		if (yin) {
+	if (rep < -0.02) {
+		const n = Math.min(5, Math.max(1, Math.ceil(Math.abs(rep) * 5)));
+		const cells = openCells(land);
+		const spots = [];
+		for (let i = 0; i < n; i++) {
+			const cell = cells.length ? cells[(i * 2) % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
 			spots.push({
 				id: `watch-${i}`,
 				x: cell.x,
@@ -4309,33 +4497,50 @@ function escortSpots(land) {
 				vow: false,
 				camp: "watch"
 			});
-		} else {
-			spots.push({
-				id: `admire-${i}`,
-				x: cell.x,
-				y: cell.y,
-				face: 0,
-				pose: "stand",
-				scale: 1,
-				key: "",
-				wander: false,
-				chat: ADMIRE_LINES,
-				role: "greeter",
-				gender: "f",
-				cast: "",
-				era: "plain",
-				beast: "",
-				ride: "",
-				hostile: false,
-				arm: "",
-				god: "",
-				art: "",
-				title: "",
-				hover: false,
-				vow: false,
-				camp: "admire"
-			});
 		}
+		return spots;
+	}
+	const n = Math.min(5, Math.max(1, Math.ceil(Math.max(0.2, rep) * 5)));
+	const { cols, rows } = metrics(land.zone);
+	const spots = [];
+	for (let i = 0; i < n; i++) {
+		let cell = null;
+		for (let ring = 0; ring < 4 && !cell; ring++) {
+			const dist = 3.3 + ring * 1.15;
+			const ang = i * (Math.PI * 2 / n) + 0.6 + ring * 0.8;
+			const x = Math.min(0.94, Math.max(0.06, land.x + Math.cos(ang) * dist / cols));
+			const y = Math.min(0.94, Math.max(0.06, land.y + Math.sin(ang) * dist / rows));
+			if (!solid(land, x, y)) cell = { x, y };
+		}
+		if (!cell) {
+			const cells = openCells(land);
+			cell = cells.length ? cells[(i * 3) % cells.length] : { x: land.x, y: Math.min(.9, land.y + .08) };
+		}
+		spots.push({
+			id: `admire-${i}`,
+			x: cell.x,
+			y: cell.y,
+			face: 0,
+			pose: "stand",
+			scale: 1,
+			key: "",
+			wander: false,
+			chat: [],
+			role: "greeter",
+			gender: "f",
+			cast: "",
+			era: "plain",
+			beast: "",
+			ride: "",
+			hostile: false,
+			arm: "",
+			god: "",
+			art: "",
+			title: "",
+			hover: false,
+			vow: false,
+			camp: "admire"
+		});
 	}
 	return spots;
 }
@@ -4432,23 +4637,28 @@ function stepVant(folk, land, dt, cols, rows) {
 		folk.bx += folk.bvx * dt;
 		folk.by += folk.bvy * dt;
 		if (!folk.ballHit) {
-			if (Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < 1.05) {
+			const plasma = folk.arm === "plasma" && !folk.ballKind;
+			if (plasma && folk.bx0 != null) {
+				const flown = Math.hypot((folk.bx - folk.bx0) * cols, (folk.by - folk.by0) * rows);
+				if (flown > 3.6) folk.ball = 0;
+			}
+			if (folk.ball > 0 && Math.hypot((folk.bx - land.x) * cols, (folk.by - land.y) * rows) < (plasma ? 0.72 : 1.05)) {
 				folk.ballHit = true;
 				nick(land, folk.ballDmg || .06);
-			} else {
+			} else if (folk.ball > 0) {
 				for (const other of folks) {
 					if (other.hp <= 0 || other.camp === "vant" || other.camp === "siege") continue;
-					if (Math.hypot((folk.bx - other.x) * cols, (folk.by - other.y) * rows) < .9) {
+					if (Math.hypot((folk.bx - other.x) * cols, (folk.by - other.y) * rows) < (plasma ? 0.64 : .9)) {
 						folk.ballHit = true;
-						pokeFolk(other, land, folk.arm === "plasma" ? 11 : 13, folk.id);
+						pokeFolk(other, land, plasma ? 6 : 13, folk.id);
 						break;
 					}
 				}
 				if (!folk.ballHit) {
 					const pile = nearestInfra(folk, cols, rows);
-					if (pile && Math.hypot((folk.bx - pile.x) * cols, (folk.by - pile.y) * rows) < 1.45) {
+					if (pile && Math.hypot((folk.bx - pile.x) * cols, (folk.by - pile.y) * rows) < (plasma ? 0.95 : 1.45)) {
 						folk.ballHit = true;
-						smashProp(land, pile.prop, folk.arm === "plasma" ? 20 : 16);
+						smashProp(land, pile.prop, plasma ? 8 : 16);
 					}
 				}
 			}
@@ -4513,22 +4723,79 @@ function stepVant(folk, land, dt, cols, rows) {
 	const ux = dx / dist;
 	const uy = dy / dist;
 	const rifle = folk.arm === "plasma";
-	const ranged = rifle || folk.cast === "yellow" || folk.cast === "blue";
+	const sword = folk.arm === "psword";
+	const mage = !rifle && !sword && (folk.cast === "yellow" || folk.cast === "blue");
+	const kiOk = kiNative(land);
 	folk.pose = "stand";
+	const close = td <= (sword ? 0.7 : 1.12);
+	const busyShot = folk.firing > 0 || folk.ball > 0 || (folk.slash || 0) > 0.05;
+	if ((sword || rifle || mage) && close) {
+		if (!busyShot && folk.atkCd <= 0) {
+			folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+			const punch = !sword || ((folk.mix || 0) % 3) === 2;
+			folk.mix = (folk.mix || 0) + 1;
+			if (sword && !punch) {
+				folk.slash = .3;
+				folk.atk = .34;
+				folk.atkCd = .56;
+				if (victim) pokeFolk(victim, land, 18, folk.id);
+				else if (prop) smashProp(land, prop, 20);
+				else nick(land, .052);
+			} else {
+				folk.atk = .26;
+				folk.atkCd = .64;
+				if (victim) pokeFolk(victim, land, 14, folk.id);
+				else if (prop) smashProp(land, prop, 16);
+				else nick(land, .046);
+			}
+		}
+		return;
+	}
+	if (sword) {
+		moveFolk(folk, land, ux, uy, 2.6, dt, cols, rows);
+		return;
+	}
+	const ranged = rifle || folk.cast === "yellow" || folk.cast === "blue";
 	if (ranged) {
 		const adx = dx * cols;
 		const ady = dy * rows;
 		const horizontal = Math.abs(adx) >= Math.abs(ady);
 		const side = horizontal ? Math.abs(ady) : Math.abs(adx);
 		const along = horizontal ? Math.abs(adx) : Math.abs(ady);
-		const reach = folk.cast === "blue" ? 4.6 : rifle ? 6.2 : 5.2;
+		const reach = mage && !kiOk ? 2.45 : folk.cast === "blue" ? 4.6 : rifle ? 3.6 : 5.2;
 		const aligned = side < .75;
 		const inReach = along > .85 && along < reach;
 		if (!(aligned && inReach) || folk.firing > 0 || folk.ball > 0) {
 			if (!(folk.firing > 0 || folk.ball > 0)) moveFolk(folk, land, Math.sign(adx) || 0, Math.sign(ady) || 0, rifle ? 2.15 : 2.25, dt, cols, rows);
 		} else if (folk.atkCd <= 0) {
 			folk.face = horizontal ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
-			if (folk.cast === "blue") {
+			if (rifle) {
+				const flight = .48;
+				const tile = Math.max(8, (cols + rows) / 2);
+				const speed = 3.6 / (flight * tile);
+				folk.bvx = ux * speed;
+				folk.bvy = uy * speed;
+				folk.bx0 = folk.x;
+				folk.by0 = folk.y;
+				folk.bx = folk.x + folk.bvx * .04;
+				folk.by = folk.y + folk.bvy * .04;
+				folk.ball = flight;
+				folk.ballHit = false;
+				folk.ballDmg = .022;
+				folk.ballKind = "";
+				folk.atkCd = .72;
+			} else if (mage && !kiOk) {
+				folk.art = "push";
+				folk.firing = .22;
+				folk.beamLen = .1;
+				folk.beamTravel = 0;
+				folk.atkCd = 1.05;
+				hear(land, "push");
+				if (victim) pokeFolk(victim, land, 12, folk.id);
+				else if (prop) smashProp(land, prop, 14);
+				else nick(land, .035);
+			} else if (folk.cast === "blue") {
+				folk.art = "ki";
 				folk.firing = .48;
 				folk.beamLen = .34;
 				folk.beamTravel = 0;
@@ -4538,16 +4805,18 @@ function stepVant(folk, land, dt, cols, rows) {
 				else if (prop) smashProp(land, prop, 24);
 				else nick(land, .08);
 			} else {
-				const speed = rifle ? .78 : .58;
+				folk.art = "ki";
+				const speed = .58;
 				folk.bvx = ux * speed;
 				folk.bvy = uy * speed;
 				folk.bx = folk.x + folk.bvx * .08;
 				folk.by = folk.y + folk.bvy * .08;
-				folk.ball = rifle ? .7 : 1.05;
+				folk.ball = 1.05;
 				folk.ballHit = false;
-				folk.ballDmg = rifle ? .055 : .06;
-				folk.atkCd = rifle ? .72 : 1.05;
-				if (!rifle) hear(land, "ki");
+				folk.ballDmg = .06;
+				folk.ballKind = "ki";
+				folk.atkCd = 1.05;
+				hear(land, "ki");
 			}
 		}
 		return;
@@ -4562,33 +4831,86 @@ function stepVant(folk, land, dt, cols, rows) {
 		else nick(land, .05);
 	}
 }
+var campPack = [];
+function campLiving(camp) {
+	campPack.length = 0;
+	for (let i = 0; i < folks.length; i++) {
+		const one = folks[i];
+		if (one.camp === camp && one.hp > 0) campPack.push(one);
+	}
+	return campPack;
+}
 function stepAdmire(folk, land, dt, cols, rows) {
-	const pack = folks.filter((one) => one.camp === folk.camp && one.hp > 0);
-	const count = Math.max(1, pack.length);
-	const slot = Math.max(0, pack.indexOf(folk));
-	const spread = slot - (count - 1) / 2;
-	const fx = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
-	const fy = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
-	const tx = Math.min(.96, Math.max(.04, land.x + (-fx * 1.2 + fy * spread * .9) / cols));
-	const ty = Math.min(.96, Math.max(.04, land.y + (-fy * 1.2 + -fx * spread * .9) / rows));
+	if (folk.camp === "watch") {
+		const pack = campLiving(folk.camp);
+		const count = Math.max(1, pack.length);
+		const slot = Math.max(0, pack.indexOf(folk));
+		const spread = slot - (count - 1) / 2;
+		const fx = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+		const fy = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
+		const tx = Math.min(.96, Math.max(.04, land.x + (-fx * 1.2 + fy * spread * .9) / cols));
+		const ty = Math.min(.96, Math.max(.04, land.y + (-fy * 1.2 + -fx * spread * .9) / rows));
+		const dx = tx - folk.x;
+		const dy = ty - folk.y;
+		const dist = Math.hypot(dx * cols, dy * rows);
+		if (dist > .4) {
+			const n = Math.hypot(dx, dy) || 1e-4;
+			moveFolk(folk, land, dx / n, dy / n, 2.5, dt, cols, rows);
+		} else {
+			folk.gait = false;
+			const faceX = land.x - folk.x;
+			const faceY = land.y - folk.y;
+			folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
+		}
+		if (folk.sayCd <= 0) {
+			folk.say = WATCH_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % WATCH_LINES.length];
+			folk.sayT = 2.6;
+			folk.sayCd = 4.2;
+		}
+		return;
+	}
+	if (folk.fruit == null) folk.fruit = 3;
+	const greeted = !!folk.met;
+	let tx = land.x;
+	let ty = land.y;
+	if (greeted) {
+		const pack = campLiving(folk.camp);
+		const count = Math.max(1, pack.length);
+		const slot = Math.max(0, pack.indexOf(folk));
+		const spread = slot - (count - 1) / 2;
+		const fx = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+		const fy = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
+		tx = Math.min(.96, Math.max(.04, land.x + (-fx * 1.2 + fy * spread * .9) / cols));
+		ty = Math.min(.96, Math.max(.04, land.y + (-fy * 1.2 + -fx * spread * .9) / rows));
+	}
 	const dx = tx - folk.x;
 	const dy = ty - folk.y;
 	const dist = Math.hypot(dx * cols, dy * rows);
-	if (dist > .4) {
+	if (!greeted && dist < 1.15) {
+		folk.met = true;
+		folk.gait = false;
+		const faceX = land.x - folk.x;
+		const faceY = land.y - folk.y;
+		folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
+		folk.say = offeringLine(land, folk, true);
+		folk.sayT = 3.6;
+		folk.sayCd = 4.8;
+		return;
+	}
+	if (dist > (greeted ? .4 : 1.15)) {
 		const n = Math.hypot(dx, dy) || 1e-4;
-		moveFolk(folk, land, dx / n, dy / n, 2.5, dt, cols, rows);
+		moveFolk(folk, land, dx / n, dy / n, greeted ? 2.5 : 2.15, dt, cols, rows);
 	} else {
 		folk.gait = false;
 		const faceX = land.x - folk.x;
 		const faceY = land.y - folk.y;
 		folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
 	}
-	if (folk.sayCd <= 0) {
-		const lines = folk.camp === "watch" ? WATCH_LINES : ADMIRE_LINES;
-		folk.say = lines[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % lines.length];
-		folk.sayT = 2.6;
-		folk.sayCd = folk.camp === "watch" ? 4.2 : 3.2;
-	}
+	if (!folk.met || folk.sayCd > 0) return;
+	if ((folk.fruit || 0) <= 0) folk.say = STAY_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % STAY_LINES.length];
+	else folk.say = offeringLine(land, folk, false);
+	folk.sayT = 2.8;
+	folk.sayCd = folk.camp === "watch" ? 4.2 : 4.6;
 }
 function tryFightVant(folk, land, dt, cols, rows) {
 	if (!land.war || land.warFlee) return false;
@@ -4682,6 +5004,27 @@ function stepArkHold(land, dt) {
 	}
 	if (land.arkPull >= 10 && !land.arkReady) land.arkReady = true;
 }
+function seatArkChase(land) {
+	const { cols, rows } = metrics("ark");
+	const thief = folks.find((folk) => folk.id === "ark-thief" && folk.hp > 0);
+	const guard = folks.find((folk) => folk.id === "ark-guard" && folk.hp > 0);
+	if (thief) {
+		thief.x = 11.5 / cols;
+		thief.y = 12.35 / rows;
+		thief.gait = true;
+		thief.face = 3;
+		thief.say = "It shall be mine!";
+		thief.sayT = 1.6;
+	}
+	if (guard) {
+		guard.x = 12.8 / cols;
+		guard.y = 13.15 / rows;
+		guard.gait = true;
+		guard.face = 3;
+		guard.say = "No don't touch it!";
+		guard.sayT = 1.4;
+	}
+}
 function stepArkTale(land, dt) {
 	if ((land.arkFlash || 0) > 0) land.arkFlash = Math.max(0, land.arkFlash - dt);
 	if (land.zone !== "ark") {
@@ -4739,19 +5082,15 @@ function stepArkTale(land, dt) {
 		land.arkTaleT = 0;
 	}
 	const veiled = (land.veil || 0) > 0.4;
-	if (veiled && (land.arkTale === "wait" || land.arkTale === "pursue")) land.arkTaleT = 0;
-	else if (land.arkTale && land.arkTale !== "done") {
+	if (!veiled && (!land.arkTale || land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout")) {
+		land.arkTale = "chase";
+		land.arkTaleT = 0.35;
+		seatArkChase(land);
+	} else if (veiled && (land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout" || !land.arkTale)) {
+		land.arkTaleT = 0;
+	} else if (land.arkTale && land.arkTale !== "done") {
 		land.arkTaleT = (land.arkTaleT || 0) + dt;
-		if (land.arkTale === "wait" && land.arkTaleT >= 2.5) {
-			land.arkTale = "pursue";
-			land.arkTaleT = 0;
-		} else if (land.arkTale === "pursue" && land.arkTaleT >= 2.6) {
-			land.arkTale = "shout";
-			land.arkTaleT = 0;
-		} else if (land.arkTale === "shout" && land.arkTaleT >= 0.65) {
-			land.arkTale = "chase";
-			land.arkTaleT = 0;
-		} else if (land.arkTale === "struck" && land.arkTaleT >= 0.28) {
+		if (land.arkTale === "struck" && land.arkTaleT >= 0.28) {
 			land.arkTale = "mourn";
 			land.arkTaleT = 0;
 		} else if (land.arkTale === "mourn" && land.arkTaleT >= 2.4) markArkTold(land);
@@ -4992,6 +5331,7 @@ function stepFolks(land, dt) {
 		} else if (land.duelPrompt) land.duelPrompt = "";
 	}
 	ensureFolks(land);
+	syncPods(land, dt);
 	refreshArk(land);
 	if ((land.tradeCd || 0) > 0) land.tradeCd = Math.max(0, land.tradeCd - dt);
 	if (land.zone === "lab" && land.tradePrompt) {
@@ -5010,6 +5350,7 @@ function stepFolks(land, dt) {
 		if (folk.sayCd > 0) folk.sayCd = Math.max(0, folk.sayCd - dt);
 		if (folk.numT > 0) folk.numT = Math.max(0, folk.numT - dt);
 		if (folk.atk > 0) folk.atk = Math.max(0, folk.atk - dt);
+		if ((folk.slash || 0) > 0) folk.slash = Math.max(0, folk.slash - dt);
 		if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
 		if ((folk.pokeT || 0) > 0) folk.pokeT = Math.max(0, folk.pokeT - dt);
 		if (folk.hp <= 0) {
@@ -5024,6 +5365,12 @@ function stepFolks(land, dt) {
 					folk.down = 0;
 				}
 			}
+			continue;
+		}
+		if (folk.sealed) {
+			folk.gait = false;
+			folk.ball = 0;
+			folk.firing = 0;
 			continue;
 		}
 		if (folk.role === "god") folk.burn = 0;
@@ -5178,7 +5525,8 @@ function stepFolks(land, dt) {
 		if (folk.firing > 0) {
 			folk.firing = Math.max(0, folk.firing - dt);
 			folk.beamTravel = Math.min(1, folk.beamTravel + dt * 1.7);
-			beamHits(folk, land, cols, rows);
+			if (folk.art === "push") pushHits(folk, land, cols, rows);
+			else beamHits(folk, land, cols, rows);
 		}
 		if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
 		if (folk.ball > 0) {
@@ -5282,12 +5630,24 @@ function stepFolks(land, dt) {
 		const uy = dy * rows / distTiles;
 		const adx = dx * cols;
 		const ady = dy * rows;
-		const ranged = folk.cast === "blue" || folk.cast === "yellow";
+		const monk = isMonk(folk);
+		const allowKi = kiNative(land) || (monk && studentArts(land).indexOf("ki") >= 0);
+		const ranged = (folk.cast === "yellow" && (folk.arm === "plasma" || kiNative(land))) || (folk.cast === "blue" && allowKi);
 		let mx = 0;
 		let my = 0;
 		if (folk.ai === "flee") {
 			mx = -ux;
 			my = -uy;
+		} else if (monk && folk.cast === "blue" && !allowKi && distTiles > 1.15 && distTiles < 2.45 && folk.atkCd <= 0 && folk.firing <= 0 && folk.ball <= 0) {
+			folk.art = "push";
+			folk.face = Math.abs(adx) >= Math.abs(ady) ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+			folk.firing = .22;
+			folk.beamLen = .08;
+			folk.beamTravel = 0;
+			folk.beamHit = false;
+			folk.atk = .2;
+			folk.atkCd = 1.05;
+			hear(land, "push");
 		} else if (ranged) {
 			const horizontal = Math.abs(adx) >= Math.abs(ady);
 			const side = horizontal ? Math.abs(ady) : Math.abs(adx);
@@ -5309,10 +5669,12 @@ function stepFolks(land, dt) {
 			} else if (folk.atkCd <= 0) {
 				folk.face = horizontal ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
 				if (folk.cast === "yellow") {
-					launchFolkBall(folk, .08, land, cols, rows);
+					if (folk.arm !== "plasma") folk.art = "ki";
+					launchFolkBall(folk, .08, land, cols, rows, folk.arm === "plasma" ? "" : "ki");
 					folk.atk = .28;
 					folk.atkCd = 1.05;
 				} else {
+					folk.art = "ki";
 					folk.firing = .52;
 					folk.beamLen = Math.min(.46, (along + 1.35) / Math.max(cols, rows));
 					folk.beamTravel = 0;
@@ -5389,7 +5751,12 @@ function stepFolks(land, dt) {
 		folk.step = mount.step;
 	}
 	arkShock(land, dt);
-	folks = folks.filter((folk) => folk.hp > 0 || folk.numT > 0 || (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee));
+	let kept = 0;
+	for (let i = 0; i < folks.length; i++) {
+		const folk = folks[i];
+		if (folk.hp > 0 || folk.numT > 0 || (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee)) folks[kept++] = folk;
+	}
+	folks.length = kept;
 	if (land.warFlee && !folks.some((folk) => (folk.camp === "vant" || folk.camp === "siege") && folk.hp > 0)) {
 		land.warFlee = false;
 		folkKey = "";
@@ -7199,9 +7566,14 @@ function paint(ctx, img, x, y, height, flip, flash = false) {
 			return w;
 		}
 	}
+	if (!flip) {
+		if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(img, x - w / 2, y - height, w, height);
+		return w;
+	}
 	ctx.save();
 	ctx.translate(x, y);
-	if (flip) ctx.scale(-1, 1);
+	ctx.scale(-1, 1);
 	ctx.imageSmoothingEnabled = false;
 	ctx.drawImage(img, -w / 2, -height, w, height);
 	ctx.restore();
@@ -7269,17 +7641,177 @@ function drawHood(ctx, fx, fy, height, face) {
 	ctx.fill();
 	ctx.restore();
 }
-function drawPlasma(ctx, x, y, r) {
+function drawPlasma(ctx, x, y, r, ang) {
+	if (ready(plasmaBolt)) {
+		const w = Math.max(22, r * 7.4);
+		const aspect = plasmaBolt.naturalWidth / Math.max(1, plasmaBolt.naturalHeight);
+		const h = w / aspect;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(ang || 0);
+		ctx.imageSmoothingEnabled = true;
+		ctx.drawImage(plasmaBolt, -w * 0.62, -h / 2, w, h);
+		ctx.restore();
+		return;
+	}
 	ctx.save();
-	ctx.fillStyle = "rgba(126, 240, 255, 0.35)";
+	ctx.fillStyle = "rgba(255, 48, 32, 0.4)";
 	ctx.beginPath();
 	ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.fillStyle = "#e8fdff";
+	ctx.fillStyle = "#fff1ea";
 	ctx.beginPath();
 	ctx.arc(x, y, r, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
+}
+function podKeyOf(land) {
+	return `${land.place}|${land.zone}|${land.warSeed || 1}`;
+}
+const POD_FALL = 0.62;
+const POD_HATCH = 0.4;
+function releaseSealed() {
+	for (const folk of folks) {
+		if (!folk.sealed) continue;
+		folk.sealed = false;
+		if (folk.x < 0 || folk.y < 0) {
+			folk.x = folk.homeX > 0 ? folk.homeX : .5;
+			folk.y = folk.homeY > 0 ? folk.homeY : .55;
+		}
+	}
+}
+function holdSealed(land) {
+	for (const pod of land.pods || []) {
+		if (pod.opened) continue;
+		const folk = folks.find((one) => one.id === pod.folkId);
+		if (!folk || folk.hp <= 0) continue;
+		folk.sealed = true;
+		folk.x = -4;
+		folk.y = -4;
+		folk.ball = 0;
+		folk.firing = 0;
+		folk.gait = false;
+	}
+}
+function podSite(land, folk, i, taken) {
+	const { cols, rows } = metrics(land.zone);
+	const cells = openCells(land);
+	let best = null;
+	let score = -1;
+	const seed = kinHash(`${folk.id}|pod|${i}|${land.warSeed || 1}`);
+	for (let n = 0; n < cells.length; n++) {
+		const cell = cells[(seed + n * 5) % cells.length];
+		const d = Math.hypot((cell.x - land.x) * cols, (cell.y - land.y) * rows);
+		if (d < 2.6 || d > 8.2) continue;
+		if (taken.some((p) => Math.hypot((p.x - cell.x) * cols, (p.y - cell.y) * rows) < 2.1)) continue;
+		const s = 6 - Math.abs(d - 5);
+		if (s > score) {
+			score = s;
+			best = cell;
+		}
+	}
+	if (best) return best;
+	return { x: folk.homeX || folk.x, y: folk.homeY || folk.y };
+}
+function spawnPods(land) {
+	const pool = folks.filter((folk) => folk.camp === "vant" && folk.hp > 0 && !folk.boss && !folk.ward);
+	pool.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+	const n = Math.min(pool.length, 2 + (kinHash(podKeyOf(land)) % 2));
+	const taken = [];
+	const now = land.clock || 0;
+	let wait = 0.5;
+	if (land.dropping) {
+		const left = land.dropWait ? 2.6 : Math.max(0, DROP_END - (land.dropT || 0));
+		wait = left + 0.55;
+	}
+	const pods = [];
+	for (let i = 0; i < n; i++) {
+		const folk = pool[i];
+		const site = podSite(land, folk, i, taken);
+		folk.homeX = site.x;
+		folk.homeY = site.y;
+		folk.sealed = true;
+		folk.x = -4;
+		folk.y = -4;
+		const pod = {
+			id: `pod-${folk.id}`,
+			folkId: folk.id,
+			x: site.x,
+			y: site.y,
+			go: now + wait + i * 1.4,
+			t: 0,
+			sonic: false,
+			hit: false,
+			opened: false
+		};
+		taken.push(pod);
+		pods.push(pod);
+	}
+	return pods;
+}
+function openPod(land, pod) {
+	pod.opened = true;
+	const folk = folks.find((one) => one.id === pod.folkId);
+	if (!folk || folk.hp <= 0) return;
+	folk.sealed = false;
+	folk.x = pod.x;
+	folk.y = Math.min(.96, pod.y + .03);
+	folk.homeX = folk.x;
+	folk.homeY = folk.y;
+	folk.face = 0;
+	folk.gait = true;
+	folk.say = folk.arm === "psword" ? "Blade out." : "Plasma live.";
+	folk.sayT = 1.35;
+	folk.sayCd = 2.4;
+}
+function syncPods(land, dt) {
+	if ((land.podQuake || 0) > 0) land.podQuake = Math.max(0, land.podQuake - dt * 0.34);
+	if (land.preview || land.intro === "alert" || land.pendingWar) {
+		land.podJet = 0;
+		return;
+	}
+	if (!land.war || land.warFlee) {
+		land.podJet = 0;
+		releaseSealed();
+		if (land.pods) for (const pod of land.pods) pod.opened = true;
+		return;
+	}
+	const key = podKeyOf(land);
+	if (land.podKey !== key) {
+		const saved = podSeen.get(key);
+		if (saved) land.pods = saved;
+		else {
+			land.pods = spawnPods(land);
+			hear(land, "sonic-arm");
+		}
+		land.podKey = key;
+		podSeen.set(key, land.pods);
+	}
+	holdSealed(land);
+	let jet = 0;
+	const now = land.clock || 0;
+	for (const pod of land.pods || []) {
+		if (pod.opened) continue;
+		const age = now - pod.go;
+		if (age < 0) continue;
+		pod.t = age;
+		if (age < POD_FALL) {
+			jet = 1;
+			if (!pod.sonic && age >= POD_FALL * 0.62) {
+				pod.sonic = true;
+				hear(land, "sonic");
+			}
+		} else if (!pod.hit) {
+			pod.hit = true;
+			if (age < POD_FALL + 0.4) {
+				hear(land, "land-hit");
+				land.podQuake = Math.max(land.podQuake || 0, 1);
+				land.quake = Math.max(land.quake || 0, 1.05);
+			}
+		}
+		if (age >= POD_FALL + POD_HATCH) openPod(land, pod);
+	}
+	land.podJet = jet;
 }
 function podList(land) {
 	const { cols, rows } = metrics(land.zone);
@@ -7302,6 +7834,93 @@ function podList(land) {
 	}
 	return out;
 }
+function stampPod(ctx, x, y, scale) {
+	const dw = TILE * 1.45 * scale;
+	if (ready(podImg)) {
+		const dh = dw * (podImg.naturalHeight / Math.max(1, podImg.naturalWidth));
+		ctx.drawImage(podImg, x - dw / 2, y - dh * .78, dw, dh);
+		return dh;
+	}
+	ctx.save();
+	ctx.fillStyle = "#12151c";
+	ctx.beginPath();
+	ctx.ellipse(x, y - dw * .32, dw * .36, dw * .52, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+	return dw * .9;
+}
+function drawPods(ctx, land, aw, ah) {
+	if ((!land.war && !land.warFlee) || land.preview) return;
+	const live = land.pods || [];
+	if (ready(podImg)) {
+		const spots = podList(land);
+		for (const spot of spots) {
+			if (live.some((pod) => Math.hypot(pod.x - spot.x, pod.y - spot.y) < .07)) continue;
+			stampPod(ctx, spot.x * aw, spot.y * ah, 1);
+		}
+	}
+	for (const pod of live) {
+		if ((land.clock || 0) < pod.go || !pod.hit) continue;
+		const x = pod.x * aw;
+		const y = pod.y * ah;
+		stampPod(ctx, x, y, 1);
+		if (!pod.opened) {
+			const u = Math.min(1, Math.max(0, (pod.t - POD_FALL) / POD_HATCH));
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			ctx.fillStyle = `rgba(140, 230, 255, ${0.35 + u * 0.45})`;
+			ctx.fillRect(x - 2 - u * 5, y - TILE * .55, 4 + u * 10, TILE * .42);
+			ctx.restore();
+		}
+	}
+}
+function drawFallingPods(ctx, land, aw, ah) {
+	if (!land.war || land.preview) return;
+	for (const pod of land.pods || []) {
+		if ((land.clock || 0) < pod.go || pod.hit) {
+			if (pod.hit && pod.t - POD_FALL < 0.32) {
+				const age = pod.t - POD_FALL;
+				const a = 1 - age / 0.32;
+				const x = pod.x * aw;
+				const y = pod.y * ah;
+				ctx.save();
+				ctx.globalCompositeOperation = "lighter";
+				ctx.fillStyle = `rgba(255,255,255,${0.45 * a})`;
+				ctx.beginPath();
+				ctx.arc(x, y - TILE * .2, TILE * (0.35 + age * 3.2), 0, Math.PI * 2);
+				ctx.fill();
+				ctx.strokeStyle = `rgba(190, 244, 255, ${0.7 * a})`;
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.arc(x, y - TILE * .15, TILE * (0.55 + age * 2.4), 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.restore();
+			}
+			continue;
+		}
+		const u = Math.min(1, (pod.t || 0) / POD_FALL);
+		const ease = u * u * u;
+		const x = pod.x * aw;
+		const groundY = pod.y * ah;
+		const y = groundY - (1 - ease) * TILE * 6.8;
+		const scale = 0.18 + 0.9 * ease;
+		ctx.save();
+		ctx.globalCompositeOperation = "lighter";
+		const tail = TILE * (1.6 + ease * 5.2);
+		const streak = ctx.createLinearGradient(x, y - tail, x, y + TILE * .2);
+		streak.addColorStop(0, "rgba(255,255,255,0)");
+		streak.addColorStop(.55, `rgba(210, 246, 255, ${0.28 + ease * 0.35})`);
+		streak.addColorStop(1, "rgba(255,255,255,0.9)");
+		ctx.strokeStyle = streak;
+		ctx.lineWidth = 2 + ease * 5;
+		ctx.beginPath();
+		ctx.moveTo(x, y - tail);
+		ctx.lineTo(x, Math.min(groundY, y + TILE * .15));
+		ctx.stroke();
+		ctx.restore();
+		stampPod(ctx, x, y, scale);
+	}
+}
 function drawGates(ctx, land, aw, ah) {
 	const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
 	if (!cells.length) return;
@@ -7322,15 +7941,6 @@ function drawGates(ctx, land, aw, ah) {
 		ctx.fill();
 	}
 	ctx.restore();
-}
-function drawPods(ctx, land, aw, ah) {
-	if ((!land.war && !land.warFlee) || !ready(podImg)) return;
-	const spots = podList(land);
-	for (const spot of spots) {
-		const dw = TILE * 1.45;
-		const dh = dw * (podImg.naturalHeight / Math.max(1, podImg.naturalWidth));
-		ctx.drawImage(podImg, spot.x * aw - dw / 2, spot.y * ah - dh * .78, dw, dh);
-	}
 }
 function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
 	const x = (flip ? -1 : 1) * (-bodyW / 2 + fx * bodyW);
@@ -8328,19 +8938,91 @@ function rubbleSize(p, img) {
 	}
 	return { dw, dh };
 }
+function stampHeld(ctx, img, length, grip) {
+	if (!ready(img)) return false;
+	const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+	const w = length;
+	const h = w / aspect;
+	const prev = ctx.imageSmoothingEnabled;
+	ctx.imageSmoothingEnabled = true;
+	ctx.drawImage(img, -w * grip, -h / 2, w, h);
+	ctx.imageSmoothingEnabled = prev;
+	return true;
+}
+function drawPlasmaSword(ctx, folk, fx, fy, height) {
+	const slash = (folk.slash || 0) > 0;
+	const face = folk.face;
+	const swing = slash ? 1 - Math.min(1, (folk.slash || 0) / .3) : 0;
+	ctx.save();
+	ctx.translate(fx + (face === 1 ? -height * .06 : height * .1), fy - height * .48);
+	const base = face === 1 ? Math.PI : face === 3 ? -Math.PI / 2 : face === 0 ? Math.PI / 2 : 0;
+	ctx.rotate(base + (slash ? -1.05 + swing * 1.55 : -0.15));
+	if (!stampHeld(ctx, plasmaSword, height * 1.28, 0.14)) {
+		ctx.shadowColor = "#ff2a18";
+		ctx.shadowBlur = 12;
+		const len = height * (slash ? .84 : .66);
+		const grd = ctx.createLinearGradient(0, 0, len, 0);
+		grd.addColorStop(0, "#2a100e");
+		grd.addColorStop(.2, "#ff3b2a");
+		grd.addColorStop(.62, "#fff4f0");
+		grd.addColorStop(1, "rgba(255, 40, 24, 0)");
+		ctx.fillStyle = grd;
+		ctx.beginPath();
+		ctx.moveTo(height * .08, -4.5);
+		ctx.lineTo(len, 0);
+		ctx.lineTo(height * .08, 4.5);
+		ctx.closePath();
+		ctx.fill();
+		ctx.shadowBlur = 0;
+		ctx.fillStyle = "#9aa7b2";
+		ctx.fillRect(0, -4, height * .1, 8);
+	}
+	ctx.restore();
+	if (!slash) return;
+	ctx.save();
+	ctx.translate(fx, fy - height * .42);
+	ctx.strokeStyle = "rgba(255, 70, 48, 0.92)";
+	ctx.shadowColor = "#ff2414";
+	ctx.shadowBlur = 10;
+	ctx.lineWidth = Math.max(2, height * .04);
+	ctx.beginPath();
+	const a0 = face === 1 ? Math.PI * .55 : face === 2 ? -Math.PI * .2 : face === 3 ? -Math.PI * .95 : Math.PI * .08;
+	ctx.arc(0, 0, height * .48, a0, a0 + 1.15);
+	ctx.stroke();
+	ctx.restore();
+}
 function drawArm(ctx, folk, fx, fy, height) {
+	if (folk.arm === "psword") {
+		drawPlasmaSword(ctx, folk, fx, fy, height);
+		return;
+	}
 	if (folk.arm !== "sword" && folk.arm !== "spear" && folk.arm !== "plasma") return;
 	ctx.save();
 	ctx.translate(fx + (folk.face === 1 ? -height * .1 : height * .12), fy - height * .42);
 	ctx.rotate(folk.face === 1 ? Math.PI : folk.face === 3 ? -Math.PI / 2 : folk.face === 0 ? Math.PI / 2 : 0);
-	ctx.fillStyle = folk.arm === "plasma" ? "#7ef0ff" : folk.arm === "spear" ? "#c4a574" : "#e4e8ee";
-	ctx.fillRect(0, -2, folk.arm === "spear" ? height * .72 : height * .4, 4);
-	if (folk.arm === "spear") {
-		ctx.beginPath();
-		ctx.moveTo(height * .72, -5);
-		ctx.lineTo(height * .86, 0);
-		ctx.lineTo(height * .72, 5);
-		ctx.fill();
+	if (folk.arm === "plasma") {
+		if (!stampHeld(ctx, plasmaRifle, height * 1.05, 0.3)) {
+			ctx.shadowColor = "#ff2a18";
+			ctx.shadowBlur = 8;
+			ctx.fillStyle = "#6e747c";
+			ctx.fillRect(0, -3.5, height * .16, 7);
+			ctx.fillStyle = "#ffd0c8";
+			ctx.fillRect(height * .14, -1.6, height * .4, 3.2);
+			ctx.fillStyle = "#ff3a28";
+			ctx.beginPath();
+			ctx.arc(height * .56, 0, 3.4, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	} else {
+		ctx.fillStyle = folk.arm === "spear" ? "#c4a574" : "#e4e8ee";
+		ctx.fillRect(0, -2, folk.arm === "spear" ? height * .72 : height * .4, 4);
+		if (folk.arm === "spear") {
+			ctx.beginPath();
+			ctx.moveTo(height * .72, -5);
+			ctx.lineTo(height * .86, 0);
+			ctx.lineTo(height * .72, 5);
+			ctx.fill();
+		}
 	}
 	ctx.restore();
 }
@@ -8731,23 +9413,25 @@ function snowCap(ctx, item) {
 	const dh = Math.min(item.dh * 0.22, dw * (img.naturalHeight / Math.max(1, img.naturalWidth)));
 	ctx.drawImage(img, item.cx - dw / 2, item.foot - item.dh - dh * 0.08, dw, dh);
 }
-function drawHealRings(ctx, placed, land) {
+function drawHealRings(ctx, placed, land, see) {
 	if (lightsOut(land)) return;
 	if (!(land.zone in { pad: 1, town: 1 })) return;
 	ctx.save();
 	ctx.strokeStyle = "rgba(255,255,255,0.92)";
 	ctx.lineWidth = 1.25;
+	const rad = HEAL_REACH * TILE;
 	for (const item of placed) {
 		if (item.p.kind !== "spire" || item.rubble || !(item.p.hpNow > 0)) continue;
 		const x = (item.p.c + item.p.cw / 2) * TILE;
 		const y = (item.p.r + item.p.ch / 2) * TILE;
+		if (see && !see(x - rad, y - rad, x + rad, y + rad)) continue;
 		ctx.beginPath();
-		ctx.arc(x, y, HEAL_REACH * TILE, 0, Math.PI * 2);
+		ctx.arc(x, y, rad, 0, Math.PI * 2);
 		ctx.stroke();
 	}
 	ctx.restore();
 }
-function drawSpireAura(ctx, placed, land, cols, rows) {
+function drawSpireAura(ctx, placed, land, cols, rows, see) {
 	if (lightsOut(land)) return;
 	const pc = land.x * cols;
 	const pr = land.y * rows;
@@ -8760,6 +9444,7 @@ function drawSpireAura(ctx, placed, land, cols, rows) {
 		const reach = TILE * (near ? 2.55 : 1.15) * pulse;
 		const hx = item.cx;
 		const hy = item.foot - TILE * .04;
+		if (see && !see(hx - reach, hy - reach, hx + reach, hy + reach)) continue;
 		const glow = ctx.createRadialGradient(hx, hy, TILE * .06, hx, hy, reach);
 		const a = (near ? .5 : .18) * pulse;
 		glow.addColorStop(0, `rgba(255, 246, 220, ${.5 * a})`);
@@ -8819,6 +9504,7 @@ export function renderLand(ctx, w, h, land) {
 	if (land.zone === "vista") camY += viewH * 0.16;
 	camX = aw < viewW ? (aw - viewW) / 2 : Math.min(Math.max(0, aw - viewW), Math.max(0, camX));
 	camY = ah < viewH ? (ah - viewH) / 2 : Math.min(Math.max(0, ah - viewH), Math.max(0, camY));
+	const see = (x0, y0, x1, y1) => x1 >= camX && x0 <= camX + viewW && y1 >= camY && y0 <= camY + viewH;
 	const sky = skyLook(land.clock);
 	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze" || land.zone === "bank" || land.zone === "ark";
 	ctx.clearRect(0, 0, w, h);
@@ -8832,8 +9518,8 @@ export function renderLand(ctx, w, h, land) {
 		const mag = (1 - t / 3) * 8;
 		shakeX = Math.sin(t * 46) * mag;
 		shakeY = Math.cos(t * 33) * mag * .65;
-	} else if (land.quake > 0) {
-		const mag = land.quake * 9;
+	} else if (land.quake > 0 || (land.podQuake || 0) > 0) {
+		const mag = Math.max(land.quake || 0, (land.podQuake || 0) * 0.85) * 9;
 		shakeX = Math.sin((land.clock || 0) * 52) * mag;
 		shakeY = Math.cos((land.clock || 0) * 37) * mag * .6;
 	} else if ((land.arkStorm || 0) > 0 || (land.arkFlash || 0) > 0) {
@@ -8891,6 +9577,7 @@ export function renderLand(ctx, w, h, land) {
 	for (const item of placed) {
 		if (item.rubble) continue;
 		if (item.p.layer !== "ground" || item.p.kind === "fence" || item.p.kind === "bridge" || item.p.kind === "tree") continue;
+		if (!see(item.cx - item.dw * .5, item.foot - item.dh, item.cx + item.dw * .5, item.foot + 6)) continue;
 		if (item.p.kind === "launch") {
 			drawLaunchPad(ctx, item.cx, item.foot, item.dw, item.dh);
 			continue;
@@ -8901,9 +9588,10 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillRect(item.p.c * TILE, item.p.r * TILE, item.p.cw * TILE, item.p.ch * TILE);
 		}
 	}
-	drawHealRings(ctx, placed, land);
+	drawHealRings(ctx, placed, land, see);
 	if (land.war) drawPods(ctx, land, aw, ah);
 	const drawFolk = (folk) => {
+		if (folk.sealed) return;
 		if (folk.hp <= 0 && !(folk.id === "ark-thief" && (land.arkFlash || 0) > 0)) return;
 		const mind = (kit === 2 || kit === 5) && !peopleSprite(kit, 0, "m");
 		const casting = folk.cast === "yellow" || folk.cast === "blue" || folk.cast === "twin";
@@ -8934,9 +9622,7 @@ export function renderLand(ctx, w, h, land) {
 			const lunge = folk.jab > .04 ? (folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0) * charPx * .04 : 0;
 			const height = tall * (folk.scale || 1);
 			const bodyW = paint(ctx, aloft ? sprite : gaitFrame(sprite, folk), fx + lunge, fy - bob, height, folk.face === 1, flash);
-			if (folk.art === "ki" || folk.art === "ice") {
-				if (folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy - bob, height, bodyW, aw);
-			}
+			if ((folk.art === "ki" || folk.art === "ice" || folk.art === "push") && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy - bob, height, bodyW, aw);
 			if (folk.title && (folk.camp === "siege" || folk.camp === "defend")) {
 				ctx.save();
 				ctx.font = `600 ${Math.round(charPx * .16)}px sans-serif`;
@@ -8957,7 +9643,7 @@ export function renderLand(ctx, w, h, land) {
 			const bodyW = paint(ctx, gaitFrame(posed.img, folk), fx, fy, height, posed.flip, flash);
 			if (folk.cast) drawHood(ctx, fx, fy, height, folk.face);
 			drawArm(ctx, folk, fx, fy, height);
-			if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+			if ((folk.cast === "blue" || folk.art === "push" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
 			if (folk.boss) {
 				ctx.save();
 				ctx.font = `bold ${Math.round(charPx * .2)}px sans-serif`;
@@ -9017,7 +9703,7 @@ export function renderLand(ctx, w, h, land) {
 				if (folk.pose === "sit" && !up) height *= .82;
 				const bodyW = paint(ctx, gaitFrame(kin.img, folk), fx, fy, height, kin.flip, flash);
 				drawArm(ctx, folk, fx, fy, height);
-				if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+				if ((folk.cast === "blue" || folk.art === "push" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
 				return;
 			}
 		}
@@ -9103,7 +9789,7 @@ export function renderLand(ctx, w, h, land) {
 		}
 		const bodyW = paint(ctx, gaitFrame(sprite, folk), fx, fy, height, flip, flash);
 		drawArm(ctx, folk, fx, fy, height);
-		if ((folk.cast === "blue" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+		if ((folk.cast === "blue" || folk.art === "push" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
 	};
 	const drawHero = () => {
 		if (land.dropping && land.dropWait) return;
@@ -9168,6 +9854,7 @@ export function renderLand(ctx, w, h, land) {
 	const layers = [];
 	for (const item of placed) {
 		if (item.p.layer === "ground") continue;
+		if (!see(item.cx - item.dw * .5, item.foot - item.dh, item.cx + item.dw * .5, item.foot + TILE * .4)) continue;
 		layers.push({
 			y: propSort(land.zone, item.p),
 			draw: () => {
@@ -9198,7 +9885,12 @@ export function renderLand(ctx, w, h, land) {
 			}
 		});
 	}
-	for (const folk of folks) layers.push({
+	for (const folk of folks) {
+		const fx = folk.x * aw;
+		const feet = folk.y * ah;
+		const reach = tall * Math.max(1.35, folk.scale || 1) + charPx;
+		if (!see(fx - reach, feet - reach, fx + reach, feet + charPx * .25)) continue;
+		layers.push({
 		y: folk.y + (folk.ride ? .004 : folk.pose === "sleep" ? .12 : .001),
 		draw: () => {
 			drawFolk(folk);
@@ -9234,6 +9926,7 @@ export function renderLand(ctx, w, h, land) {
 			}
 		}
 	});
+	}
 	layers.push({
 		y: heroY + .001,
 		draw: drawHero
@@ -9245,25 +9938,31 @@ export function renderLand(ctx, w, h, land) {
 			else drawOrb(ctx, land.bx * aw, land.by * ah, charPx * .16, land.ballKind);
 		}
 	});
-	for (const folk of folks) if (folk.ball > 0) layers.push({
+	for (const folk of folks) if (folk.ball > 0) {
+		const bx = folk.bx * aw;
+		const by = folk.by * ah;
+		if (!see(bx - 72, by - 72, bx + 72, by + 72)) continue;
+		layers.push({
 		y: folk.by,
 		draw: () => {
 			const r = (folk.cast === "twin" ? charPx : tall * (folk.scale || 1)) * .12;
-			if (folk.arm === "plasma") drawPlasma(ctx, folk.bx * aw, folk.by * ah, r);
+			if (folk.arm === "plasma") drawPlasma(ctx, folk.bx * aw, folk.by * ah, r, Math.atan2(folk.bvy || 0, folk.bvx || 1));
 			else if (folk.ballKind === "ice") drawIcicle(ctx, folk.bx * aw, folk.by * ah, r * .7, Math.atan2(folk.bvy || 0, folk.bvx || 0));
 			else if (folk.ballKind === "fire" || folk.art === "fire") drawOrb(ctx, folk.bx * aw, folk.by * ah, r, "fire");
 			else drawOrb(ctx, folk.bx * aw, folk.by * ah, r);
 		}
 	});
+	}
 	layers.sort((a, b) => a.y - b.y);
 	for (const layer of layers) layer.draw();
 	if (land.shock > 0) drawShock(ctx, land.x * aw, heroY * ah, land.shock, land.art || "push");
 	const night = (indoor ? sky.dark * .62 : sky.dark);
 	if (night > 0.004) {
 		ctx.fillStyle = `rgba(6, 10, 28, ${night})`;
-		ctx.fillRect(0, 0, aw, ah);
+		ctx.fillRect(camX - 28, camY - 28, viewW + 56, viewH + 56);
 	}
-	drawSpireAura(ctx, placed, land, cols, rows);
+	drawFallingPods(ctx, land, aw, ah);
+	drawSpireAura(ctx, placed, land, cols, rows, see);
 	lightFire(ctx, land, aw, ah, charPx, heroY);
 	drawMark(ctx, land, tall);
 	if (indoor && night > 0.02 && !lightsOut(land)) {
@@ -9271,7 +9970,7 @@ export function renderLand(ctx, w, h, land) {
 		lamp.addColorStop(0, `rgba(255, 206, 130, ${0.28 * Math.min(1, sky.glow)})`);
 		lamp.addColorStop(1, "rgba(255, 206, 130, 0)");
 		ctx.fillStyle = lamp;
-		ctx.fillRect(0, 0, aw, ah);
+		ctx.fillRect(camX - 28, camY - 28, viewW + 56, viewH + 56);
 	}
 	const lampGlow = [
 		[255, 196, 110],
@@ -9294,6 +9993,7 @@ export function renderLand(ctx, w, h, land) {
 			const reach = TILE * (2.15 + pulse * .45);
 			const hx = item.cx;
 			const hy = item.foot - item.dh * .78;
+			if (!see(hx - reach, hy - reach, hx + reach, hy + reach)) continue;
 			const glow = ctx.createRadialGradient(hx, hy, TILE * .05, hx, hy, reach);
 			const a = sky.glow * pulse;
 			glow.addColorStop(0, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},${0.55 * a})`);
@@ -9308,6 +10008,7 @@ export function renderLand(ctx, w, h, land) {
 		for (const item of placed) {
 			if ((item.p.kind !== "lamp" && item.p.kind !== "hearth") || item.rubble || !item.img) continue;
 			if (item.p.kind === "lamp" && lightsOut(land)) continue;
+			if (!see(item.cx - item.dw, item.foot - item.dh, item.cx + item.dw, item.foot + 8)) continue;
 			stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 		}
 	}
@@ -9319,6 +10020,7 @@ export function renderLand(ctx, w, h, land) {
 		const hx = item.cx;
 		const hy = item.foot - item.dh * .62;
 		const reach = TILE * (1.05 + pulse * .4);
+		if (!see(hx - reach, hy - reach, hx + reach, hy + reach)) continue;
 		const a = (.4 + sky.glow * .75) * pulse;
 		const glow = ctx.createRadialGradient(hx, hy, TILE * .04, hx, hy, reach);
 		glow.addColorStop(0, `rgba(255, 210, 120, ${.7 * a})`);
@@ -9333,10 +10035,12 @@ export function renderLand(ctx, w, h, land) {
 	if (night > 0.05) {
 		for (const item of placed) {
 			if (item.p.kind !== "fire" || !item.img) continue;
+			if (!see(item.cx - item.dw, item.foot - item.dh, item.cx + item.dw, item.foot + 8)) continue;
 			stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 		}
 	}
 	for (const item of placed) {
+		if (!see(item.cx - item.dw * .5, item.foot - item.dh, item.cx + item.dw * .5, item.foot + 8)) continue;
 		if (item.p.hurt > .02 && item.img && !item.rubble) stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, true);
 		if (!item.rubble && sky.glow > 0.08 && !indoor && (item.p.kind === "house" || item.p.kind === "hall" || item.p.kind === "arena" || item.p.kind === "lab")) {
 			const spots = item.p.kind === "house" ? [
@@ -9380,6 +10084,7 @@ export function renderLand(ctx, w, h, land) {
 	for (const folk of folks) {
 		const fx = folk.x * aw;
 		const fy = folk.y * ah;
+		if (!see(fx - charPx * 4.2, fy - tall * 2.4, fx + charPx * 4.2, fy + charPx)) continue;
 		const head = folk.cast === "twin" ? charPx : tall * folk.scale;
 		if (folk.hp > 0 && folk.hp < folk.max) {
 			const bw = charPx * .72;

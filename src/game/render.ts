@@ -17,6 +17,8 @@ import { marvelsNear, skyShift } from "./places";
 
 let frameW = 800;
 let frameH = 600;
+const drawOrder: Body[] = [];
+const HOLE_DASH = [2, 7];
 let ringIntroAt = 0;
 const RING_MS = 560;
 export function armSelectRing() {
@@ -543,7 +545,7 @@ export function renderFrame(
       if (hole.dead || hole.kind !== "hole") continue;
       const [hx, hy] = project(hole.x, hole.y);
       ctx.beginPath();
-      ctx.setLineDash([2, 7]);
+      ctx.setLineDash(HOLE_DASH);
       ctx.arc(hx, hy, hole.radius * 60 * zoom, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(239, 234, 224, 0.32)";
       ctx.lineWidth = 1;
@@ -591,7 +593,9 @@ export function renderFrame(
     ctx.restore();
   }
 
-  const drawOrder = [...sim.bodies].sort((a, b) => rank(a) - rank(b));
+  drawOrder.length = 0;
+  for (let i = 0; i < sim.bodies.length; i++) drawOrder.push(sim.bodies[i]);
+  drawOrder.sort((a, b) => rank(a) - rank(b));
   for (const b of drawOrder) {
     if (b.kind === "star") continue;
     drawBody(ctx, sim, b, alpha, zoom, project, sx, sy);

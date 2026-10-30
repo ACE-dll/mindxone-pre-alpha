@@ -2015,15 +2015,56 @@ export class AudioEngine {
   }
 
   private arkCrack() {
-    if (!this.ctx || !this.sfx || this.muted) return;
+    if (!this.ctx || !this.sfx || !this.noise || this.muted) return;
     const now = this.ctx.currentTime;
     if (now - this.lastArkCrack < 0.18) return;
     this.lastArkCrack = now;
-    this.tone(46, 0.85, "sine", 0.9, -18);
-    this.tone(92, 0.28, "sawtooth", 0.5, -70);
-    this.tone(1800, 0.06, "square", 0.22, -900);
-    this.noiseSweep(0.55, 0.95, 6800, 70, 0.45, "lowpass");
-    this.noiseSweep(0.14, 0.55, 7200, 800, 1.1, "highpass");
+    const ctx = this.ctx;
+    const dest = this.sfx;
+    const snap = (when: number, dur: number, level: number, hp: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = hp;
+      filter.Q.value = 0.45;
+      const g = ctx.createGain();
+      const t = now + when;
+      g.gain.setValueAtTime(level, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * 0.15), t + dur * 0.22);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(dest);
+      src.start(t);
+      src.stop(t + dur + 0.02);
+    };
+    snap(0, 0.028, 1.05, 2400);
+    snap(0.007, 0.05, 0.62, 1100);
+    snap(0.034, 0.04, 0.28, 1800);
+    snap(0.07, 0.03, 0.16, 2600);
+    const rumble = ctx.createBufferSource();
+    rumble.buffer = this.noise;
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.setValueAtTime(220, now);
+    low.frequency.exponentialRampToValueAtTime(55, now + 0.7);
+    const body = ctx.createBiquadFilter();
+    body.type = "peaking";
+    body.frequency.value = 78;
+    body.Q.value = 0.8;
+    body.gain.value = 7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.72, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.28, now + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+    rumble.connect(low);
+    low.connect(body);
+    body.connect(g);
+    g.connect(dest);
+    rumble.start(now);
+    rumble.stop(now + 1.2);
   }
 
   private scream() {

@@ -965,7 +965,7 @@ export function SolarXGame() {
     flareDownRef.current = false;
   }
 
-  function requestLand(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+  function requestLand(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
     if (veilRef.current.on) return;
     if (!(body.life >= 1 || body.accursed)) {
       showHint(`${body.name} has no life yet.`);
@@ -1007,7 +1007,7 @@ export function SolarXGame() {
     setHint(text);
   }
 
-  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -1919,7 +1919,10 @@ export function SolarXGame() {
             const quake = onLand && (landNow.quake || 0) > 0;
             const charging = onLand && !!landNow.powering;
             const inbound = onLand && landNow.dropping && (landNow.dropWait || (landNow.dropT || 0) < DROP_FALL);
+            const podFall = onLand && (landNow.podJet || 0) > 0;
+            const podShake = onLand && (landNow.podQuake || 0) > 0;
             if (inbound) audioNow.jet(landNow.dropWait ? 0.9 : 1);
+            else if (podFall) audioNow.jet(0.82);
             else {
               gaitRef.current.windAt = 0;
               audioNow.jet(0);
@@ -1929,7 +1932,8 @@ export function SolarXGame() {
               audioNow.play("land-hit");
             }
             if (!landNow.dropping) gaitRef.current.struck = 0;
-            if (quake) audioNow.rumble(landNow.quake, shaking ? "land" : "quake");
+            if (podShake) audioNow.rumble(landNow.podQuake, "land");
+            else if (quake) audioNow.rumble(landNow.quake, shaking ? "land" : "quake");
             else if (shaking) audioNow.rumble(1 - (landNow.dropT - DROP_FALL) / 3, "land");
             else if (charging) audioNow.rumble(1, true);
             else audioNow.rumble(0);
@@ -2619,9 +2623,8 @@ export function SolarXGame() {
     const gained = takeLoot(landRef.current, found.id);
     if (found.name === "fruit") {
       if (gained < 0) {
-        landRef.current.hp = Math.min(1, (landRef.current.hp || 0) + 0.34);
         ensureAudio().play("coins", 0.6);
-        showHint("The fruit is sweet. You feel steadier.");
+        showHint(found.kind === "basket" ? "The offering is sweet." : "The fruit is sweet. You feel steadier.");
       }
     } else if (sim && gained > 0) {
       sim.gold += gained;
@@ -5795,7 +5798,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>A shield bar means a visitor is protected. Super enemies and black-hole warships are announced on the left.</p>
           </GuideBlock>
           <GuideBlock title="The Accursed One">
-            <p>On the ground, the hall, the lab, the dojo, and the space station are the heart of a world. Destroy the hall, the lab, and the dojo and the world falls to one star. Destroy the station as well and it goes barren. Either way, that world names you The Accursed One. The keeper in a dojo can start a duel. A student is an ordinary fight. Each world's master is their own. What they learn stays on that world. About one dojo in twenty is kept by a god, who stays for the whole game unless killed outside a duel. The master fights like a god and cannot hover before five stars. The first duel with a planet's master is only punches and kicks. Later duels can use what that master has learned. A duel ends in a tap-out, not a death. Energy The One uses on the master is learned a hundred years later, at a third of The One's power. If The One never uses energy on that master, the master learns Push alone once the world reaches 3 stars. Students cannot use an art until 200 years after their master learned it.</p>
+            <p>On the ground, the hall, the lab, the dojo, and the space station are the heart of a world. Destroy the hall, the lab, and the dojo and the world falls to one star. Destroy the station as well and it goes barren. Either way, that world names you The Accursed One. The keeper in a dojo can start a duel. A student is an ordinary fight. Each world's master is their own. What they learn stays on that world. About one dojo in twenty is kept by a god, who stays for the whole game unless killed outside a duel. The master fights like a god and cannot hover before five stars. The first duel with a planet's master is only punches and kicks. Later duels can use what that master has learned. A duel ends in a tap-out, not a death. Energy The One uses on the master is learned a hundred years later, at a third of The One's power. If The One never uses energy on that master, the master learns Push alone once the world reaches 3 stars. Students cannot use an art until 200 years after their master learned it. Ki is innate only on worlds of four stars or more. Below that, monks use Push and melee until The One shows the master an energy and the students have had those years to learn it. A god who fights with Ki does the same, and uses Push on a lesser world unless that god is the master and was shown Ki.</p>
             <p>An Accursed world leaves your side in Star Lord mode. It keeps its place in the sky, but its ships invade. They attack neighboring worlds, strip what they can, and fire on your star and on Thanastra. Everything in their reach is a target.</p>
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
@@ -5824,10 +5827,10 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 100,000 years, Ki can, but only at a sanctuary that has not given a power yet, and only one power per sitting. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt.</p>
           </GuideBlock>
           <GuideBlock title="Invasions">
-            <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black, soldiers with plasma, hooded mages who push or throw ki, and Marshal Ash Vant at the space station, south of the landing pad. Two soldiers and a mage stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
-            <p>A god walks with the first invasion, in their own colors, not in black. That first pair of gods fight each other. The invader turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy. If this world already has a god, that god leaves the shrine and crosses the tiles to fight the Vant.</p>
+            <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black. Each one carries either a plasma rifle or a plasma sword, and they punch when they get close. Hoods still mark some of them. Marshal Ash Vant waits at the space station, south of the landing pad. Two soldiers and a hooded fighter stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
+            <p>A god walks with the first invasion, in their own colors, not in black. That god uses energy and melee only. No plasma. That first pair of gods fight each other. The invader turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy. If this world already has a god, that god leaves the shrine and crosses the tiles to fight the Vant.</p>
             <p>When the Marshal falls, the Vant on your tile run off the edge and vanish. The world names you a hero. People speak with respect. Prominence remembers the rest. The bar at the top sits between Yin and Yang. Raising a world's stars with manna, or stopping an invasion, walks the star toward Yang. Breaking houses and lamps, killing people, stripping a world's stars, or throwing a living world away walks it toward Yin. On the Yang side, women with fruit baskets meet The One on the landing pad and in town, offer the fruit and themselves, and follow him. The closer the star sits to Yang, the more of them there are, even on a world he has never visited. On the Yin side they stay home, and soldiers follow instead.</p>
-            <p>Any meditation can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Craters with small black pods mark where they landed. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
+            <p>Any meditation can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Some black pods are already on the ground. Others still fall while you are there, at supersonic speed, with the same crack and ground shake as The One's landing. Invaders climb out of those. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
           </GuideBlock>
           <GuideBlock title="The log">
             <p>The line under the center button is the latest event. Open it for the history, with the year each thing happened. The Guide is in the pause menu.</p>
