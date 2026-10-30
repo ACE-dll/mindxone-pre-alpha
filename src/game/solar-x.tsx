@@ -1929,7 +1929,8 @@ export function SolarXGame() {
             const onLand = modeNow === "play" && landNow.on;
             const aloft = onLand && !landNow.dropping && landNow.gear === "fly";
             audioNow.setFly(aloft ? landNow.sonic ? 1 : 0.55 : 0);
-            audioNow.setPower(onLand && landNow.powering ? 0.35 + (landNow.energy || 0) * 0.65 : 0);
+            const power = onLand && landNow.powering ? 0.35 + (landNow.energy || 0) * 0.65 : 0;
+            audioNow.setPower(power, aloft);
             const shaking = onLand && landNow.dropping && !landNow.dropWait && landNow.dropT >= DROP_FALL && landNow.dropT < DROP_END;
             const quake = onLand && (landNow.quake || 0) > 0;
             const charging = onLand && !!landNow.powering;
@@ -1950,7 +1951,7 @@ export function SolarXGame() {
             if (podShake) audioNow.rumble(landNow.podQuake, "land");
             else if (quake) audioNow.rumble(landNow.quake, shaking ? "land" : "quake");
             else if (shaking) audioNow.rumble(1 - (landNow.dropT - DROP_FALL) / 3, "land");
-            else if (charging) audioNow.rumble(1, true);
+            else if (charging) audioNow.rumble(aloft ? 0.5 : 1, true);
             else audioNow.rumble(0);
             if (landNow.arkReady) {
               const gained = takeLoot(landNow, "ark");
@@ -5806,14 +5807,33 @@ function GuideBook({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[15px] leading-snug text-white/90">
+          <GuideBlock title="Star Lord controls">
+            <p>The Move stick is at the lower left. On a keyboard it is W A S D, or the arrow keys. It steers the star. The star keeps its drift when you let go. Push farther from the center and the thrust is stronger.</p>
+            <p>Drag the sky to turn the view. Pinch to zoom. Center, the C key, snaps the view back when you have drifted off the star.</p>
+            <p>Tap a body to select it. The buttons that follow use whatever is selected.</p>
+            <p>Absorb is the upper round button, the E key. A short tap grabs the nearest loose body. Hold Absorb and it keeps pulling the next body in orbit. The small name under the button is what you are holding.</p>
+            <p>Release is the large round button, F or Space. It throws what you are holding. Hold it and a gold fill climbs the button. A full hold throws harder, and it aims toward an enemy if one is near. A planet you are about to throw rings the button in red.</p>
+            <p>Black Hole is the center button, the B key. It asks before it fires, and it needs a Brilliant Star or hotter. At ninety percent of a singularity that same button becomes Gamma Ray Burst. Stand on the warning of a black hole and B seals the hole instead.</p>
+            <p>Land, the Enter key, appears when a living world is selected. Warp, the V key, appears once warp is charged and jumps to another part of the universe. Evolve, the U key, appears when your star is selected.</p>
+            <p>The line under the center button is the latest event. Tap it, or press J, for the history. The resource icons along the side are 1 for gold, 2 for diamonds, 3 for helium-3, and 4 for manna.</p>
+            <p>Pause is the round button at the top, the P key. Volume is beside it, the M key. Save is K. While paused, Guide is G, Create Planet is C, and Manage is N. Escape closes whatever sheet is open.</p>
+          </GuideBlock>
+          <GuideBlock title="Land controls">
+            <p>The same Move stick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier. Let the stick go and he stops. Over water, standing still hovers. Walking does not cross water. Flight does.</p>
+            <p>Energy is the center button, the Q key. Tap it while he is already moving and he hits supersonic speed at once. Hold it while he is flying and the equipped art pours off him. He also climbs faster: thirty percent past supersonic, or seventy percent if Lightning is equipped. That flight spends the Energy bar quickly. When the bar is empty, the boost and the aura stop. Ordinary flight still works. Fill the bar again by holding Energy while he is standing still. It fills in about ten seconds.</p>
+            <p>A short tap of Energy, while he is not already dashing, opens the art wheel and time stops. Push the stick toward a slot, or press 1 through 5. 1 is Push, 2 is Ki, 3 is Fire, 4 is Ice, 5 is Lightning. Empty slots stay blank until the art is earned. The mark on the button is the art you have now.</p>
+            <p>Melee is the upper round button, the E key. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing.</p>
+            <p>Energy Attack is the large round button, F or Space. A tap fires the equipped art. Hold it and a gold circle fills on the button. Let go to release the charged attack. Hold Lightning and, after one second of rising, the bolts keep coming until you let go or the Energy bar is empty.</p>
+            <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
+            <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
+            <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
+            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu.</p>
+          </GuideBlock>
           <GuideBlock title="The One">
             <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
             <p>Nothing you own is thrown away when you fall. Gold, diamonds, helium-3, manna, ship and star upgrades, Ki, and the system you already hold all stay.</p>
           </GuideBlock>
           <GuideBlock title="Star Lord">
-            <p>The joystick moves the star. It keeps its drift. Tap a body to select it. Drag the sky to turn the view. Pinch, or use the pause view, to look around.</p>
-            <p>Absorb pulls in what you are holding. A short tap grabs the nearest loose body. Hold Absorb to keep pulling the next one in orbit.</p>
-            <p>Release throws the selected body. Hold Release and the throw is harder, and it aims toward an enemy if one is near.</p>
             <p>Rocks and ice are mines. Gold, diamonds, and helium-3 come off them. Ten tons of gold mint one ton of manna. Manna buys the next star of consciousness on a world. The second and third stars cost twice as much.</p>
           </GuideBlock>
           <GuideBlock title="Your star">
@@ -5847,7 +5867,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once and breaks the barrier. Hold Energy and he keeps climbing, up to thirty percent faster than that supersonic speed. Lightning equipped, that same hold takes him seventy percent past supersonic. Let go and he settles back to ordinary flight. While he is flying with Energy held, the equipped art pours off him. Push hurts and throws back whatever is in his path, and shows no extra light. Fire burns the living nearby. Ice freezes them. Ki wraps him in a white field so blows do not land. Lightning electrocutes anyone close. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
+            <p>Hold a direction and he flies. After three seconds he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once. Hold Energy while flying and he climbs further, thirty percent past supersonic, or seventy percent with Lightning. That hold spends the Energy bar quickly. When it is empty, the extra speed and the aura stop, and ordinary flight remains. Let go and he settles back even sooner. While the bar still has charge, the equipped art pours off him. Push hurts and throws back whatever is in his path, and shows no extra light. Fire burns the living nearby. Ice freezes them. Ki wraps him in a white field so blows do not land. Lightning electrocutes anyone close. He stops against people. At supersonic speed he knocks them back.</p>
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
@@ -5863,9 +5883,9 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Melee is the upper round button. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing and reaches farther.</p>
             <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is the same open-hand thrust for every art. Push shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Lightning throws one bolt from the hand. Hold Lightning and he rises for one second, arcs crackling off his body and singeing anyone close. After that second, keep holding the attack button and bolts pour from both hands until you let go or the Energy bar is empty. Lightning spends that bar faster than the other arts, and it does the most damage. Every charged attack spends a little Energy. A tap does not. Fire throws one ball from the hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
             <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Lightning unlocks after 27,000 years, and only on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice, a bolt for Lightning. The seat is in the center of the sanctuary.</p>
-            <p>Hold the center button to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness fills in about ten seconds and is split into three.</p>
+            <p>Hold the center button while he is standing to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness fills in about ten seconds and is split into three. Holding that same button while flying spends the bar instead.</p>
             <p>Below one third, attacks are ordinary. At two thirds they hit twice as hard and reach twice as far. Full, they hit five times as hard and reach three times as far. Release at full and a ring leaves his body, the ground shakes, and the shock follows the equipped art. Push throws everything outward.</p>
-            <p>You can still be hit while charging. Walking or flying breaks the pose, but the bar keeps filling.</p>
+            <p>You can still be hit while charging. Walking breaks the pose, but the bar keeps filling until he is flying. Flight spends it.</p>
           </GuideBlock>
           <GuideBlock title="Meditation">
             <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. At 27,000 years, Lightning joins, only on a world of three stars or higher. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt. Lightning is one bolt from the hand, or a rising storm and a flurry when the button is held.</p>

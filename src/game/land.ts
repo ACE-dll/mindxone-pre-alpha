@@ -1607,7 +1607,7 @@ function drawDojoCrest(g, look, x, y) {
 function paintDojoRoom(kit, cols, rows, grid) {
 	const art = dojoArt(kit);
 	const room = pic(`/land/dojo/room-${art}.jpg?v=dojo2`);
-	const key = `dojo-room:${art}:${cols}x${rows}:${crystalWorld(kit) ? "gem" : "plain"}`;
+	const key = `dojo-room:${art}:${cols}x${rows}:${crystalWorld(kit) ? "gem3" : "plain"}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (!room.complete) return null;
@@ -6428,7 +6428,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		stepFolks(land, dt);
 		return;
 	}
-	land.kiWard = !!energy && (land.art || "push") === "ki" && land.gear === "fly" && land.pose !== "hover" && !land.dropping;
+	land.kiWard = (land.energy || 0) > 0.012 && !!energy && (land.art || "push") === "ki" && land.gear === "fly" && land.pose !== "hover" && !land.dropping;
 	stepFolks(land, dt);
 	if (land.jab > 0) {
 		if (land.kick) stepLunge(land, dt);
@@ -6504,15 +6504,12 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.charging = false;
 		land.meleeT = 0;
 		land.winding = false;
-		if (energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0) {
+		if (energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && (land.energy || 0) > 0.012) {
 			land.strike = false;
 			land.charge = Math.min(12, land.charge + dt);
 			if (land.charge >= TAP) {
 				land.powering = true;
 				land.powerHeld = (land.powerHeld || 0) + dt;
-				const before = land.energy || 0;
-				land.energy = Math.min(1, before + dt / 10);
-				if (before < 1 && land.energy >= 1) land.energyFilled = true;
 			}
 			land.powerStill = false;
 		} else if (land.charge > 0) {
@@ -6773,7 +6770,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		if (sp > .16) {
 			land.guard = 0;
 			land.rush = Math.min(9, (land.rush || 0) + dt);
-			const surge = !!energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
+			const flightJuice = (land.energy || 0) > 0.012;
+			const surge = !!energy && flightJuice && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
 			const wasFly = land.gear === "fly";
 			const wasSonic = !!land.sonic;
 			if (surge) {
@@ -6785,8 +6783,13 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 				if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
 				else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
 			} else {
-				if (!energy) land.burst = false;
-				land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
+				if (!energy || !flightJuice) land.burst = false;
+				if (energy && !flightJuice) {
+					land.boost = 0;
+					land.powering = false;
+					land.kiWard = false;
+					land.flightGlow = "";
+				} else land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
 				land.gear = land.rush >= 2 ? "fly" : "walk";
 				if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
 				else land.flyTime = 0;
@@ -6833,7 +6836,18 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			else land.face = ay > 0 ? 3 : 0;
 			if (Math.abs(ax) > .12) land.side = ax < 0 ? -1 : 1;
 			door(land);
-			if (energy && land.gear === "fly" && land.pose !== "hover" && !land.dropping) stepFlightAura(land, dt);
+			if (surge && land.gear === "fly" && land.pose !== "hover") {
+				spendEnergy(land, dt * 0.85);
+				if ((land.energy || 0) <= 0.012) {
+					land.energy = 0;
+					land.powering = false;
+					land.kiWard = false;
+					land.flightGlow = "";
+					land.burst = false;
+					land.boost = 0;
+				}
+				stepFlightAura(land, dt);
+			}
 		} else if (land.skim || overWater(land, land.x, land.y)) {
 			land.skim = true;
 			land.sonic = false;
@@ -7440,19 +7454,19 @@ function peopleSprite(kit, face, gender) {
 	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
 	const key = kit + g + dir;
 	if (poseCache.has(key)) return poseCache.get(key);
-	const kits = bodyKit(kit) === kit ? [kit] : [bodyKit(kit)];
-	for (let k = 0; k < kits.length; k++) {
-		const names = [g + "-" + dir, "m-" + dir, g + "-down", "m-down"];
-		for (let i = 0; i < names.length; i++) {
-			const img = pic("/land/peoples/" + kits[k] + "/" + names[i] + ".png?v=folk1");
-			if (ready(img)) {
-				const pose = { img, flip: face === 1 && names[i].slice(-5) === "-side", tint: kits[k] === kit ? 0 : worldTint(kit) };
-				poseCache.set(key, pose);
-				return pose;
-			}
-			if (!img.complete) return null;
+	const body = bodyKit(kit);
+	const names = [g + "-" + dir, g + "-down", g + "-side", g + "-up"];
+	let waiting = false;
+	for (let i = 0; i < names.length; i++) {
+		const img = pic("/land/peoples/" + body + "/" + names[i] + ".png?v=folk2");
+		if (ready(img)) {
+			const pose = { img, flip: face === 1 && names[i].slice(-5) === "-side", tint: body === kit ? 0 : worldTint(kit) };
+			poseCache.set(key, pose);
+			return pose;
 		}
+		if (!img.complete) waiting = true;
 	}
+	if (waiting) return null;
 	poseCache.set(key, null);
 	return null;
 }
@@ -7500,20 +7514,25 @@ function kinImg(kit, role, face, gender) {
 	const g = gender === "f" ? "f" : "m";
 	const dir = face === 3 ? "up" : face === 0 ? "down" : "side";
 	const costume = role === "farmer" || role === "elder" || role === "monk" || role === "scientist" || role === "white" || role === "commander" || role === "general" || role === "astronaut";
-	const names = [];
-	if (costume) names.push(`${role}-${dir}`);
-	names.push(`${g}-${dir}`);
-	if (costume) names.push(`${role}-down`);
-	names.push(`${g}-down`, `m-${dir}`, "m-down");
-	const kits = kit === 1 ? [1, 0] : [0];
-	for (let k = 0; k < kits.length; k++) {
-		for (let n = 0; n < names.length; n++) {
-			const img = pic(`/land/kin/${kits[k]}/${names[n]}.png?v=kin1`);
-			if (ready(img)) return { img, flip: face === 1 };
-			if (!img.complete) return null;
+	const folders = kit === 1 ? [1, 0] : [0];
+	const pick = (names) => {
+		let waiting = false;
+		for (let k = 0; k < folders.length; k++) {
+			for (let n = 0; n < names.length; n++) {
+				const img = pic(`/land/kin/${folders[k]}/${names[n]}.png?v=kin2`);
+				if (ready(img)) return { img, flip: face === 1 && names[n].slice(-5) === "-side" };
+				if (!img.complete) waiting = true;
+			}
 		}
+		return waiting ? null : false;
+	};
+	if (costume) {
+		const roleHit = pick([`${role}-${dir}`, `${role}-down`, `${role}-side`, `${role}-up`]);
+		if (roleHit) return roleHit;
+		if (roleHit === null) return null;
 	}
-	return null;
+	const genderHit = pick([`${g}-${dir}`, `${g}-down`, `${g}-side`, `${g}-up`]);
+	return genderHit || null;
 }
 function ensureCiv(kit) {
 	const n = kit | 0;
@@ -9473,6 +9492,49 @@ function drawBurn(ctx, x, y, w, h, count, clock, seed) {
 }
 var TILE = 48;
 var groundCache = /* @__PURE__ */ new Map();
+var archOpenCache = /* @__PURE__ */ new Map();
+function archOpenFrac(img) {
+	if (!ready(img) || typeof document === "undefined") return 0.45;
+	const src = img.src || "";
+	const hit = archOpenCache.get(src);
+	if (hit) return hit;
+	const w = img.naturalWidth || img.width;
+	const h = img.naturalHeight || img.height;
+	if (!(w > 8) || !(h > 8)) return 0.45;
+	const cnv = document.createElement("canvas");
+	cnv.width = w;
+	cnv.height = 1;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
+	if (!g) return 0.45;
+	g.drawImage(img, 0, Math.round(h * 0.62), w, 1, 0, 0, w, 1);
+	const data = g.getImageData(0, 0, w, 1).data;
+	let left = w >> 1;
+	while (left > 0 && data[left * 4 + 3] < 18) left--;
+	let right = w >> 1;
+	while (right < w - 1 && data[right * 4 + 3] < 18) right++;
+	const open = Math.max(0.22, Math.min(0.78, (right - left) / w));
+	archOpenCache.set(src, open);
+	return open;
+}
+function drawSeatMark(ctx, land) {
+	if (!land || land.zone !== "sanctuary") return;
+	if (land.place && broken.has(`${land.place}:sanctuary:seat-arch`)) return;
+	const x = 24 * TILE;
+	const y = 16 * TILE;
+	const pulse = 0.78 + 0.22 * Math.sin((land.clock || 0) * 1.7);
+	const rad = TILE * 1.2;
+	const glow = ctx.createRadialGradient(x, y, rad * 0.08, x, y, rad);
+	glow.addColorStop(0, `rgba(255, 220, 120, ${0.36 * pulse})`);
+	glow.addColorStop(0.7, `rgba(226, 170, 48, ${0.2 * pulse})`);
+	glow.addColorStop(0.88, `rgba(255, 214, 110, ${0.08 * pulse})`);
+	glow.addColorStop(1, "rgba(200, 140, 30, 0)");
+	ctx.save();
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.arc(x, y, rad, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
 function ready(img) {
 	return !!bitmapSize(img);
 }
@@ -9509,7 +9571,11 @@ function propSize(p, img) {
 		return { dw, dh };
 	}
 	if (p.kind === "fence") return fitBox(aspect, TILE * 1.05, TILE * .9);
-	if (p.kind === "arch") return { dw: Math.max(TILE * 2, p.cw * TILE), dh: Math.max(TILE * 2, p.cw * TILE) / Math.max(.08, aspect) };
+	if (p.kind === "arch") {
+		let span = Math.max(TILE * 2, p.cw * TILE);
+		if (p.id === "seat-arch") span /= Math.max(0.2, archOpenFrac(img));
+		return { dw: span, dh: span / Math.max(.08, aspect) };
+	}
 	if (p.kind === "sign") return fitBox(aspect, TILE * .72, TILE * .95);
 	if (p.kind === "lamp") return fitBox(aspect, TILE * .75, TILE * 1.75);
 	if (p.kind === "bed" || p.kind === "couch" || p.kind === "table" || p.kind === "dresser" || p.kind === "shelf" || p.kind === "hearth" || p.kind === "console" || p.kind === "screen" || p.kind === "desk") {
@@ -9842,6 +9908,31 @@ function stamp(ctx, img, cx, footY, dw, dh, flash) {
 	}
 	ctx.imageSmoothingEnabled = false;
 	ctx.drawImage(img, cx - dw / 2, footY - dh, dw, dh);
+}
+var scenicArch = /* @__PURE__ */ new WeakMap();
+function scenicArchFront(ground) {
+	if (!ground || !(ground.width > 8)) return null;
+	const hit = scenicArch.get(ground);
+	if (hit) return hit;
+	const w = ground.width;
+	const h = ground.height;
+	const x0 = Math.round(w * 0.368);
+	const y0 = Math.round(h * 0.328);
+	const x1 = Math.round(w * 0.640);
+	const y1 = Math.round(h * 0.492);
+	const cnv = document.createElement("canvas");
+	cnv.width = Math.max(1, x1 - x0);
+	cnv.height = Math.max(1, y1 - y0);
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	g.drawImage(ground, x0, y0, cnv.width, cnv.height, 0, 0, cnv.width, cnv.height);
+	const dx0 = Math.round(w * 0.445) - x0;
+	const dx1 = Math.round(w * 0.555) - x0;
+	const dy0 = Math.round(h * 0.378) - y0;
+	g.clearRect(dx0, dy0, Math.max(0, dx1 - dx0), Math.max(0, cnv.height - dy0));
+	const pack = { cnv, x: x0, y: y0 };
+	scenicArch.set(ground, pack);
+	return pack;
 }
 var archGlow = /* @__PURE__ */ new Map();
 function archHalo(img) {
@@ -10288,6 +10379,11 @@ function drawSpireAura(ctx, placed, land, cols, rows, see) {
 	}
 	ctx.restore();
 }
+function padDoorSpot(kit) {
+	const style = styleOf(kit | 0);
+	if (style === 4) return { x: 0.5123, y: 0.4269, w: 0.0165, h: 0.0285 };
+	return { x: 0.5132, y: 0.4133, w: 0.0202, h: 0.0204 };
+}
 function drawPadArkLight(ctx, land) {
 	if (!land || land.zone !== "pad") return;
 	refreshArk(land);
@@ -10297,31 +10393,27 @@ function drawPadArkLight(ctx, land) {
 		return gate && gate.zone === "ark";
 	});
 	if (!cells.length) return;
-	let c0 = 1e9;
-	let c1 = -1;
-	let r0 = 1e9;
-	let r1 = -1;
-	for (const cell of cells) {
-		if (cell.c < c0) c0 = cell.c;
-		if (cell.c > c1) c1 = cell.c;
-		if (cell.r < r0) r0 = cell.r;
-		if (cell.r > r1) r1 = cell.r;
-	}
-	const mouthX = (c0 + c1 + 1) * 0.5 * TILE;
-	const mouthY = (r0 + r1 + 1) * 0.5 * TILE;
+	const { cols, rows } = metrics("pad");
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const spot = padDoorSpot(land.kit);
+	const mouthX = spot.x * aw;
+	const mouthY = spot.y * ah;
+	const rx = Math.max(TILE * 0.72, spot.w * aw * 0.72);
+	const ry = Math.max(TILE * 0.95, spot.h * ah * 0.95);
 	const pulse = 0.86 + 0.14 * Math.sin((land.clock || 0) * 2.2);
-	const rad = TILE * 4.6;
-	const pool = ctx.createRadialGradient(mouthX, mouthY, TILE * 0.15, mouthX, mouthY, rad);
-	pool.addColorStop(0, `rgba(236, 246, 255, ${0.96 * pulse})`);
-	pool.addColorStop(0.18, `rgba(150, 210, 255, ${0.82 * pulse})`);
-	pool.addColorStop(0.42, `rgba(40, 130, 255, ${0.5 * pulse})`);
-	pool.addColorStop(0.72, `rgba(16, 60, 190, ${0.22 * pulse})`);
+	const rad = Math.max(rx, ry) * 2.6;
+	const pool = ctx.createRadialGradient(mouthX, mouthY, TILE * 0.08, mouthX, mouthY, rad);
+	pool.addColorStop(0, `rgba(244, 250, 255, ${0.98 * pulse})`);
+	pool.addColorStop(0.2, `rgba(170, 220, 255, ${0.86 * pulse})`);
+	pool.addColorStop(0.48, `rgba(50, 140, 255, ${0.42 * pulse})`);
+	pool.addColorStop(0.78, `rgba(16, 60, 190, ${0.16 * pulse})`);
 	pool.addColorStop(1, "rgba(8, 16, 48, 0)");
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
 	ctx.fillStyle = pool;
 	ctx.beginPath();
-	ctx.ellipse(mouthX, mouthY, rad * 0.72, rad * 0.95, 0, 0, Math.PI * 2);
+	ctx.ellipse(mouthX, mouthY, rx, ry, 0, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
 }
@@ -10407,6 +10499,7 @@ export function renderLand(ctx, w, h, land) {
 	const coat = weatherCoat(land);
 	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
 	drawGroundFx(ctx, aw, ah);
+	drawSeatMark(ctx, land);
 	drawPadArkLight(ctx, land);
 	drawTempleDoor(ctx, land);
 	ctx.imageSmoothingEnabled = false;
@@ -10554,22 +10647,21 @@ export function renderLand(ctx, w, h, land) {
 			const sleep = folk.pose === "sleep" && !up;
 			const face = sleep ? (folk.face === 2 ? 2 : 1) : folk.pose === "sit" && !up ? 0 : folk.face;
 			const kin = kinImg(kit, folk.role, face, folk.gender);
-			if (kin) {
-				let height = tall * (folk.scale || 1);
-				if (sleep) {
-					ctx.save();
-					ctx.translate(fx, fy - charPx * .05);
-					ctx.rotate(folk.face === 2 ? Math.PI / 2 : -Math.PI / 2);
-					paint(ctx, kin.img, 0, charPx * .12, height * .62, false, flash);
-					ctx.restore();
-					return;
-				}
-				if (folk.pose === "sit" && !up) height *= .82;
-				const bodyW = paint(ctx, gaitFrame(kin.img, folk), fx, fy, height, kin.flip, flash);
-				drawArm(ctx, folk, fx, fy, height);
-				if ((folk.cast === "blue" || folk.art === "push" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+			if (!kin) return;
+			let height = tall * (folk.scale || 1);
+			if (sleep) {
+				ctx.save();
+				ctx.translate(fx, fy - charPx * .05);
+				ctx.rotate(folk.face === 2 ? Math.PI / 2 : -Math.PI / 2);
+				paint(ctx, kin.img, 0, charPx * .12, height * .62, false, flash);
+				ctx.restore();
 				return;
 			}
+			if (folk.pose === "sit" && !up) height *= .82;
+			const bodyW = paint(ctx, gaitFrame(kin.img, folk), fx, fy, height, kin.flip, flash);
+			drawArm(ctx, folk, fx, fy, height);
+			if ((folk.cast === "blue" || folk.art === "push" || folk.role === "master" || folk.pupil) && folk.firing > 0 && bodyW > 0) folkBeam(ctx, folk, fx, fy, height, bodyW, aw);
+			return;
 		}
 		if (folk.role === "farmer") {
 			const born = peopleSprite(kit, folk.face, folk.gender);
@@ -10752,6 +10844,10 @@ export function renderLand(ctx, w, h, land) {
 					else stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 				} else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
+				if (item.p.kind === "arch" && land.zone === "scenic" && ground) {
+					const front = scenicArchFront(ground);
+					if (front) ctx.drawImage(front.cnv, front.x, front.y);
+				}
 				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
 				if ((item.p.burn || 0) > 0) {
 					const n = Math.max(2, Math.min(8, Math.round((item.dw * item.dh) / (TILE * TILE) * 1.1)));
@@ -11439,7 +11535,7 @@ function paintBridge(kit, cols, rows, grid) {
 	return cnv;
 }
 function paintMaze(kit, cols, rows, grid) {
-	const key = `maze2:${kit}:${cols}x${rows}`;
+	const key = `maze3:${kit}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	const wall = pic("/land/maze/wall.jpg?v=maze2");
@@ -11848,68 +11944,65 @@ function crystalizeContext(g, w, h, hue) {
 	const img = g.getImageData(0, 0, w, h);
 	const d = img.data;
 	const n = w * h;
+	const srcR = new Float32Array(n);
+	const srcG = new Float32Array(n);
+	const srcB = new Float32Array(n);
 	const lum = new Float32Array(n);
-	for (let p = 0, i = 0; p < n; p++, i += 4) lum[p] = (d[i] + d[i + 1] + d[i + 2]) / 3;
-	const blur = boxBlurLum(lum, w, h, 3);
+	for (let p = 0, i = 0; p < n; p++, i += 4) {
+		srcR[p] = d[i];
+		srcG[p] = d[i + 1];
+		srcB[p] = d[i + 2];
+		lum[p] = (srcR[p] + srcG[p] + srcB[p]) / 3;
+	}
+	const rad = Math.max(4, Math.round(Math.min(w, h) * 0.008));
+	const blurR = boxBlurLum(srcR, w, h, rad);
+	const blurG = boxBlurLum(srcG, w, h, rad);
+	const blurB = boxBlurLum(srcB, w, h, rad);
 	const base = ((hue % 360) + 360) % 360;
 	for (let p = 0, i = 0; p < n; p++, i += 4) {
 		if (d[i + 3] < 8) continue;
-		const r = d[i];
-		const gv = d[i + 1];
-		const b = d[i + 2];
+		const r = blurR[p];
+		const gv = blurG[p];
+		const b = blurB[p];
 		const L0 = lum[p];
+		const Lb = (r + gv + b) / 3;
 		const max = Math.max(r, gv, b);
 		const min = Math.min(r, gv, b);
 		const sat = (max - min) / Math.max(1, max);
-		const micro = L0 - blur[p];
-		const B = blur[p];
-		const foliage = gv > r + 6 && gv >= b - 6 && sat > 0.08;
-		const water = b > r + 14 && b > gv + 6 && L0 < 175 && sat > 0.08;
-		const jewel = sat > 0.38 && !foliage && !water && L0 > 50;
-		const path = sat < 0.34 && L0 > 130 && Math.abs(r - gv) < 28 && !water;
-		let Hh = (base + 8) % 360;
-		let S = 0.55;
-		let Lv = Math.max(0.07, Math.min(0.84, B / 255 * 0.78 + 0.08));
+		const foliage = gv > r + 8 && gv >= b - 8 && sat > 0.08;
+		const water = b > r + 16 && b > gv + 8 && Lb < 170 && sat > 0.08;
+		const path = sat < 0.22 && Lb > 145 && Math.abs(r - gv) < 26 && !water && !foliage;
+		const warm = r > gv + 12 && r > b + 12 && sat > 0.18 && !water;
+		let Hh = (base + 12) % 360;
+		let S = 0.38;
+		let Lv = Math.max(0.05, Math.min(0.9, L0 / 255 * 0.92 + 0.04));
 		if (water) {
-			Hh = (base + 210) % 360;
-			S = 0.72;
-			Lv = Math.max(0.12, Math.min(0.42, 0.18 + B / 900));
+			Hh = (base + 200) % 360;
+			S = 0.62;
+			Lv = Math.max(0.06, Math.min(0.45, L0 / 255 * 0.72 + 0.04));
 		} else if (path) {
-			Hh = (base + 30) % 360;
-			S = 0.16;
-			Lv = Math.max(0.62, Math.min(0.88, 0.68 + B / 1400));
+			Hh = (base + 25) % 360;
+			S = 0.07;
+			Lv = Math.max(0.62, Math.min(0.93, L0 / 255 * 0.55 + 0.4));
 		} else if (foliage) {
-			Hh = (base + 18) % 360;
-			S = 0.66;
-			Lv = Math.max(0.08, Math.min(0.7, Lv * 0.92));
-		} else if (jewel && r >= b) {
-			Hh = r > gv + 20 ? 8 : 42;
-			S = 0.78;
-		} else if (jewel) {
-			Hh = (base + 160) % 360;
-			S = 0.78;
+			Hh = (base + 145) % 360;
+			S = 0.48;
+			Lv = Math.max(0.06, Math.min(0.78, L0 / 255 * 0.95));
+		} else if (warm) {
+			Hh = (base + 40) % 360;
+			S = 0.55;
 		}
 		const tone = gemRgb(Hh, S, Lv);
-		const carve = Math.max(-0.85, Math.min(0.75, micro / 38));
-		let rr = tone[0] * (1 + carve * 0.62);
-		let gg = tone[1] * (1 + carve * 0.62);
-		let bb = tone[2] * (1 + carve * 0.55);
-		let crack = Math.max(0, Math.min(1, (-micro - 6) / 26));
-		if (path) crack *= 0.25;
-		rr = rr * (1 - crack * 0.45) + 200 * crack * 0.55;
-		gg = gg * (1 - crack * 0.35) + 240 * crack * 0.75;
-		bb = bb * (1 - crack * 0.25) + 255 * crack;
-		const tip = Math.max(0, Math.min(1, (micro - 12) / 26)) * 0.85;
-		d[i] = Math.max(0, Math.min(255, rr + tip * 70));
-		d[i + 1] = Math.max(0, Math.min(255, gg + tip * 80));
-		d[i + 2] = Math.max(0, Math.min(255, bb + tip * 95));
+		d[i] = Math.max(0, Math.min(255, tone[0] * 0.88 + srcR[p] * 0.12));
+		d[i + 1] = Math.max(0, Math.min(255, tone[1] * 0.88 + srcG[p] * 0.12));
+		d[i + 2] = Math.max(0, Math.min(255, tone[2] * 0.88 + srcB[p] * 0.12));
 	}
 	g.putImageData(img, 0, 0);
 }
 function crystalSprite(img, hue) {
 	const size = bitmapSize(img);
 	if (!size) return img;
-	const key = `gem:${img.src || ""}:${size[0]}x${size[1]}:${hue | 0}`;
+	const key = `gem3:${img.src || ""}:${size[0]}x${size[1]}:${hue | 0}`;
 	const cached = tintCache.get(key);
 	if (cached) return cached;
 	const cnv = document.createElement("canvas");
@@ -11943,7 +12036,8 @@ function paintMaster(kit, zone) {
 	if (!art.complete) return null;
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
-	const key = `paint:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
+	const rev = crystalWorld(kit) ? "gem3" : "flat";
+	const key = `paint:${rev}:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	const w = cols * TILE;
@@ -12109,7 +12203,7 @@ function paintTemple(kit) {
 	const pad = paintMaster(kit, "pad");
 	if (!pad) return pad === undefined ? undefined : null;
 	const { cols, rows } = metrics("temple");
-	const key = `ziggurat:${kit}:${cols}x${rows}:pyr`;
+	const key = `ziggurat:${kit}:${cols}x${rows}:gem3`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (typeof document === "undefined") return null;

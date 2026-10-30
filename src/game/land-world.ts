@@ -1125,9 +1125,9 @@ function roadUnder(zone: Zone, p: PropDef) {
   return best;
 }
 
-/** Painted cobblestone, not the logical p-tiles. Opening of the arch sits on this span. */
-const PAINTED_ROAD: Record<string, { c0: number; c1: number; r: number }> = {
-  scenic: { c0: 7.74, c1: 10.32, r: 10 },
+/** Painted cobblestone, not the logical p-tiles. Opening of the arch sits on this span. foot is the near lip, in tiles. */
+const PAINTED_ROAD: Record<string, { c0: number; c1: number; r: number; foot?: number }> = {
+  scenic: { c0: 7.74, c1: 10.32, r: 10, foot: 15.25 },
   town: { c0: 22.54, c1: 25.88, r: 15 },
   pad: { c0: 34.48, c1: 39.35, r: 7 },
 };
@@ -1155,12 +1155,20 @@ function seatArches(zone: Zone, list: PropDef[], kit = 0) {
   const painted = PAINTED_ROAD[zone];
   return list.map((p) => {
     if (p.kind !== "arch") return p;
+    if (zone === "sanctuary") {
+      const { cols } = metrics(zone);
+      const x0 = 0.448;
+      const x1 = 0.552;
+      return { ...p, c: x0 * cols, cw: (x1 - x0) * cols, r: 9 * scaleOf(zone), block: "none" as const };
+    }
     if (painted) {
       const open = ARCH_OPEN[archIndex(kit)] || 0.4;
       const width = painted.c1 - painted.c0;
       const cw = width / open;
       const c = (painted.c0 + painted.c1) / 2 - cw / 2;
-      return { ...p, c, r: painted.r, cw, block: "none" as const };
+      const foot = painted.foot;
+      const r = typeof foot === "number" ? foot - p.ch : painted.r;
+      return { ...p, c, r, cw, block: "none" as const };
     }
     const road = roadUnder(zone, p);
     if (!road) return p;
@@ -1416,6 +1424,57 @@ function templeDoorStep() {
   return { c: Math.floor((c0 + c1) / 2), r: Math.max(1, r0 - 1) };
 }
 
+const rimSets = new Map<string, Set<string>>();
+
+/** Every path tile on a map edge, including the grown twin row. Not the tile arrivals land on. */
+function onRim(zone: Zone, edge: "n" | "s" | "e" | "w", c: number, r: number) {
+  const key = zone + ":" + edge;
+  let set = rimSets.get(key);
+  if (!set) {
+    const { cols, rows, grid } = metrics(zone);
+    const depth = scaleOf(zone) >= 2 ? 2 : 1;
+    set = new Set();
+    const isP = (cc: number, rr: number) => grid[rr]?.[cc] === "p";
+    if (edge === "n" || edge === "s") {
+      const rim = edge === "n" ? 0 : rows - 1;
+      const dir = edge === "n" ? 1 : -1;
+      let cc = 0;
+      while (cc < cols) {
+        if (!isP(cc, rim)) { cc++; continue; }
+        let end = cc + 1;
+        while (end < cols && isP(end, rim)) end++;
+        for (let col = cc; col < end; col++) {
+          for (let d = 0; d < depth; d++) {
+            const rr = rim + dir * d;
+            if (rr < 0 || rr >= rows || !isP(col, rr)) break;
+            set.add(col + "," + rr);
+          }
+        }
+        cc = end;
+      }
+    } else {
+      const rim = edge === "w" ? 0 : cols - 1;
+      const dir = edge === "w" ? 1 : -1;
+      let rr = 0;
+      while (rr < rows) {
+        if (!isP(rim, rr)) { rr++; continue; }
+        let end = rr + 1;
+        while (end < rows && isP(rim, end)) end++;
+        for (let row = rr; row < end; row++) {
+          for (let d = 0; d < depth; d++) {
+            const col = rim + dir * d;
+            if (col < 0 || col >= cols || !isP(col, row)) break;
+            set.add(col + "," + row);
+          }
+        }
+        rr = end;
+      }
+    }
+    rimSets.set(key, set);
+  }
+  return set.has(c + "," + r);
+}
+
 export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): Portal | null {
   const home = (lc: number, lr: number, cw: number, ch: number, which: number, need: string): Portal | null => {
     const mouth = southDoor(lc, lr, cw, ch, scaleOf("homes"));
@@ -1423,21 +1482,21 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     return { zone: "house", c: 6, r: 7, door: which, need };
   };
   if (zone === "town") {
-    if (c >= 23 && c <= 25 && r <= 1) return { zone: "scenic", c: 8, r: 30, door: 0 };
-    if (c >= 23 && c <= 25 && r >= 34 && r <= 35) return { zone: "side", c: 10, r: 1, door: 0 };
-    if (c <= 1 && r >= 16 && r <= 17) return { zone: "road", c: 34, r: 6, door: 0 };
-    if (c >= 46 && c <= 47 && r >= 16 && r <= 17) return { zone: "road", c: 1, r: 6, door: 2 };
+    if (onRim("town", "n", c, r)) return { zone: "scenic", c: 8, r: 30, door: 0 };
+    if (onRim("town", "s", c, r)) return { zone: "side", c: 10, r: 1, door: 0 };
+    if (onRim("town", "w", c, r)) return { zone: "road", c: 34, r: 6, door: 0 };
+    if (onRim("town", "e", c, r)) return { zone: "road", c: 1, r: 6, door: 2 };
     if (onDoor(c, r, southDoor(1, 1, 4, 4, scaleOf("town")))) return { zone: "hall", c: 6, r: 7, door: 0, need: "hall" };
     if (onDoor(c, r, southDoor(18, 1, 4, 4, scaleOf("town")))) return { zone: "lab", c: 6, r: 7, door: 2, need: "lab" };
   } else if (zone === "scenic") {
-    if (r === 0 && c >= 8 && c <= 9) return { zone: "sanctuary", ...arrive("sanctuary", 10, 15, "s"), door: 0 };
-    if (r === 31 && c >= 8 && c <= 9) return { zone: "town", ...arrive("town", 10, 0, "n"), door: 0 };
+    if (onRim("scenic", "n", c, r)) return { zone: "sanctuary", ...arrive("sanctuary", 10, 15, "s"), door: 0 };
+    if (onRim("scenic", "s", c, r)) return { zone: "town", ...arrive("town", 10, 0, "n"), door: 0 };
   } else if (zone === "side") {
-    if (r === 0 && c >= 10 && c <= 11) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
-    if (r === 35 && c >= 10 && c <= 12) return { zone: "pad", ...arrive("pad", 17, 0, "n"), door: 0 };
+    if (onRim("side", "n", c, r)) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
+    if (onRim("side", "s", c, r)) return { zone: "pad", ...arrive("pad", 17, 0, "n"), door: 0 };
   } else if (zone === "road") {
-    const west = c === 0 && r >= 6 && r <= 7;
-    const east = c === 35 && r >= 6 && r <= 7;
+    const west = onRim("road", "w", c, r);
+    const east = onRim("road", "e", c, r);
     if (door === 2) {
       if (west) return { zone: "town", ...arrive("town", 23, 9, "e"), door: 0 };
       if (east) return { zone: "grounds", ...arrive("grounds", 0, 7, "w"), door: 0 };
@@ -1446,8 +1505,8 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       if (east) return { zone: "town", ...arrive("town", 0, 9, "w"), door: 0 };
     }
   } else if (zone === "lane") {
-    const north = r === 0 && c >= 7 && c <= 8;
-    const south = r === 31 && c >= 7 && c <= 8;
+    const north = onRim("lane", "n", c, r);
+    const south = onRim("lane", "s", c, r);
     if (door === 3) {
       if (north) return { zone: "grounds", ...arrive("grounds", 11, 12, "s"), door: 0 };
       if (south) return { zone: "temple", ...arrive("temple", 11, 0, "n"), door: 0 };
@@ -1459,14 +1518,14 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       if (south) return { zone: "fields", ...arrive("fields", 11, 0, "n"), door: 0 };
     }
   } else if (zone === "grounds") {
-    if (c <= 1 && r >= 13 && r <= 15) return { zone: "road", c: 34, r: 6, door: 2 };
-    if (c >= 23 && c <= 24 && r <= 1) return { zone: "lane", c: 7, r: 30, door: 4 };
-    if (c >= 23 && c <= 24 && r >= 26 && r <= 27) return { zone: "lane", c: 7, r: 1, door: 3 };
+    if (onRim("grounds", "w", c, r)) return { zone: "road", c: 34, r: 6, door: 2 };
+    if (onRim("grounds", "n", c, r)) return { zone: "lane", c: 7, r: 30, door: 4 };
+    if (onRim("grounds", "s", c, r)) return { zone: "lane", c: 7, r: 1, door: 3 };
     if (onDoor(c, r, southDoor(16, 1, 7, 5, scaleOf("grounds")))) return { zone: "arena", c: 6, r: 7, door: 1, need: "arena" };
   } else if (zone === "homes") {
-    if (c >= 24 && c <= 25 && r <= 1) return { zone: "bank", c: 7, r: 8, door: 0 };
-    if (c >= 24 && c <= 25 && r >= 30 && r <= 31) return { zone: "lane", c: 7, r: 1, door: 1 };
-    if (c >= 46 && c <= 47 && r >= 18 && r <= 19) return { zone: "road", c: 1, r: 6, door: 0 };
+    if (onRim("homes", "n", c, r)) return { zone: "bank", c: 7, r: 8, door: 0 };
+    if (onRim("homes", "s", c, r)) return { zone: "lane", c: 7, r: 1, door: 1 };
+    if (onRim("homes", "e", c, r)) return { zone: "road", c: 1, r: 6, door: 0 };
     const houses: Array<[number, number, number, number, number, string]> = [[2, 1, 4, 4, 0, "house0"], [16, 3, 4, 4, 1, "house1"], [10, 9, 4, 4, 2, "house2"], [15, 9, 4, 4, 3, "house3"], [8, 1, 3, 3, 4, "house4"], [12, 1, 3, 3, 5, "house5"]];
     for (const [lc, lr, cw, ch, which, need] of houses) {
       const gate = home(lc, lr, cw, ch, which, need);
@@ -1475,14 +1534,14 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "bank") {
     if (r === 10 && c >= 6 && c <= 9) return { zone: "homes", ...arrive("homes", 11, 0, "n"), door: 0 };
   } else if (zone === "pad") {
-    if (c >= 35 && c <= 38 && r <= 1) return { zone: "side", c: 10, r: 34, door: 0 };
-    if (c >= 35 && c <= 38 && r >= 42 && r <= 43) return { zone: "tech", c: 11, r: 1, door: 0 };
+    if (onRim("pad", "n", c, r)) return { zone: "side", c: 10, r: 34, door: 0 };
+    if (onRim("pad", "s", c, r)) return { zone: "tech", c: 11, r: 1, door: 0 };
     if (hit("pad", c, r, 17, 21, 9)) return { zone: "ark", c: 10, r: 12, door: 0 };
   } else if (zone === "ark") {
     if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 22, door: 0 };
   } else if (zone === "tech") {
-    if (r === 0 && c >= 9 && c <= 14) return { zone: "pad", ...arrive("pad", 17, 21, "s"), door: 0 };
-    if (r === 27 && c >= 10 && c <= 15) return { zone: "station", c: 34, r: 2, door: 0 };
+    if (onRim("tech", "n", c, r)) return { zone: "pad", ...arrive("pad", 17, 21, "s"), door: 0 };
+    if (onRim("tech", "s", c, r)) return { zone: "station", c: 34, r: 2, door: 0 };
   } else if (zone === "station") {
     const plan = stationPlan(kit);
     const n = scaleOf("station");
@@ -1518,14 +1577,14 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "depot") {
     if (r === 6 && c >= 4 && c <= 9) return { zone: "yard", c: 10, r: 11, door: 0 };
   } else if (zone === "sanctuary") {
-    if (c >= 22 && c <= 25 && r >= 30 && r <= 31) return { zone: "scenic", c: 8, r: 1, door: 0 };
+    if (onRim("sanctuary", "s", c, r)) return { zone: "scenic", c: 8, r: 1, door: 0 };
   } else if (zone === "fields") {
-    if (c >= 23 && c <= 26 && r <= 1) return { zone: "lane", c: 7, r: 30, door: 1 };
+    if (onRim("fields", "n", c, r)) return { zone: "lane", c: 7, r: 30, door: 1 };
     if (hit("fields", c, r, 0, 0, 6)) return { zone: "meadow", c: 45, r: 14, door: 0 };
   } else if (zone === "meadow") {
     if (hit("meadow", c, r, 23, 23, 7)) return { zone: "fields", ...arrive("fields", 0, 6, "w"), door: 0 };
   } else if (zone === "beach") {
-    if (hit("beach", c, r, 10, 13, 0)) {
+    if (onRim("beach", "n", c, r)) {
       const south = stationSouth(kit);
       return { zone: "station", c: south.right, r: south.rows - 2, door: 0 };
     }
@@ -1540,8 +1599,8 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (r === 13 && c >= 8 && c <= 15) return { zone: "crystal", c: 12, r: 1, door: 0 };
     if (r === 0 && c >= 8 && c <= 15) return { zone: "temple", ...arrive("temple", 12, 13, "s"), door: 0 };
   } else if (zone === "temple") {
-    if (hit("temple", c, r, 10, 13, 0)) return { zone: "lane", c: 7, r: 30, door: 3 };
-    if (hit("temple", c, r, 11, 14, 13)) return { zone: "stalag", c: 11, r: 1, door: 0 };
+    if (onRim("temple", "n", c, r)) return { zone: "lane", c: 7, r: 30, door: 3 };
+    if (onRim("temple", "s", c, r)) return { zone: "stalag", c: 11, r: 1, door: 0 };
     if (groundAt("temple", c, r) === "T") return { zone: "maze", c: 19, r: 25, door: 0 };
   } else if (zone === "maze") {
     if (r === 27 && (c === 19 || c === 20)) return { zone: "temple", ...templeDoorStep(), door: 0 };

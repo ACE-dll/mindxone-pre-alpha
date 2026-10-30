@@ -1303,7 +1303,7 @@ export class AudioEngine {
     } catch { /* already quiet */ }
   }
 
-  setPower(level: number) {
+  setPower(level: number, quiet = false) {
     const next = Math.max(0, Math.min(1, level));
     this.powerLevel = next;
     if (next <= 0.02) {
@@ -1317,7 +1317,8 @@ export class AudioEngine {
     this.startPower();
     if (this.powerGain && this.ctx) {
       const now = this.ctx.currentTime;
-      this.powerGain.gain.setTargetAtTime(0.46 + next * 0.62, now, 0.1);
+      const vol = (0.46 + next * 0.62) * (quiet ? 0.5 : 1);
+      this.powerGain.gain.setTargetAtTime(vol, now, 0.1);
       const osc = this.powerSources[0];
       if (osc && "frequency" in osc) {
         (osc as OscillatorNode).frequency.setTargetAtTime(28 + next * 18, now, 0.28);
@@ -2402,7 +2403,7 @@ export class AudioEngine {
     else if (type === "ark-crack") this.arkCrack();
     else if (type === "ark-bolt" || type === "lightning") this.strikeBolt();
     else if (type === "scream") this.scream();
-    else if (type === "sonic") this.sonicBoom(0.16);
+    else if (type === "sonic") this.sonicBoom(0.128);
     else if (type === "sonic-pod") this.sonicBoom(0.35);
     else if (type === "land-hit") this.landHit();
     else if (type === "boom" || type === "dead") this.explode(type === "dead");
