@@ -259,6 +259,7 @@ function artLabel(art?: string) {
   if (art === "ki") return "Ki";
   if (art === "fire") return "Fire";
   if (art === "ice") return "Ice";
+  if (art === "lightning") return "Lightning";
   return "Push";
 }
 
@@ -325,6 +326,14 @@ function EnergyGlyph({ id, className = "" }: { id: string; className?: string })
     return (
       <svg viewBox="0 0 64 64" className={className} aria-hidden>
         <path fill={gold} d="M36 4 16 36h14L26 60l24-34H34L36 4z" />
+      </svg>
+    );
+  }
+  if (id === "lightning") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden>
+        <path fill={gold} d="M34 2 12 30h12L14 62l30-36H28L42 2h-8z" />
+        <path fill={gold} d="M42 26 56 18 48 32 60 28 46 46 50 36 38 40z" />
       </svg>
     );
   }
@@ -1863,7 +1872,7 @@ export function SolarXGame() {
             idx = ((idx % 7) + 7) % 7;
             if (idx !== wheelSlotRef.current) {
               wheelSlotRef.current = idx;
-              const names = ["push", "ki", "fire", "ice", "", "", ""];
+              const names = ["push", "ki", "fire", "ice", "lightning", "", ""];
               const id = names[idx];
               const owned = landRef.current.arts || ["push"];
               if (id && owned.indexOf(id) >= 0) {
@@ -1967,7 +1976,7 @@ export function SolarXGame() {
             audioNow.arkStorm(onLand && (landNow.arkStorm || 0) > 0 ? 1 : 0);
             if (onLand && (landNow.shock || 0) > 0 && gaitRef.current.shock === 0) {
               const art = landNow.art || "push";
-              audioNow.play(art === "fire" ? "shock-fire" : art === "ki" ? "shock-ki" : art === "ice" ? "shock-ice" : "shock-push");
+              audioNow.play(art === "fire" ? "shock-fire" : art === "ki" ? "shock-ki" : art === "ice" ? "shock-ice" : art === "lightning" ? "lightning" : "shock-push");
               gaitRef.current.shock = 1;
             }
             if (!landNow.shock) gaitRef.current.shock = 0;
@@ -2122,7 +2131,7 @@ export function SolarXGame() {
               if (landNow.sanctHold) {
                 const held = landNow.sanctHold;
                 landNow.sanctHold = "";
-                const name = held === "ice" ? "Ice" : held === "ki" ? "Ki" : "Fire";
+                const name = held === "ice" ? "Ice" : held === "ki" ? "Ki" : held === "lightning" ? "Lightning" : "Fire";
                 const line = `${name} is ready, but this sanctuary has already given its power. Another world's seat can grant it.`;
                 const weather = landNow.weatherNote || "";
                 landNow.weatherNote = "";
@@ -2130,7 +2139,9 @@ export function SolarXGame() {
                 else showHint(weather ? `${line} ${weather}` : line);
               } else if (landNow.kiStars) {
                 landNow.kiStars = false;
-                const line = "Ki needs sixteen thousand two hundred years, and a world of three stars or higher.";
+                const line = landNow.starArt === "lightning"
+                  ? "Lightning needs twenty-seven thousand years, and a world of three stars or higher."
+                  : "Ki needs sixteen thousand two hundred years, and a world of three stars or higher.";
                 const weather = landNow.weatherNote || "";
                 landNow.weatherNote = "";
                 if (landNow.pendingWar) landNow.afterNote = weather ? `${line} ${weather}` : line;
@@ -2170,10 +2181,11 @@ export function SolarXGame() {
               simRef.current.sanctMed = landNow.sanctMed || 0;
               simRef.current.sanctGifts = sanctGiftSnapshot();
             }
-            const slot = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+            const slot = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : art === "lightning" ? 4 : 0;
             wheelSlotRef.current = slot;
             setWheelSlot(slot);
-            if (!scripted && gained.indexOf("ice") >= 0 && gained.indexOf("fire") >= 0) showHint("Fire and Ice are unlocked. Ice took ten thousand eight hundred years. Open Energy to change.");
+            if (!scripted && gained.indexOf("lightning") >= 0) showHint("Twenty-seven thousand years in the sanctuary. Lightning is unlocked. Open Energy to change.");
+            else if (!scripted && gained.indexOf("ice") >= 0 && gained.indexOf("fire") >= 0) showHint("Fire and Ice are unlocked. Ice took ten thousand eight hundred years. Open Energy to change.");
             else if (!scripted && gained.indexOf("ki") >= 0) showHint("Sixteen thousand two hundred years in the sanctuary. Ki is unlocked. Open Energy to change.");
             else if (!scripted && gained.indexOf("ice") >= 0) showHint("Ten thousand eight hundred years in the sanctuary. Ice is unlocked. Open Energy to change.");
             else if (!scripted && art === "fire") showHint("Ten thousand years in the sanctuary. Fire is unlocked. Open Energy to change.");
@@ -2694,7 +2706,7 @@ export function SolarXGame() {
   }
 
   function pickArt(index: number) {
-    const ids = ["push", "ki", "fire", "ice"];
+    const ids = ["push", "ki", "fire", "ice", "lightning"];
     const id = ids[index];
     if (!id) return;
     const land = landRef.current;
@@ -2805,6 +2817,7 @@ export function SolarXGame() {
         if (e.code === "Digit2") { pickArt(1); return true; }
         if (e.code === "Digit3") { pickArt(2); return true; }
         if (e.code === "Digit4") { pickArt(3); return true; }
+        if (e.code === "Digit5") { pickArt(4); return true; }
       }
       const mode = modeRef.current;
       const onLand = landRef.current.on;
@@ -2885,7 +2898,7 @@ export function SolarXGame() {
         setWheelOpen(next);
         if (next) {
           const art = land.art || "push";
-          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : art === "lightning" ? 4 : 0;
           wheelSlotRef.current = idx;
           setWheelSlot(idx);
         }
@@ -3704,7 +3717,7 @@ export function SolarXGame() {
                         setWheelOpen(next);
                         if (next) {
                           const art = land.art || "push";
-                          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : 0;
+                          const idx = art === "ki" ? 1 : art === "fire" ? 2 : art === "ice" ? 3 : art === "lightning" ? 4 : 0;
                           wheelSlotRef.current = idx;
                           setWheelSlot(idx);
                         }
@@ -4281,7 +4294,7 @@ export function SolarXGame() {
             {(() => {
               const due = nextSanctArt(landRef.current);
               if (!due) return null;
-              const label = due.name === "ice" ? "Ice" : due.name === "ki" ? "Ki" : "Fire";
+              const label = due.name === "ice" ? "Ice" : due.name === "ki" ? "Ki" : due.name === "lightning" ? "Lightning" : "Fire";
               if (due.spent) {
                 return (
                   <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#e8c56a]">
@@ -4289,10 +4302,10 @@ export function SolarXGame() {
                   </p>
                 );
               }
-              if (due.name === "ki" && !due.starOk) {
+              if ((due.name === "ki" || due.name === "lightning") && !due.starOk) {
                 return (
                   <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#b9e6ff]">
-                    {due.ready ? "Ki needs a 3-star world or higher" : `Ki in ${due.left.toLocaleString("en-US")} years, on a 3-star world`}
+                    {due.ready ? `${label} needs a 3-star world or higher` : `${label} in ${due.left.toLocaleString("en-US")} years, on a 3-star world`}
                   </p>
                 );
               }
@@ -4468,8 +4481,8 @@ export function SolarXGame() {
         <div className="absolute inset-0 z-[80] flex items-center justify-center bg-black/55" onClick={() => { wheelRef.current = false; setWheelOpen(false); }}>
           <div className="relative" style={{ width: 300, height: 300 }} onClick={(e) => e.stopPropagation()}>
             <p className="pointer-events-none absolute inset-x-0 -top-7 text-center text-[10px] uppercase tracking-[0.28em] text-[#e8c56a]">Time holds</p>
-            {["Push", "Ki", "Fire", "Ice", "", "", ""].map((label, i) => {
-              const ids = ["push", "ki", "fire", "ice", "", "", ""];
+            {["Push", "Ki", "Fire", "Ice", "Lightning", "", ""].map((label, i) => {
+              const ids = ["push", "ki", "fire", "ice", "lightning", "", ""];
               const id = ids[i] || "";
               const owned = !!(id && (landRef.current.arts || ["push"]).indexOf(id) >= 0);
               const a = -Math.PI / 2 + i * (Math.PI * 2 / 7);
@@ -4493,7 +4506,7 @@ export function SolarXGame() {
                     <>
                       <EnergyGlyph id={id} className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 opacity-80" />
                       <span className="relative">{label}</span>
-                      {i < 4 ? <KeyHint k={String(i + 1)} inset /> : null}
+                      {i < 5 ? <KeyHint k={String(i + 1)} inset /> : null}
                     </>
                   ) : ""}
                 </button>
@@ -5834,7 +5847,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once and breaks the barrier. Hold Energy and he keeps climbing, up to thirty percent faster than that supersonic speed. Let go and he settles back to ordinary flight. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
+            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once and breaks the barrier. Hold Energy and he keeps climbing, up to thirty percent faster than that supersonic speed. Lightning equipped, that same hold takes him seventy percent past supersonic. Let go and he settles back to ordinary flight. While he is flying with Energy held, the equipped art pours off him. Push hurts and throws back whatever is in his path, and shows no extra light. Fire burns the living nearby. Ice freezes them. Ki wraps him in a white field so blows do not land. Lightning electrocutes anyone close. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
@@ -5848,14 +5861,14 @@ function GuideBook({ onClose }: { onClose: () => void }) {
           </GuideBlock>
           <GuideBlock title="Energy">
             <p>Melee is the upper round button. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing and reaches farther.</p>
-            <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is the same open-hand thrust for every art. Push shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Fire throws one ball from the hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
-            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice. The seat is in the center of the sanctuary.</p>
+            <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is the same open-hand thrust for every art. Push shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Lightning throws one bolt from the hand. Hold Lightning and he rises for one second, arcs crackling off his body and singeing anyone close. After that second, keep holding the attack button and bolts pour from both hands until you let go or the Energy bar is empty. Lightning spends that bar faster than the other arts, and it does the most damage. Every charged attack spends a little Energy. A tap does not. Fire throws one ball from the hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
+            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Lightning unlocks after 27,000 years, and only on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice, a bolt for Lightning. The seat is in the center of the sanctuary.</p>
             <p>Hold the center button to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness fills in about ten seconds and is split into three.</p>
             <p>Below one third, attacks are ordinary. At two thirds they hit twice as hard and reach twice as far. Full, they hit five times as hard and reach three times as far. Release at full and a ring leaves his body, the ground shakes, and the shock follows the equipped art. Push throws everything outward.</p>
             <p>You can still be hit while charging. Walking or flying breaks the pose, but the bar keeps filling.</p>
           </GuideBlock>
           <GuideBlock title="Meditation">
-            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt.</p>
+            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. At 27,000 years, Lightning joins, only on a world of three stars or higher. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt. Lightning is one bolt from the hand, or a rising storm and a flurry when the button is held.</p>
           </GuideBlock>
           <GuideBlock title="Invasions">
             <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black. Each one carries either a plasma rifle or a plasma sword, and they punch when they get close. Hoods still mark some of them. Marshal Ash Vant waits at the space station, south of the landing pad. Two soldiers and a hooded fighter stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>

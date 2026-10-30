@@ -49,6 +49,9 @@ export class AudioEngine {
   private pushLoading: Promise<AudioBuffer | null> | null = null;
   private pushSrc: AudioBufferSourceNode | null = null;
   private kiCut: (() => void) | null = null;
+  private boltBuffer: AudioBuffer | null = null;
+  private boltLoading: Promise<AudioBuffer | null> | null = null;
+  private boltSrc: AudioBufferSourceNode | null = null;
   muted = false;
   private signature: HTMLAudioElement | null = null;
   private rest: HTMLAudioElement[] = [];
@@ -140,6 +143,7 @@ export class AudioEngine {
     this.armLanding();
     this.armGold();
     this.armPush();
+    this.armBolt();
   }
 
   resume() {
@@ -2155,6 +2159,58 @@ export class AudioEngine {
     this.noiseSweep(0.08, 0.38, 6400, 900, 1.3, "highpass");
   }
 
+  private armBolt() {
+    if (!this.ctx || this.boltBuffer || this.boltLoading) return;
+    const ctx = this.ctx;
+    this.boltLoading = fetch("/sfx/lightning-strike.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.boltBuffer = audio;
+        return audio;
+      })
+      .catch(() => null);
+  }
+
+  private strikeBolt() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastArkCrack < 0.18) return;
+    this.lastArkCrack = now;
+    const ctx = this.ctx;
+    const start = (buffer: AudioBuffer) => {
+      if (!this.sfx) return;
+      if (this.boltSrc) {
+        try { this.boltSrc.stop(); } catch { /* already finished */ }
+        this.boltSrc = null;
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      const peak = 0.3;
+      const span = 3;
+      const offset = Math.min(peak, Math.max(0, buffer.duration - 0.2));
+      const when = ctx.currentTime;
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(0.6, when + 0.008);
+      src.connect(gain);
+      gain.connect(this.sfx);
+      src.onended = () => {
+        if (this.boltSrc === src) this.boltSrc = null;
+      };
+      src.start(when, offset, Math.min(span, Math.max(0.05, buffer.duration - offset)));
+      this.boltSrc = src;
+    };
+    if (this.boltBuffer) {
+      start(this.boltBuffer);
+      return;
+    }
+    this.armBolt();
+    void this.boltLoading?.then((audio) => {
+      if (audio) start(audio);
+    });
+  }
+
   private arkCrack() {
     if (!this.ctx || !this.sfx || !this.noise || this.muted) return;
     const now = this.ctx.currentTime;
@@ -2344,6 +2400,7 @@ export class AudioEngine {
     else if (type === "beam") this.blaster(true);
     else if (type === "zap") this.arc();
     else if (type === "ark-crack") this.arkCrack();
+    else if (type === "ark-bolt" || type === "lightning") this.strikeBolt();
     else if (type === "scream") this.scream();
     else if (type === "sonic") this.sonicBoom(0.16);
     else if (type === "sonic-pod") this.sonicBoom(0.35);

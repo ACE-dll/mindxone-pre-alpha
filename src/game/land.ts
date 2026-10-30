@@ -35,6 +35,11 @@ export function freshLand() {
 		iceBeam: false,
 		cues: [],
 		charging: false,
+		boltArmed: false,
+		boltWind: 0,
+		boltFlurry: false,
+		boltZap: 0,
+		boltTick: 0,
 		charge: 0,
 		attackT: 0,
 		firing: 0,
@@ -251,6 +256,18 @@ var tapDown = null;
 var tapUp = null;
 var tapSide = null;
 var tapLeft = null;
+var boltDown = null;
+var boltUp = null;
+var boltSide = null;
+var boltLeft = null;
+var boltChargeDown = null;
+var boltChargeUp = null;
+var boltChargeSide = null;
+var boltChargeLeft = null;
+var boltFireDown = null;
+var boltFireUp = null;
+var boltFireSide = null;
+var boltFireLeft = null;
 var fireballImg = null;
 var flameJet = null;
 var flameFrames = [null, null, null, null];
@@ -263,11 +280,12 @@ var podSeen = new Map();
 var guardPose = null;
 export const ICE_YEARS = 10800;
 export const KI_YEARS = 16200;
+export const LIGHTNING_YEARS = 27000;
 var heroArt = "push";
 var heroArts = ["push"];
 var heroSanct = 0;
 var sanctGifts = new Map();
-const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", KI_YEARS]];
+const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", KI_YEARS], ["lightning", LIGHTNING_YEARS]];
 function artDue(years, arts) {
 	const owned = Array.isArray(arts) ? arts : [];
 	for (let i = 0; i < ART_GATES.length; i++) {
@@ -287,7 +305,7 @@ export function nextSanctArt(land) {
 		const name = ART_GATES[i][0];
 		const need = ART_GATES[i][1];
 		if (arts.indexOf(name) >= 0) continue;
-		return { name, need, left: Math.max(0, need - years), ready: years >= need, spent: !!(place && sanctGifts.get(place)), starOk: name !== "ki" || ((land && land.stars) | 0) >= 3 };
+		return { name, need, left: Math.max(0, need - years), ready: years >= need, spent: !!(place && sanctGifts.get(place)), starOk: (name !== "ki" && name !== "lightning") || ((land && land.stars) | 0) >= 3 };
 	}
 	return null;
 }
@@ -301,7 +319,7 @@ export function restoreSanctGifts(raw) {
 	if (!raw || typeof raw !== "object") return;
 	for (const place of Object.keys(raw)) {
 		const art = raw[place];
-		if (art === "fire" || art === "ice" || art === "ki") sanctGifts.set(place, art);
+		if (art === "fire" || art === "ice" || art === "ki" || art === "lightning") sanctGifts.set(place, art);
 	}
 }
 function claimFirstGift() {
@@ -547,6 +565,30 @@ export function armLandArt() {
 		tapSide.src = "/land/one/tap-side.png?v=tap1";
 		tapLeft = new Image();
 		tapLeft.src = "/land/one/tap-left.png?v=tap1";
+		boltDown = new Image();
+		boltDown.src = "/land/one/lightning-down.png?v=bolt2";
+		boltUp = new Image();
+		boltUp.src = "/land/one/lightning-up.png?v=bolt2";
+		boltSide = new Image();
+		boltSide.src = "/land/one/lightning-side.png?v=bolt2";
+		boltLeft = new Image();
+		boltLeft.src = "/land/one/lightning-left.png?v=bolt2";
+		boltChargeDown = new Image();
+		boltChargeDown.src = "/land/one/lightning-charge-down.png?v=storm1";
+		boltChargeUp = new Image();
+		boltChargeUp.src = "/land/one/lightning-charge-up.png?v=storm1";
+		boltChargeSide = new Image();
+		boltChargeSide.src = "/land/one/lightning-charge-side.png?v=storm1";
+		boltChargeLeft = new Image();
+		boltChargeLeft.src = "/land/one/lightning-charge-left.png?v=storm1";
+		boltFireDown = new Image();
+		boltFireDown.src = "/land/one/lightning-fire-down.png?v=storm1";
+		boltFireUp = new Image();
+		boltFireUp.src = "/land/one/lightning-fire-up.png?v=storm1";
+		boltFireSide = new Image();
+		boltFireSide.src = "/land/one/lightning-fire-side.png?v=storm1";
+		boltFireLeft = new Image();
+		boltFireLeft.src = "/land/one/lightning-fire-left.png?v=storm1";
 		fireballImg = new Image();
 		fireballImg.src = "/land/fx/fireball.png?v=fire5";
 		flameJet = new Image();
@@ -652,7 +694,7 @@ var LAND_ZONES = {
 	vista: 1
 };
 export function rememberArts(land) {
-	const ok = (name) => name === "push" || name === "ki" || name === "fire" || name === "ice";
+	const ok = (name) => name === "push" || name === "ki" || name === "fire" || name === "ice" || name === "lightning";
 	const art = ok(land.art) ? land.art : "push";
 	const list = Array.isArray(land.arts) ? land.arts.filter(ok) : [];
 	if (list.indexOf("push") < 0) list.unshift("push");
@@ -696,8 +738,9 @@ export function grantSanctuaryYears(land, years) {
 		land.arts = heroArts.slice();
 		return "";
 	}
-	if (due === "ki" && ((land.stars | 0) < 3)) {
+	if ((due === "ki" || due === "lightning") && ((land.stars | 0) < 3)) {
 		land.kiStars = true;
+		land.starArt = due;
 		land.arts = heroArts.slice();
 		return "";
 	}
@@ -1125,7 +1168,7 @@ export function resumeLand(land, snap) {
 	next.clock = Number(snap?.clock) || 180;
 	next.zoom = Math.min(2.15, Math.max(.62, Number(snap?.zoom) || 1));
 	next.hp = Math.max(.15, Math.min(1, Number(snap?.hp) || 1));
-	if (snap && (snap.art === "push" || snap.art === "ki" || snap.art === "fire" || snap.art === "ice")) next.art = snap.art;
+	if (snap && (snap.art === "push" || snap.art === "ki" || snap.art === "fire" || snap.art === "ice" || snap.art === "lightning")) next.art = snap.art;
 	if (snap && Array.isArray(snap.arts) && snap.arts.length) next.arts = snap.arts.slice();
 	if (snap && Number.isFinite(Number(snap.sanctMed))) next.sanctMed = Math.max(0, Number(snap.sanctMed));
 	Object.assign(land, next);
@@ -2120,6 +2163,84 @@ function ramFolks(land) {
 		folk.ty = folk.y;
 	}
 }
+function flightTouch(mark, land, gap) {
+	const now = land.clock || 0;
+	if ((mark.flyHit || 0) > now - gap) return false;
+	mark.flyHit = now;
+	return true;
+}
+function flightHurtProp(land, p, amount) {
+	if (!p || p.hp <= 0 || p.hpNow <= 0 || p.taken) return;
+	if (!flightTouch(p, land, 0.42)) return;
+	const prev = land.swing;
+	land.flightSwing = (land.flightSwing || 0) + 1;
+	land.swing = 3000 + (land.flightSwing % 900);
+	hurtProp(land, p, amount);
+	land.swing = prev;
+}
+function flightPath(land, x, y, cols, rows) {
+	const dx = (x - land.x) * cols;
+	const dy = (y - land.y) * rows;
+	if (Math.hypot(dx, dy) < 0.82) return true;
+	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
+	const along = dx * dc + dy * dr;
+	const side = Math.hypot(dx - dc * along, dy - dr * along);
+	return along > -0.35 && along < 1.75 && side < 0.92;
+}
+function stepFlightAura(land, dt) {
+	const art = land.art || "push";
+	land.flightGlow = art === "push" ? "" : art;
+	if (art === "ki") {
+		land.kiWard = true;
+		return;
+	}
+	const { cols, rows } = metrics(land.zone);
+	const rank = energyRank(land.energy || 0);
+	if (art === "push") {
+		const prev = land.pushTap;
+		land.pushTap = true;
+		const punch = Math.round(4 * rank.dmg);
+		for (const folk of folks) {
+			if (!folk || folk.hp <= 0) continue;
+			if (!flightPath(land, folk.x, folk.y, cols, rows)) continue;
+			if (!flightTouch(folk, land, 0.48)) continue;
+			const saved = land.swing;
+			land.flightSwing = (land.flightSwing || 0) + 1;
+			land.swing = 3000 + (land.flightSwing % 900);
+			hurtFolk(folk, land, punch);
+			land.swing = saved;
+			shoveFolk(folk, land);
+		}
+		for (const p of props) {
+			if (!p || p.hp <= 0 || p.hpNow <= 0) continue;
+			const cx = (p.c + (p.cw || 1) / 2) / cols;
+			const cy = (p.r + (p.ch || 1) / 2) / rows;
+			if (!flightPath(land, cx, cy, cols, rows)) continue;
+			flightHurtProp(land, p, punch);
+		}
+		land.pushTap = prev;
+		return;
+	}
+	const reach = art === "lightning" ? 2.9 : 2.7;
+	const punch = Math.round((art === "lightning" ? 14 : 7) * rank.dmg);
+	for (const folk of folks) {
+		if (!folk || folk.hp <= 0) continue;
+		const dist = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
+		if (dist > reach) continue;
+		if (art === "ice") {
+			if (flightTouch(folk, land, 0.2)) freezeFolk(folk, 3);
+			continue;
+		}
+		if (!flightTouch(folk, land, art === "lightning" ? 0.34 : 0.4)) continue;
+		const saved = land.swing;
+		land.flightSwing = (land.flightSwing || 0) + 1;
+		land.swing = 3000 + (land.flightSwing % 900);
+		hurtFolk(folk, land, punch);
+		land.swing = saved;
+		if (art === "fire") igniteFolk(folk, 5);
+	}
+}
 function indoorZone(zone) {
 	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "bank" || zone === "ark";
 }
@@ -3005,6 +3126,42 @@ function beamShape(land, aw) {
 	const reach = Math.max(thick * 1.6, length * t) + ball * 0.8;
 	return { reach, girth: Math.max(thick * 1.15, ball * 1.25), mul: 1, hand: h * 0.16 };
 }
+function oneLift(land, h) {
+	const clock = land.clock || 0;
+	if (land.pose === "hover") return h * 0.34 + Math.sin(clock * 7) * h * 0.08;
+	if (land.boltArmed || land.boltFlurry) return h * 0.24 + Math.sin(clock * 5.2) * h * 0.03;
+	return 0;
+}
+function rayBox(x0, y0, ang, len, thick) {
+	const ex = x0 + Math.cos(ang) * len;
+	const ey = y0 + Math.sin(ang) * len;
+	return {
+		x: Math.min(x0, ex) - thick * 0.5,
+		y: Math.min(y0, ey) - thick * 0.5,
+		w: Math.abs(ex - x0) + thick,
+		h: Math.abs(ey - y0) + thick
+	};
+}
+function heroBoltOrigins(land, feetX, feetY, h) {
+	const height = h * 1.26;
+	const pose = onePose(land);
+	const bodyW = spanOf(pose.img, height);
+	const lift = oneLift(land, h);
+	const ang = heading(land.face);
+	const anchor = boltAnchor(pose.img, land.face);
+	const planted = feetY - lift;
+	if (anchor && bodyW > 0) {
+		const main = handPoint(feetX, planted, bodyW, height, anchor.fx, anchor.fy, false);
+		if (land.face === 0 || land.face === 3) {
+			const off = handPoint(feetX, planted, bodyW, height, 1 - anchor.fx, anchor.fy, false);
+			return { ang, height, hands: [main, off] };
+		}
+		const off = [main[0] - Math.cos(ang) * height * 0.04, main[1] + height * 0.07];
+		return { ang, height, hands: [main, off] };
+	}
+	const fallback = [feetX + Math.cos(ang) * height * 0.36, planted - height * (land.face === 3 ? 0.58 : 0.46)];
+	return { ang, height, hands: [fallback, fallback] };
+}
 function attackBoxes(land) {
 	const { cols, rows } = metrics(land.zone);
 	const aw = cols * TILE;
@@ -3035,7 +3192,19 @@ function attackBoxes(land) {
 			boxes.push({ x: feetX - thick * 0.55, y: feetY - h * 0.4 - reach, w: thick * 1.1, h: reach });
 		}
 	}
-	if (land.firing > 0) {
+	if (land.firing > 0 && (land.art || "") === "lightning") {
+		const shot = heroBoltOrigins(land, feetX, feetY, h);
+		const len = Math.max(shot.height * 2, (land.beamLen || 0) * aw);
+		const thick = shot.height * (land.boltFlurry ? 0.58 : 0.7);
+		const spreads = land.boltFlurry ? [-0.62, -0.28, 0, 0.3, 0.64] : [0];
+		const hands = land.boltFlurry ? shot.hands : [shot.hands[0]];
+		for (const hand of hands) {
+			for (const spread of spreads) {
+				const reach = len * (land.boltFlurry ? 0.94 - Math.abs(spread) * 0.25 : 1);
+				boxes.push(rayBox(hand[0], hand[1], shot.ang + spread, reach, thick));
+			}
+		}
+	} else if (land.firing > 0) {
 		const shaped = beamShape(land, aw);
 		const len = shaped.reach;
 		const thick = Math.max(shaped.girth, h * 0.36);
@@ -3224,6 +3393,7 @@ function propHitBox(kit, p) {
 	return { x: foot.cx - size.dw / 2, y: foot.foot - size.dh, w: size.dw, h: size.dh };
 }
 function nick(land, amount) {
+	if (land && land.kiWard) return;
 	const taken = Math.max(0, amount) * 0.64;
 	land.hp = Math.max(0, land.hp - taken);
 	land.ouch = Math.max(1, Math.round(taken * 100));
@@ -5204,7 +5374,7 @@ function boltThief(land, folk) {
 	land.arkFlash = 0.72;
 	land.arkHitX = folk.x;
 	land.arkHitY = folk.y;
-	hear(land, "ark-crack");
+	hear(land, "ark-bolt");
 }
 function hushArkMonk(land, folk) {
 	folk.hp = 0;
@@ -5881,6 +6051,65 @@ function hear(land, name) {
 	if (!land.cues) land.cues = [];
 	land.cues.push(name);
 }
+function spendEnergy(land, amount) {
+	if (!land || !(amount > 0)) return;
+	land.energy = Math.max(0, (land.energy || 0) - amount);
+}
+function castLightning(land, charged, power) {
+	const { cols } = metrics(land.zone);
+	const rank = energyRank(land.energy);
+	const tiles = (charged ? 11 : 8) + (rank.range - 1) * 3;
+	land.fireBeam = false;
+	land.iceBeam = false;
+	land.pushTap = false;
+	land.boltArmed = false;
+	land.boltWind = 0;
+	land.boltFlurry = false;
+	land.firing = 0.36;
+	land.beamLen = tiles / Math.max(1, cols);
+	land.beamTravel = 1;
+	const punch = charged ? 52 * (1 + (power || 0) * 0.45) : 40;
+	land.hitDmg = Math.round(punch * rank.dmg);
+	land.swing += 1;
+	hear(land, "lightning");
+}
+function stepBoltAura(land, dt) {
+	land.boltZap = (land.boltZap || 0) + dt;
+	if (land.boltZap < 0.34) return;
+	land.boltZap = 0;
+	land.boltAuraN = (land.boltAuraN || 0) + 1;
+	if (land.boltAuraN > 4) return;
+	land.swing += 1;
+	const { cols, rows } = metrics(land.zone);
+	for (const folk of folks) {
+		if (!folk || folk.hp <= 0) continue;
+		const dist = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
+		if (dist > 3) continue;
+		hurtFolk(folk, land, 8);
+	}
+}
+function beginBoltFlurry(land, holding) {
+	const rank = energyRank(land.energy);
+	const { cols } = metrics(land.zone);
+	land.boltArmed = false;
+	land.boltWind = 0;
+	land.boltZap = 0;
+	land.boltTick = 0;
+	land.boltFlurry = true;
+	land.boltGrace = holding ? 0 : 0.42;
+	land.charging = true;
+	land.attackT = 1.37;
+	land.fireBeam = false;
+	land.iceBeam = false;
+	land.pushTap = false;
+	land.firing = holding ? 0.34 : 0.42;
+	land.beamLen = (13 + (rank.range - 1) * 3) / Math.max(1, cols);
+	land.beamTravel = 1;
+	land.hitDmg = Math.round(16 * rank.dmg);
+	land.swing += 1;
+	spendEnergy(land, 0.08);
+	hear(land, "lightning");
+}
 function launchBall(land, kind) {
 	const speed = .72;
 	let vx = 0;
@@ -6024,6 +6253,8 @@ function tapArt(land) {
 		launchBall(land, "ice");
 		land.ball *= rank.range;
 		hear(land, "ice");
+	} else if (art === "lightning") {
+		castLightning(land, false, 0);
 	} else {
 		land.fireBeam = false;
 		land.iceBeam = false;
@@ -6038,6 +6269,10 @@ function holster(land, keepCharge) {
 	land.firing = 0;
 	land.fireBeam = false;
 	land.iceBeam = false;
+	land.boltArmed = false;
+	land.boltWind = 0;
+	land.boltFlurry = false;
+	land.boltZap = 0;
 	if (keepCharge) return;
 	land.powering = false;
 	land.powerStill = false;
@@ -6056,6 +6291,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	}
 	land.stepDt = dt;
 	land.clock += dt;
+	land.kiWard = false;
+	land.flightGlow = "";
 	stepHelium(land, dt);
 	tickRuins(land.year || 0);
 	ensureProps(land);
@@ -6191,6 +6428,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		stepFolks(land, dt);
 		return;
 	}
+	land.kiWard = !!energy && (land.art || "push") === "ki" && land.gear === "fly" && land.pose !== "hover" && !land.dropping;
 	stepFolks(land, dt);
 	if (land.jab > 0) {
 		if (land.kick) stepLunge(land, dt);
@@ -6202,11 +6440,20 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		}
 	} else if (land.guard > 0) land.guard = Math.max(0, land.guard - dt);
 	if (land.firing > 0) {
-		land.firing = Math.max(0, land.firing - dt);
+		const channel = !!(land.boltFlurry && (land.art || "") === "lightning");
+		if (!channel) land.firing = Math.max(0, land.firing - dt);
 		land.beamTravel = Math.min(1, land.beamTravel + dt * (land.fireBeam ? 2.6 : 1.7));
-		if (land.firing === 0) {
+		if (land.boltFlurry && (channel || land.firing > 0)) {
+			land.boltTick = (land.boltTick || 0) + dt;
+			if (land.boltTick >= 0.22) {
+				land.boltTick = 0;
+				land.swing += 1;
+			}
+		}
+		if (!channel && land.firing === 0) {
 			land.fireBeam = false;
 			land.iceBeam = false;
+			land.boltFlurry = false;
 		}
 	}
 	if (land.shot > 0) land.shot = Math.max(0, land.shot - dt);
@@ -6217,6 +6464,13 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		if (land.ball <= 0 || land.bx < -.02 || land.bx > 1.02 || land.by < -.02 || land.by > 1.02) land.ball = 0;
 	}
 	let moving = false;
+	if ((land.art || "") !== "lightning" && (land.boltArmed || land.boltFlurry)) {
+		land.boltArmed = false;
+		land.boltWind = 0;
+		land.boltZap = 0;
+		land.boltFlurry = false;
+		land.charging = false;
+	}
 	const aloft = land.gear === "fly" || land.pose === "hover" || land.skim;
 	if (!aloft) {
 		const dry = pullDry(land, land.x, land.y);
@@ -6269,6 +6523,61 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.energyFilled = false;
 		}
 		moving = true;
+	} else if ((land.art || "") === "lightning" && land.jab <= 0 && (land.stance || 0) <= 0 && (land.boltArmed || land.boltFlurry || attack || (land.attackT || 0) > 0)) {
+		moving = false;
+		if (Math.hypot(ax, ay) > 0.2) {
+			if (Math.abs(ax) > Math.abs(ay)) land.face = ax < 0 ? 1 : 2;
+			else land.face = ay > 0 ? 3 : 0;
+			if (Math.abs(ax) > 0.12) land.side = ax < 0 ? -1 : 1;
+		}
+		if (land.boltFlurry) {
+			const juice = (land.energy || 0) > 0.012;
+			if (attack && juice) {
+				land.boltGrace = 0;
+				land.firing = 0.34;
+				land.charging = true;
+				land.attackT = 1.37;
+				spendEnergy(land, dt * 0.5);
+				if ((land.energy || 0) <= 0.012) {
+					land.energy = 0;
+					land.boltGrace = 0.06;
+				}
+			} else if ((land.boltGrace || 0) > 0) {
+				land.boltGrace = Math.max(0, land.boltGrace - dt);
+				land.firing = 0.28;
+				land.charging = true;
+				land.attackT = 1.37;
+			} else {
+				land.firing = 0;
+				land.boltFlurry = false;
+				land.charging = false;
+				land.attackT = 0;
+			}
+		} else if (!land.boltArmed) {
+			if (attack) {
+				land.attackT = (land.attackT || 0) + dt;
+				if (land.attackT >= 0.14) {
+					land.boltArmed = true;
+					land.boltWind = 0;
+					land.boltZap = 0;
+					land.boltAuraN = 0;
+					land.charging = true;
+					land.attackT = 0;
+					hear(land, "lightning");
+				}
+			} else if ((land.attackT || 0) > 0) {
+				land.attackT = 0;
+				land.charging = false;
+				castLightning(land, false, 0);
+			}
+		}
+		if (land.boltArmed) {
+			land.charging = true;
+			land.boltWind = Math.min(1, (land.boltWind || 0) + dt);
+			land.attackT = 0.14 + land.boltWind * (1.37 - 0.14);
+			stepBoltAura(land, dt);
+			if ((land.boltWind || 0) >= 1) beginBoltFlurry(land, !!attack);
+		}
 	} else if (land.firing > 0 || land.shot > 0) moving = false;
 	else if (attack && land.jab <= 0 && (land.stance <= 0 || (land.art || "push") === "fire")) {
 		land.strike = false;
@@ -6295,6 +6604,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.pushTap = !charged;
 			land.beamTravel = 0;
 			land.swing += 1;
+			if (charged) spendEnergy(land, 0.045);
 			hear(land, charged ? "push-heavy" : "push");
 		} else if (art === "fire" && charged) {
 			land.pushTap = false;
@@ -6307,6 +6617,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.hitDmg = Math.round((12 + power * 16) * rank.dmg);
 			land.beamTravel = 0.12;
 			land.swing += 1;
+			spendEnergy(land, 0.07);
 			hear(land, "flame");
 		} else if (art === "fire") {
 			land.fireBeam = false;
@@ -6325,6 +6636,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.hitDmg = Math.round((10 + power * 18) * rank.dmg);
 			land.beamTravel = .86;
 			land.swing += 1;
+			spendEnergy(land, 0.05);
 			hear(land, "ice-beam");
 		} else if (art === "ice") {
 			land.fireBeam = false;
@@ -6334,6 +6646,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			launchBall(land, "ice");
 			land.ball *= rank.range;
 			hear(land, "ice");
+		} else if (art === "lightning") {
+			castLightning(land, charged, power);
 		} else if (charged) {
 			land.fireBeam = false;
 			land.iceBeam = false;
@@ -6343,6 +6657,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.hitDmg = Math.round(dmg() * rank.dmg * (1 + power));
 			land.beamTravel = 0;
 			land.swing += 1;
+			spendEnergy(land, 0.06);
 			hear(land, "ki-beam");
 		} else {
 			land.fireBeam = false;
@@ -6383,6 +6698,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			launchBall(land, "ice");
 			land.ball *= rank.range;
 			hear(land, "ice");
+		} else if (art === "lightning") {
+			castLightning(land, false, 0);
 		} else {
 			land.fireBeam = false;
 			land.hitDmg = Math.round(dmg() * rank.dmg);
@@ -6464,7 +6781,9 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 				land.rush = Math.max(land.rush, 2);
 				land.gear = "fly";
 				land.flyTime = Math.max(3, (land.flyTime || 0) + dt);
-				land.boost = Math.min(0.3, (land.boost || 0) + dt * 0.2);
+				const cap = (land.art || "") === "lightning" ? 0.7 : 0.3;
+				if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
+				else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
 			} else {
 				if (!energy) land.burst = false;
 				land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
@@ -6514,6 +6833,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			else land.face = ay > 0 ? 3 : 0;
 			if (Math.abs(ax) > .12) land.side = ax < 0 ? -1 : 1;
 			door(land);
+			if (energy && land.gear === "fly" && land.pose !== "hover" && !land.dropping) stepFlightAura(land, dt);
 		} else if (land.skim || overWater(land, land.x, land.y)) {
 			land.skim = true;
 			land.sonic = false;
@@ -7329,6 +7649,17 @@ function pickOnePose(state) {
 		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
 		if (ready(side)) return { img: side, flip: false, mul: 1, beam: false };
 	}
+	if ((state.art || "") === "lightning" && (state.boltArmed || state.charging || state.firing > 0)) {
+		const firing = state.firing > 0 && !state.boltArmed;
+		const down = firing ? boltFireDown : boltChargeDown;
+		const up = firing ? boltFireUp : boltChargeUp;
+		const side = firing ? boltFireSide : boltChargeSide;
+		const left = firing ? boltFireLeft : boltChargeLeft;
+		const img = state.face === 0 ? down : state.face === 3 ? up : state.face === 1 ? left : side;
+		if (ready(img)) return { img, flip: false, mul: 1, beam: false };
+		const old = state.face === 0 ? boltDown : state.face === 3 ? boltUp : state.face === 1 ? boltLeft : boltSide;
+		if (ready(old)) return { img: old, flip: false, mul: 1, beam: false };
+	}
 	if (ready(tapDown) && tapRelease(state)) {
 		const down = tapDown;
 		const up = tapUp;
@@ -8049,6 +8380,93 @@ function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
 	const x = (flip ? -1 : 1) * (-bodyW / 2 + fx * bodyW);
 	const y = -height + fy * height;
 	return [feetX + x, feetY + y];
+}
+var boltMemo = /* @__PURE__ */ new WeakMap();
+function boltAnchor(img, face) {
+	const faceN = face | 0;
+	if (!img || typeof HTMLCanvasElement === "undefined" || !(img instanceof HTMLCanvasElement) || img.width < 2 || img.height < 2) return null;
+	let bag = boltMemo.get(img);
+	if (bag && bag[faceN]) return bag[faceN];
+	const found = scanBoltHand(img, faceN);
+	if (!found) return null;
+	if (!bag) {
+		bag = {};
+		boltMemo.set(img, bag);
+	}
+	bag[faceN] = found;
+	return found;
+}
+function scanBoltHand(img, face) {
+	const w = img.width;
+	const h = img.height;
+	const g = img.getContext("2d", { willReadFrequently: true });
+	if (!g) return null;
+	let data;
+	try {
+		data = g.getImageData(0, 0, w, h).data;
+	} catch {
+		return null;
+	}
+	const opaque = (x, y) => data[(y * w + x) * 4 + 3] > 24;
+	let minX = w;
+	let minY = h;
+	let maxX = -1;
+	let maxY = -1;
+	for (let y = 0; y < h; y++) {
+		let n = 0;
+		let rowMin = w;
+		let rowMax = -1;
+		for (let x = 0; x < w; x++) {
+			if (!opaque(x, y)) continue;
+			n++;
+			if (x < rowMin) rowMin = x;
+			if (x > rowMax) rowMax = x;
+		}
+		if (n < 8) continue;
+		if (n > w * 0.9) {
+			let near = 0;
+			for (let dy = 1; dy <= 6 && y + dy < h; dy++) {
+				for (let x = 0; x < w; x += 4) if (opaque(x, y + dy)) near++;
+			}
+			if (near < 8) continue;
+		}
+		if (rowMin < minX) minX = rowMin;
+		if (rowMax > maxX) maxX = rowMax;
+		if (y < minY) minY = y;
+		if (y > maxY) maxY = y;
+	}
+	if (maxX < 0) return null;
+	const span = Math.max(1, maxY - minY);
+	let y0 = minY;
+	let y1 = minY + span * 0.5;
+	let wantRight = face === 2;
+	if (face === 0) {
+		y0 = minY + span * 0.3;
+		y1 = minY + span * 0.68;
+		wantRight = true;
+	} else if (face === 3) {
+		y0 = minY;
+		y1 = minY + span * 0.55;
+		wantRight = false;
+	} else if (face === 1) wantRight = false;
+	const mid = (y0 + y1) / 2;
+	let best = null;
+	const yA = Math.max(0, Math.floor(y0));
+	const yB = Math.min(h - 1, Math.ceil(y1));
+	for (let y = yA; y <= yB; y++) {
+		for (let x = minX; x <= maxX; x++) {
+			if (!opaque(x, y)) continue;
+			if (!best) {
+				best = [x, y];
+				continue;
+			}
+			const better = wantRight ? x > best[0] : x < best[0];
+			const tie = x === best[0] && Math.abs(y - mid) < Math.abs(best[1] - mid);
+			if (better || tie) best = [x, y];
+		}
+	}
+	if (!best) return null;
+	return { fx: (best[0] + 0.5) / w, fy: (best[1] + 0.5) / h };
 }
 function worldY(land, viewH, ah) {
 	if (!land.dropping || land.dropWait || (land.dropT || 0) >= DROP_FALL) return land.y;
@@ -8771,6 +9189,208 @@ function drawKame(ctx, hx, hy, ang, length, thick, travel) {
 	ctx.arc(shaft, 0, ball * .38, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
+}
+function drawBolt(ctx, hx, hy, ang, length, thick, fade, seed) {
+	if (!(length > 8) || fade <= 0) return;
+	const a = Math.max(0, Math.min(1, fade));
+	const n = Math.max(6, Math.min(16, Math.round(length / Math.max(22, thick * 2.2))));
+	let s = ((seed | 0) * 1103515245 + 12345) >>> 0;
+	const rnd = () => {
+		s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+		return (s & 65535) / 65535;
+	};
+	const zig = (scale) => {
+		const pts = [[-Math.min(10, length * 0.025), 0]];
+		for (let i = 1; i <= n; i++) {
+			const x = length * (i / n);
+			const amp = i === n ? 0 : (i % 2 ? 1 : -1) * thick * (0.28 + rnd() * 0.85) * scale;
+			pts.push([x, amp]);
+		}
+		return pts;
+	};
+	const main = zig(1);
+	const forkAt = 2 + (Math.abs(seed | 0) % Math.max(1, n - 4));
+	const forkFrom = main[Math.min(main.length - 2, forkAt)] || main[1];
+	const fork = [forkFrom.slice(), [
+		forkFrom[0] + length * 0.16,
+		forkFrom[1] + thick * (1.15 + rnd())
+	]];
+	ctx.save();
+	ctx.translate(hx, hy);
+	ctx.rotate(ang);
+	ctx.globalCompositeOperation = "lighter";
+	ctx.lineCap = "round";
+	ctx.lineJoin = "round";
+	const stroke = (pts, width, color, alpha) => {
+		ctx.globalAlpha = alpha * a;
+		ctx.strokeStyle = color;
+		ctx.lineWidth = width;
+		ctx.beginPath();
+		ctx.moveTo(pts[0][0], pts[0][1]);
+		for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+		ctx.stroke();
+	};
+	stroke(main, Math.max(3, thick * 0.85), "#6eb6ff", 0.42);
+	stroke(main, Math.max(1.6, thick * 0.34), "#e7f6ff", 0.9);
+	stroke(main, Math.max(1, thick * 0.12), "#ffffff", 1);
+	stroke(fork, Math.max(1.4, thick * 0.28), "#d5ecff", 0.7);
+	const tip = main[main.length - 1];
+	const glow = ctx.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], thick * 1.35);
+	glow.addColorStop(0, `rgba(255,255,255,${0.95 * a})`);
+	glow.addColorStop(0.35, `rgba(190,225,255,${0.55 * a})`);
+	glow.addColorStop(1, "rgba(90,150,255,0)");
+	ctx.globalAlpha = 1;
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.arc(tip[0], tip[1], thick * 1.35, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function drawBodyArc(ctx, x, y, time, height) {
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	ctx.lineCap = "round";
+	ctx.lineJoin = "round";
+	const bolts = 14;
+	const reach = height * 1.7;
+	for (let i = 0; i < bolts; i++) {
+		const flick = Math.sin(time * 23 + i * 1.7);
+		if (flick < -0.32) continue;
+		const ang = (i / bolts) * Math.PI * 2 + Math.sin(time * 6 + i) * 0.42;
+		const dist = reach * (0.62 + (i % 4) * 0.12);
+		const tree = [];
+		boltTree(x, y, x + Math.cos(ang) * dist, y + Math.sin(ang) * dist, i + 2, time, 0, tree);
+		const alpha = 0.38 + 0.55 * Math.abs(flick);
+		ctx.globalAlpha = alpha * 0.7;
+		ctx.strokeStyle = "rgba(70, 150, 255, 0.9)";
+		strokeTree(ctx, tree, [2.2, 1.15, 0.55]);
+		ctx.globalAlpha = Math.min(1, alpha);
+		ctx.strokeStyle = "rgba(236, 246, 255, 0.95)";
+		strokeTree(ctx, tree, [0.72, 0.4, 0.24]);
+	}
+	const core = ctx.createRadialGradient(x, y, height * 0.04, x, y, height * 0.55);
+	core.addColorStop(0, "rgba(255,255,255,0.75)");
+	core.addColorStop(0.32, "rgba(140, 200, 255, 0.28)");
+	core.addColorStop(1, "rgba(40, 90, 255, 0)");
+	ctx.globalAlpha = 0.8;
+	ctx.fillStyle = core;
+	ctx.beginPath();
+	ctx.arc(x, y, height * 0.55, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function drawFlightRadiance(ctx, art, x, y, height, time) {
+	const clock = time || 0;
+	ctx.save();
+	ctx.translate(x, y);
+	if (art === "ki") {
+		const pulse = 0.82 + Math.sin(clock * 6) * 0.08;
+		const rx = height * 0.62 * pulse;
+		const ry = height * 0.78 * pulse;
+		ctx.globalCompositeOperation = "lighter";
+		const shell = ctx.createRadialGradient(0, 0, height * 0.08, 0, 0, ry);
+		shell.addColorStop(0, "rgba(255,255,255,0.16)");
+		shell.addColorStop(0.55, "rgba(255,255,255,0.05)");
+		shell.addColorStop(0.82, "rgba(236,244,255,0.22)");
+		shell.addColorStop(1, "rgba(255,255,255,0)");
+		ctx.fillStyle = shell;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = "rgba(255,255,255,0.9)";
+		ctx.lineWidth = 2;
+		ctx.globalAlpha = 0.85;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.lineWidth = 1.2;
+		ctx.globalAlpha = 0.55;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, rx * 1.12, ry * 1.08, clock * 0.7, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.restore();
+		return;
+	}
+	if (art === "ice") {
+		ctx.globalCompositeOperation = "lighter";
+		const mist = ctx.createRadialGradient(0, 0, height * 0.05, 0, 0, height * 0.9);
+		mist.addColorStop(0, "rgba(232,248,255,0.28)");
+		mist.addColorStop(0.45, "rgba(170,220,255,0.12)");
+		mist.addColorStop(1, "rgba(140,200,255,0)");
+		ctx.fillStyle = mist;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, height * 0.7, height * 0.84, 0, 0, Math.PI * 2);
+		ctx.fill();
+		for (let i = 0; i < 10; i++) {
+			const ang = clock * 1.4 + i * (Math.PI * 2 / 10);
+			const dist = height * (0.28 + (i % 3) * 0.16 + Math.sin(clock * 3 + i) * 0.06);
+			const sx = Math.cos(ang) * dist;
+			const sy = Math.sin(ang) * dist * 0.86;
+			ctx.save();
+			ctx.translate(sx, sy);
+			ctx.rotate(ang + clock);
+			ctx.globalAlpha = 0.55 + 0.35 * Math.abs(Math.sin(clock * 4 + i));
+			ctx.fillStyle = i % 2 ? "rgba(236,250,255,0.9)" : "rgba(150,210,255,0.75)";
+			ctx.beginPath();
+			ctx.moveTo(0, -height * 0.09);
+			ctx.lineTo(height * 0.035, 0);
+			ctx.lineTo(0, height * 0.09);
+			ctx.lineTo(-height * 0.035, 0);
+			ctx.closePath();
+			ctx.fill();
+			ctx.restore();
+		}
+		ctx.restore();
+		return;
+	}
+	if (art === "fire") {
+		ctx.globalCompositeOperation = "lighter";
+		const glow = ctx.createRadialGradient(0, 0, height * 0.04, 0, 0, height * 0.85);
+		glow.addColorStop(0, "rgba(255,220,140,0.35)");
+		glow.addColorStop(0.4, "rgba(255,90,20,0.16)");
+		glow.addColorStop(1, "rgba(255,40,0,0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, height * 0.72, height * 0.8, 0, 0, Math.PI * 2);
+		ctx.fill();
+		const frames = flameFramesReady();
+		for (let i = 0; i < 7; i++) {
+			const ang = clock * 2.2 + i * 0.9;
+			const dist = height * (0.22 + (i % 4) * 0.12);
+			const px = Math.cos(ang) * dist;
+			const py = Math.sin(ang) * dist * 0.8 - height * 0.04;
+			const flick = 0.75 + 0.25 * Math.sin(clock * 14 + i);
+			if (frames.length) {
+				const img = frames[Math.floor(clock * 10 + i) % frames.length];
+				const s = height * 0.34 * flick;
+				ctx.globalAlpha = 0.8;
+				ctx.drawImage(img, px - s * 0.35, py - s * 0.7, s * 0.7, s);
+			} else {
+				ctx.globalAlpha = 0.7 * flick;
+				ctx.fillStyle = i % 2 ? "#ffd27a" : "#ff6a1a";
+				ctx.beginPath();
+				ctx.ellipse(px, py, height * 0.06, height * 0.12 * flick, ang, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		ctx.restore();
+		return;
+	}
+	if (art === "lightning") drawBodyArc(ctx, 0, 0, clock, height * 1.15);
+	ctx.restore();
+}
+function drawBoltFlurry(ctx, hands, ang, length, thick, fade, seed, clock) {
+	const spreads = [-0.7, -0.42, -0.18, 0.06, 0.28, 0.52, 0.74];
+	for (let i = 0; i < hands.length; i++) {
+		const origin = hands[i];
+		for (let k = 0; k < spreads.length; k++) {
+			if ((k + i) % 2 === 1) continue;
+			const flick = Math.sin(clock * 32 + k * 2.2 + i * 1.4);
+			if (flick < -0.2) continue;
+			const reach = length * (0.66 + (k % 3) * 0.14);
+			drawBolt(ctx, origin[0], origin[1], ang + spreads[k], reach, thick, fade * (0.55 + 0.45 * Math.abs(flick)), seed + k * 13 + i * 5);
+		}
+	}
 }
 function flameFramesReady() {
 	const frames = [];
@@ -10041,14 +10661,14 @@ export function renderLand(ctx, w, h, land) {
 		const feetX = land.x * aw;
 		const feetY = heroY * ah;
 		const hurt = land.ouchT > .04 && Math.floor(land.ouchT / .09) % 2 === 0;
-		ctx.beginPath();
-		ctx.ellipse(feetX, feetY + 2, charPx * .28, charPx * .08, 0, 0, Math.PI * 2);
-		ctx.fillStyle = "rgba(0,0,0,0.45)";
-		ctx.fill();
 		const pose = onePose(land);
 		const height = charPx * pose.mul * 1.26;
-		const bob = land.pose === "hover" ? Math.sin((land.clock || 0) * 7) * charPx * .08 : 0;
-		const lift = land.pose === "hover" ? charPx * .34 + bob : bob;
+		const lift = oneLift(land, charPx);
+		const hovering = land.pose === "hover" || land.boltArmed || land.boltFlurry;
+		ctx.beginPath();
+		ctx.ellipse(feetX, feetY + 2, charPx * (hovering ? .2 : .28), charPx * .08, 0, 0, Math.PI * 2);
+		ctx.fillStyle = hovering ? "rgba(0,0,0,0.3)" : "rgba(0,0,0,0.45)";
+		ctx.fill();
 		const tremor = land.powering && land.powerStill ? 1 : 0;
 		const ox = tremor * Math.sin((land.clock || 0) * 23) * 1.4;
 		const oy = tremor * Math.cos((land.clock || 0) * 19) * .8;
@@ -10069,6 +10689,15 @@ export function renderLand(ctx, w, h, land) {
 			drawKame(ctx, bx, by, ang, land.beamLen * aw, charPx * .42, land.beamTravel);
 		}
 		paint(ctx, pose.img, hx, hy - lift, height, pose.flip, hurt);
+		if (land.flightGlow) drawFlightRadiance(ctx, land.flightGlow, hx, hy - lift - height * 0.46, height, land.clock || 0);
+		if ((land.art || "") === "lightning" && land.boltArmed) drawBodyArc(ctx, hx, hy - lift - height * 0.46, land.clock || 0, height);
+		if ((land.art || "") === "lightning" && land.firing > 0 && bodyW > 0) {
+			const shot = heroBoltOrigins(land, hx, hy, charPx);
+			const fade = Math.max(0, Math.min(1, land.firing / (land.boltFlurry ? 0.8 : 0.36)));
+			const len = Math.max(height * 2.1, (land.beamLen || 0) * aw);
+			if (land.boltFlurry) drawBoltFlurry(ctx, shot.hands, shot.ang, len, Math.max(6, height * 0.16), fade, land.swing || 1, land.clock || 0);
+			else drawBolt(ctx, shot.hands[0][0], shot.hands[0][1], shot.ang, len, Math.max(6, height * 0.2), fade, land.swing || 1);
+		}
 		if ((land.art || "") === "fire" && land.firing > 0 && land.fireBeam && bodyW > 0) {
 			const ang = heading(land.face);
 			const [bx, by] = fireOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
