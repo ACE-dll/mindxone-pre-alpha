@@ -809,6 +809,7 @@ export function bindWar(land, war) {
 }
 var climates = /* @__PURE__ */ new Map();
 var weatherCache = /* @__PURE__ */ new Map();
+var gustCache = /* @__PURE__ */ new Map();
 function climateOf(place) {
 	const name = String(place || "");
 	let row = climates.get(name);
@@ -3209,7 +3210,14 @@ function attackBoxes(land) {
 		const len = shaped.reach;
 		const thick = Math.max(shaped.girth, h * 0.36);
 		const hand = shaped.hand || h * 0.16;
-		if (dc) {
+		if ((land.art || "") === "fire" && land.fireBeam) {
+			const pose = onePose(land);
+			const height = h * (pose.mul || 1) * 1.26;
+			const bodyW = spanOf(pose.img, height);
+			const lift = oneLift(land, h);
+			const [hx, hy] = fireHand(pose.img, land.face, feetX, feetY - lift, bodyW, height, pose.flip);
+			boxes.push(rayBox(hx, hy, heading(land.face), len, Math.max(shaped.girth, h * 0.28)));
+		} else if (dc) {
 			boxes.push({
 				x: dc < 0 ? feetX - hand - len : feetX + hand,
 				y: feetY - h * 0.58 - thick * 0.5,
@@ -3313,7 +3321,7 @@ function lightFire(ctx, land, aw, ah, charPx, heroY) {
 		const bodyW = spanOf(pose.img, height);
 		if (bodyW > 0) {
 			const ang = heading(land.face);
-			const [bx, by] = fireOrigin(land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
+			const [bx, by] = fireHand(pose.img, land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
 			const shaped = beamShape(land, aw);
 			const reach = shaped.reach;
 			const pulse = .8 + .2 * Math.sin(clock * 18);
@@ -3346,7 +3354,7 @@ function lightFire(ctx, land, aw, ah, charPx, heroY) {
 		const bodyW = spanOf(pose.img, height);
 		if (bodyW > 0) {
 			const ang = heading(land.face);
-			const [bx, by] = fireOrigin(land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
+			const [bx, by] = fireHand(pose.img, land.face, land.x * aw, heroY * ah - lift, bodyW, height, pose.flip);
 			const shaped = beamShape(land, aw);
 			drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, clock);
 		}
@@ -6120,18 +6128,38 @@ function launchBall(land, kind) {
 	else vy = speed;
 	const reachX = CHAR * .42;
 	const handY = CHAR * .8;
-	if (land.face === 1) {
-		land.bx = land.x - reachX;
-		land.by = land.y - handY;
-	} else if (land.face === 2) {
-		land.bx = land.x + reachX;
-		land.by = land.y - handY;
-	} else if (land.face === 3) {
-		land.bx = land.x - CHAR * .12;
-		land.by = land.y - CHAR * .86;
-	} else {
-		land.bx = land.x - CHAR * .16;
-		land.by = land.y - CHAR * .78;
+	let planted = false;
+	if (kind === "fire" && ready(shotPose)) {
+		const img = stageOne(shotPose);
+		if (bitmapSize(img)) {
+			const { cols, rows } = metrics(land.zone);
+			const aw = cols * TILE;
+			const ah = rows * TILE;
+			const height = 768 * CHAR * 1.26;
+			const bodyW = spanOf(img, height);
+			const flip = land.face === 1;
+			const [hx, hy] = fireHand(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
+			const ang = heading(land.face);
+			const nudge = height * 0.14;
+			land.bx = (hx + Math.cos(ang) * nudge) / aw;
+			land.by = (hy + Math.sin(ang) * nudge) / ah;
+			planted = true;
+		}
+	}
+	if (!planted) {
+		if (land.face === 1) {
+			land.bx = land.x - reachX;
+			land.by = land.y - handY;
+		} else if (land.face === 2) {
+			land.bx = land.x + reachX;
+			land.by = land.y - handY;
+		} else if (land.face === 3) {
+			land.bx = land.x - CHAR * .12;
+			land.by = land.y - CHAR * .86;
+		} else {
+			land.bx = land.x - CHAR * .16;
+			land.by = land.y - CHAR * .78;
+		}
 	}
 	land.ballKind = kind === "fire" ? "fire" : kind === "ice" ? "ice" : "ki";
 	const pace = land.ballKind === "fire" ? .8 : land.ballKind === "ice" ? 2.2 : 1;
@@ -8503,10 +8531,105 @@ function beamOrigin(face, feetX, feetY, bodyW, height, flip) {
 	return handPoint(feetX, feetY, bodyW || height * .5, height, fx, fy, flip);
 }
 function fireOrigin(face, feetX, feetY, bodyW, height, flip) {
-	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .45, .33, false);
-	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .48, .36, false);
-	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .09, .25, false);
-	return handPoint(feetX, feetY, bodyW || height * .5, height, .9, .26, flip);
+	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .5, false);
+	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .5, .42, false);
+	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .08, .48, false);
+	return handPoint(feetX, feetY, bodyW || height * .5, height, .92, .48, flip);
+}
+var palmMemo = /* @__PURE__ */ new WeakMap();
+function fireHand(img, face, feetX, feetY, bodyW, height, flip) {
+	const src = img && img._stageId ? img : stageOne(img);
+	const look = flip ? 2 : face | 0;
+	const anchor = palmAnchor(src, look);
+	if (anchor && bodyW > 0) return handPoint(feetX, feetY, bodyW, height, anchor.fx, anchor.fy, !!flip);
+	return fireOrigin(face, feetX, feetY, bodyW, height, flip);
+}
+function palmAnchor(img, face) {
+	const faceN = face | 0;
+	if (!img || typeof HTMLCanvasElement === "undefined" || !(img instanceof HTMLCanvasElement) || img.width < 2 || img.height < 2) return null;
+	let bag = palmMemo.get(img);
+	if (bag && bag[faceN]) return bag[faceN];
+	const found = scanPalm(img, faceN);
+	if (!found) return null;
+	if (!bag) {
+		bag = {};
+		palmMemo.set(img, bag);
+	}
+	bag[faceN] = found;
+	return found;
+}
+function scanPalm(img, face) {
+	const w = img.width;
+	const h = img.height;
+	const g = img.getContext("2d", { willReadFrequently: true });
+	if (!g) return null;
+	let data;
+	try {
+		data = g.getImageData(0, 0, w, h).data;
+	} catch {
+		return null;
+	}
+	const opaque = (x, y) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 24;
+	let minX = w;
+	let minY = h;
+	let maxX = -1;
+	let maxY = -1;
+	for (let y = 0; y < h; y++) {
+		let n = 0;
+		let rowMin = w;
+		let rowMax = -1;
+		for (let x = 0; x < w; x++) {
+			if (!opaque(x, y)) continue;
+			n++;
+			if (x < rowMin) rowMin = x;
+			if (x > rowMax) rowMax = x;
+		}
+		if (n < 6) continue;
+		if (rowMin < minX) minX = rowMin;
+		if (rowMax > maxX) maxX = rowMax;
+		if (y < minY) minY = y;
+		if (y > maxY) maxY = y;
+	}
+	if (maxX < 0) return null;
+	const span = Math.max(1, maxY - minY);
+	const y0 = face === 0 ? minY + span * 0.12 : face === 3 ? minY + span * 0.1 : minY + span * 0.04;
+	const y1 = face === 0 ? minY + span * 0.36 : face === 3 ? minY + span * 0.34 : minY + span * 0.64;
+	const pts = [];
+	for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(h - 1, Math.ceil(y1)); y++) {
+		for (let x = minX; x <= maxX; x++) if (opaque(x, y)) pts.push(x, y);
+	}
+	if (pts.length < 8) return null;
+	let ax = 0;
+	let ay = 0;
+	let n = 0;
+	if (face === 1 || face === 2) {
+		const want = face === 2 ? 1 : -1;
+		let edge = face === 2 ? -1 : w;
+		for (let i = 0; i < pts.length; i += 2) {
+			const x = pts[i];
+			if (want > 0 ? x > edge : x < edge) edge = x;
+		}
+		for (let i = 0; i < pts.length; i += 2) {
+			const x = pts[i];
+			const y = pts[i + 1];
+			if (Math.abs(x - edge) > 14) continue;
+			ax += x;
+			ay += y;
+			n++;
+		}
+	} else {
+		const mid = (minX + maxX) / 2;
+		const half = (maxX - minX) * (face === 0 ? 0.2 : 0.26);
+		for (let i = 0; i < pts.length; i += 2) {
+			const x = pts[i];
+			if (Math.abs(x - mid) > half) continue;
+			ax += x;
+			ay += pts[i + 1];
+			n++;
+		}
+	}
+	if (n < 4) return null;
+	return { fx: ax / n / w, fy: ay / n / h };
 }
 function iceOrigin(face, feetX, feetY, bodyW, height, flip) {
 	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .3, false);
@@ -9911,26 +10034,63 @@ function stamp(ctx, img, cx, footY, dw, dh, flash) {
 }
 var scenicArch = /* @__PURE__ */ new WeakMap();
 function scenicArchFront(ground) {
-	if (!ground || !(ground.width > 8)) return null;
+	if (!ground || !(ground.width > 8) || typeof document === "undefined") return null;
 	const hit = scenicArch.get(ground);
 	if (hit) return hit;
 	const w = ground.width;
 	const h = ground.height;
-	const x0 = Math.round(w * 0.368);
-	const y0 = Math.round(h * 0.328);
-	const x1 = Math.round(w * 0.640);
-	const y1 = Math.round(h * 0.492);
+	const fx0 = 0.355;
+	const fy0 = 0.325;
+	const fx1 = 0.65;
+	const fy1 = 0.452;
+	const x0 = Math.round(w * fx0);
+	const y0 = Math.round(h * fy0);
+	const cw = Math.max(1, Math.round(w * fx1) - x0);
+	const ch = Math.max(1, Math.round(h * fy1) - y0);
 	const cnv = document.createElement("canvas");
-	cnv.width = Math.max(1, x1 - x0);
-	cnv.height = Math.max(1, y1 - y0);
-	const g = cnv.getContext("2d");
+	cnv.width = cw;
+	cnv.height = ch;
+	const g = cnv.getContext("2d", { willReadFrequently: true });
 	if (!g) return null;
-	g.drawImage(ground, x0, y0, cnv.width, cnv.height, 0, 0, cnv.width, cnv.height);
-	const dx0 = Math.round(w * 0.445) - x0;
-	const dx1 = Math.round(w * 0.555) - x0;
-	const dy0 = Math.round(h * 0.378) - y0;
-	g.clearRect(dx0, dy0, Math.max(0, dx1 - dx0), Math.max(0, cnv.height - dy0));
-	const pack = { cnv, x: x0, y: y0 };
+	g.drawImage(ground, x0, y0, cw, ch, 0, 0, cw, ch);
+	const mask = document.createElement("canvas");
+	mask.width = cw;
+	mask.height = ch;
+	const m = mask.getContext("2d");
+	if (!m) return null;
+	const span = 0.5 - 0.325;
+	const Y = (t) => ((0.325 + t * span) - fy0) / (fy1 - fy0) * ch;
+	const X = (t) => t * cw;
+	const outer = [[0.02, 0.15], [0.32, 0.13], [0.42, 0.09], [0.5, 0.055], [0.58, 0.09], [0.68, 0.13], [0.98, 0.15], [0.98, 0.32], [0.93, 0.34], [0.93, 0.7], [0.74, 0.73], [0.26, 0.73], [0.07, 0.7], [0.07, 0.34], [0.02, 0.32]];
+	m.fillStyle = "#fff";
+	m.beginPath();
+	outer.forEach((p, i) => i ? m.lineTo(X(p[0]), Y(p[1])) : m.moveTo(X(p[0]), Y(p[1])));
+	m.closePath();
+	m.fill();
+	m.globalCompositeOperation = "destination-out";
+	const spring = Y(0.41);
+	const rise = spring - Y(0.28);
+	m.beginPath();
+	m.rect(X(0.27), spring, X(0.46), ch - spring);
+	m.fill();
+	m.beginPath();
+	m.ellipse(X(0.5), spring, X(0.23), Math.max(1, rise), 0, Math.PI, 0, true);
+	m.fill();
+	g.globalCompositeOperation = "destination-in";
+	g.drawImage(mask, 0, 0);
+	g.globalCompositeOperation = "source-over";
+	const frame = g.getImageData(0, 0, cw, ch);
+	const px = frame.data;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] < 8) continue;
+		const r = px[i];
+		const gv = px[i + 1];
+		const b = px[i + 2];
+		const lum = (r + gv + b) / 3;
+		if (lum > 218 || (gv > r + 12 && gv > b)) px[i + 3] = 0;
+	}
+	g.putImageData(frame, 0, 0);
+	const pack = { cnv, x: x0, y: y0, foot: fy1 };
 	scenicArch.set(ground, pack);
 	return pack;
 }
@@ -10265,19 +10425,53 @@ function drawWeatherAir(ctx, land, camX, camY, viewW, viewH) {
 		const maple = pic("/land/weather/maple.png");
 		const oak = pic("/land/weather/oak.png");
 		if (ready(maple) && ready(oak)) {
-			for (let i = 0; i < 14; i++) {
-				const img = i % 2 ? oak : maple;
-				const u = (i * 0.61803398875) % 1;
-				const v = (i * 0.38196601125) % 1;
-				const drift = Math.sin(t * 0.8 + i * 1.7) * 18;
-				const x = camX + wrapUnit(u * viewW + t * 16 + drift, viewW);
-				const y = camY + wrapUnit(v * (viewH + 30) + t * 28, viewH + 30) - 16;
-				const s = 8 + (i % 3) * 2;
+			const { cols, rows } = metrics(land.zone);
+			const aw = cols * TILE;
+			const ah = rows * TILE;
+			const key = `${land.place}|${land.zone}|${aw}x${ah}|flutter`;
+			let gust = gustCache.get(key);
+			if (!gust) {
+				gust = [];
+				let seed = 2166136261;
+				for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619);
+				const rng = () => {
+					seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+					return seed / 4294967296;
+				};
+				for (let i = 0; i < 28; i++) {
+					gust.push({
+						x: rng() * aw,
+						y: rng() * ah,
+						sp: 12 + rng() * 14,
+						reach: 28 + rng() * 46,
+						freq: 0.55 + rng() * 0.7,
+						wind: (rng() - 0.42) * 10,
+						ph: rng() * Math.PI * 2,
+						spin: 0.6 + rng() * 1.4,
+						kind: rng() < 0.5 ? 0 : 1,
+						s: 8 + rng() * 4
+					});
+				}
+				gustCache.set(key, gust);
+			}
+			const dt = Math.min(0.05, land.stepDt || 0.016);
+			for (let i = 0; i < gust.length; i++) {
+				const leaf = gust[i];
+				const swing = Math.sin(t * leaf.freq + leaf.ph);
+				const glide = Math.cos(t * leaf.freq + leaf.ph);
+				leaf.y += leaf.sp * (0.28 + 0.72 * glide * glide) * dt;
+				leaf.x += leaf.wind * dt;
+				if (leaf.y > ah + 24) leaf.y = -24;
+				if (leaf.x < -48) leaf.x += aw + 96;
+				else if (leaf.x > aw + 48) leaf.x -= aw + 96;
+				const x = leaf.x + swing * leaf.reach;
+				if (x < camX - 36 || x > camX + viewW + 36 || leaf.y < camY - 48 || leaf.y > camY + viewH + 48) continue;
+				const img = leaf.kind ? oak : maple;
 				ctx.save();
-				ctx.translate(x, y);
-				ctx.rotate(t * 0.9 + i);
+				ctx.translate(x, leaf.y);
+				ctx.rotate(swing * 1.15 + Math.sin(t * leaf.spin + leaf.ph) * 0.4);
 				ctx.globalAlpha = 0.82;
-				ctx.drawImage(img, -s / 2, -s / 2, s, s * img.naturalHeight / Math.max(1, img.naturalWidth));
+				ctx.drawImage(img, -leaf.s / 2, -leaf.s / 2, leaf.s, leaf.s * img.naturalHeight / Math.max(1, img.naturalWidth));
 				ctx.restore();
 			}
 		}
@@ -10399,21 +10593,22 @@ function drawPadArkLight(ctx, land) {
 	const spot = padDoorSpot(land.kit);
 	const mouthX = spot.x * aw;
 	const mouthY = spot.y * ah;
-	const rx = Math.max(TILE * 0.72, spot.w * aw * 0.72);
-	const ry = Math.max(TILE * 0.95, spot.h * ah * 0.95);
+	const rx = Math.max(TILE * 1.55, spot.w * aw * 1.7);
+	const ry = Math.max(TILE * 1.15, spot.h * ah * 1.45);
 	const pulse = 0.86 + 0.14 * Math.sin((land.clock || 0) * 2.2);
-	const rad = Math.max(rx, ry) * 2.6;
-	const pool = ctx.createRadialGradient(mouthX, mouthY, TILE * 0.08, mouthX, mouthY, rad);
-	pool.addColorStop(0, `rgba(244, 250, 255, ${0.98 * pulse})`);
-	pool.addColorStop(0.2, `rgba(170, 220, 255, ${0.86 * pulse})`);
-	pool.addColorStop(0.48, `rgba(50, 140, 255, ${0.42 * pulse})`);
-	pool.addColorStop(0.78, `rgba(16, 60, 190, ${0.16 * pulse})`);
-	pool.addColorStop(1, "rgba(8, 16, 48, 0)");
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
+	ctx.translate(mouthX, mouthY);
+	ctx.scale(rx, ry);
+	const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+	pool.addColorStop(0, `rgba(244, 250, 255, ${0.88 * pulse})`);
+	pool.addColorStop(0.18, `rgba(190, 228, 255, ${0.42 * pulse})`);
+	pool.addColorStop(0.42, `rgba(64, 146, 255, ${0.16 * pulse})`);
+	pool.addColorStop(0.68, `rgba(22, 72, 190, ${0.05 * pulse})`);
+	pool.addColorStop(1, "rgba(8, 16, 48, 0)");
 	ctx.fillStyle = pool;
 	ctx.beginPath();
-	ctx.ellipse(mouthX, mouthY, rx, ry, 0, 0, Math.PI * 2);
+	ctx.arc(0, 0, 1, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
 }
@@ -10435,17 +10630,21 @@ function drawTempleDoor(ctx, land) {
 	const x = (c0 + c1 + 1) * 0.5 * TILE;
 	const y = (r0 + r1 + 1) * 0.5 * TILE;
 	const pulse = 0.82 + 0.18 * Math.sin((land.clock || 0) * 2.2);
-	const rad = TILE * 2.4;
-	const pool = ctx.createRadialGradient(x, y, TILE * 0.08, x, y, rad);
-	pool.addColorStop(0, `rgba(244, 250, 255, ${0.95 * pulse})`);
-	pool.addColorStop(0.22, `rgba(150, 206, 255, ${0.72 * pulse})`);
-	pool.addColorStop(0.55, `rgba(40, 120, 230, ${0.28 * pulse})`);
-	pool.addColorStop(1, "rgba(8, 16, 40, 0)");
+	const rx = TILE * 2.05;
+	const ry = TILE * 1.45;
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
+	ctx.translate(x, y);
+	ctx.scale(rx, ry);
+	const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+	pool.addColorStop(0, `rgba(244, 250, 255, ${0.82 * pulse})`);
+	pool.addColorStop(0.2, `rgba(168, 214, 255, ${0.36 * pulse})`);
+	pool.addColorStop(0.48, `rgba(48, 128, 230, ${0.12 * pulse})`);
+	pool.addColorStop(0.74, `rgba(18, 60, 170, ${0.035 * pulse})`);
+	pool.addColorStop(1, "rgba(8, 16, 40, 0)");
 	ctx.fillStyle = pool;
 	ctx.beginPath();
-	ctx.ellipse(x, y, rad * 0.42, rad * 0.72, 0, 0, Math.PI * 2);
+	ctx.arc(0, 0, 1, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
 }
@@ -10497,7 +10696,7 @@ export function renderLand(ctx, w, h, land) {
 	}
 	drawHorizonSky(ctx, land, aw, ah);
 	const coat = weatherCoat(land);
-	if (coat) ctx.drawImage(coat, 0, 0, aw, ah);
+	if (coat) ctx.drawImage(coat, 0, 0);
 	drawGroundFx(ctx, aw, ah);
 	drawSeatMark(ctx, land);
 	drawPadArkLight(ctx, land);
@@ -10792,7 +10991,7 @@ export function renderLand(ctx, w, h, land) {
 		}
 		if ((land.art || "") === "fire" && land.firing > 0 && land.fireBeam && bodyW > 0) {
 			const ang = heading(land.face);
-			const [bx, by] = fireOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
+			const [bx, by] = fireHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
 			const shaped = beamShape(land, aw);
 			drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, land.clock || 0);
 		}
@@ -10844,10 +11043,6 @@ export function renderLand(ctx, w, h, land) {
 					else stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 				} else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
-				if (item.p.kind === "arch" && land.zone === "scenic" && ground) {
-					const front = scenicArchFront(ground);
-					if (front) ctx.drawImage(front.cnv, front.x, front.y);
-				}
 				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
 				if ((item.p.burn || 0) > 0) {
 					const n = Math.max(2, Math.min(8, Math.round((item.dw * item.dh) / (TILE * TILE) * 1.1)));
@@ -10855,6 +11050,17 @@ export function renderLand(ctx, w, h, land) {
 				}
 			}
 		});
+	}
+	if (land.zone === "scenic" && ground) {
+		const front = scenicArchFront(ground);
+		if (front) {
+			layers.push({
+				y: front.foot,
+				draw: () => {
+					ctx.drawImage(front.cnv, front.x, front.y);
+				}
+			});
+		}
 	}
 	for (const folk of folks) {
 		const fx = folk.x * aw;
@@ -12203,7 +12409,7 @@ function paintTemple(kit) {
 	const pad = paintMaster(kit, "pad");
 	if (!pad) return pad === undefined ? undefined : null;
 	const { cols, rows } = metrics("temple");
-	const key = `ziggurat:${kit}:${cols}x${rows}:gem3`;
+	const key = `ziggurat:${kit}:${cols}x${rows}:upright`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (typeof document === "undefined") return null;
@@ -12214,29 +12420,20 @@ function paintTemple(kit) {
 	cnv.height = h;
 	const g = cnv.getContext("2d");
 	if (!g) return null;
+	const spot = padDoorSpot(kit);
 	const pw = pad.width;
 	const ph = pad.height;
-	const sx = 0.34 * pw;
-	const sy1 = 0.5 * ph;
-	const sw = 0.3 * pw;
-	const scale = (22 * TILE) / sw;
+	const scale = (22 * TILE) / (0.3 * pw);
+	const doorX = 24 * TILE;
 	const doorY = 9.2 * TILE;
-	const doorV = 0.4 * ph;
-	const Ty = doorY - (sy1 - doorV) * scale;
-	const dx = 24 * TILE - (0.5 * pw - sx) * scale;
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.save();
-	g.translate(dx, Ty);
-	g.scale(scale, -scale);
-	g.translate(-sx, -sy1);
+	g.translate(doorX, doorY);
+	g.scale(scale, scale);
+	g.translate(-spot.x * pw, -spot.y * ph);
 	g.drawImage(pad, 0, 0);
 	g.restore();
-	const band = Math.round(TILE * 0.42);
-	const pathX = 20 * TILE;
-	const pathW = 8 * TILE;
-	g.drawImage(cnv, 0, band, pathX, band, 0, 0, pathX, band);
-	g.drawImage(cnv, pathX + pathW, band, w - pathX - pathW, band, pathX + pathW, 0, w - pathX - pathW, band);
 	groundCache.set(key, cnv);
 	return cnv;
 }

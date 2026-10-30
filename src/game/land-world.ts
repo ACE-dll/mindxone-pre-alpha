@@ -2575,7 +2575,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
   }
   if (zone === "temple") {
     if (night) return [];
-    return [at("temple", "v0", 16, 1, 1, { chat: ["The lit door in the north face is the way in.", "North returns to the dojo. South is the old stone road. The maze still hides the gold.", ...hey] })];
+    return [at("temple", "v0", 16, 1, 1, { chat: ["The lit door is the way in.", "North returns to the dojo. South is the old stone road. The maze still hides the gold.", ...hey] })];
   }
   if (zone === "bank") {
     return [at("bank", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the vault of ${place || "this world"}.`, "The counter stays between us. The gold stays behind me.", "South returns to the houses."] })];
