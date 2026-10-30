@@ -45,6 +45,10 @@ export class AudioEngine {
   private goldBuffer: AudioBuffer | null = null;
   private goldLoading: Promise<AudioBuffer | null> | null = null;
   private goldSrc: AudioBufferSourceNode | null = null;
+  private pushBuffer: AudioBuffer | null = null;
+  private pushLoading: Promise<AudioBuffer | null> | null = null;
+  private pushSrc: AudioBufferSourceNode | null = null;
+  private kiCut: (() => void) | null = null;
   muted = false;
   private signature: HTMLAudioElement | null = null;
   private rest: HTMLAudioElement[] = [];
@@ -135,6 +139,7 @@ export class AudioEngine {
     this.watchPage();
     this.armLanding();
     this.armGold();
+    this.armPush();
   }
 
   resume() {
@@ -1460,12 +1465,8 @@ export class AudioEngine {
   }
 
   private pushBlast(heavy: boolean) {
-    const bus = heavy ? this.attackTail() : null;
     if (heavy) {
-      this.tone(52, 0.42, "sine", 0.58, -18, 0, bus);
-      this.tone(104, 0.26, "triangle", 0.24, -40, 0, bus);
-      this.noiseSweep(0.4, 0.62, 140, 980, 0.42, "bandpass", 0, bus);
-      this.noiseSweep(0.22, 0.34, 1800, 220, 0.7, "lowpass", 0, bus);
+      this.chargedPush();
       return;
     }
     this.tone(96, 0.18, "sine", 0.4, -36);
@@ -1473,19 +1474,159 @@ export class AudioEngine {
     this.noiseSweep(0.1, 0.26, 900, 260, 0.8, "lowpass");
   }
 
-  private kiBlast(beam: boolean) {
-    if (beam) {
-      const bus = this.attackTail();
-      this.tone(68, 0.5, "sine", 0.52, -16, 0, bus);
-      this.tone(156, 0.46, "sawtooth", 0.3, -48, 0, bus);
-      this.tone(312, 0.22, "square", 0.12, -80, 0, bus);
-      this.noiseSweep(0.44, 0.4, 1600, 380, 1.6, "bandpass", 0, bus);
+  private armPush() {
+    if (!this.ctx || this.pushBuffer || this.pushLoading) return;
+    const ctx = this.ctx;
+    this.pushLoading = fetch("/sfx/charged-push.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.pushBuffer = audio;
+        return audio;
+      })
+      .catch(() => null);
+  }
+
+  private chargedPush() {
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const ctx = this.ctx;
+    const start = (buffer: AudioBuffer) => {
+      if (!this.sfx) return;
+      if (this.pushSrc) {
+        try { this.pushSrc.stop(); } catch { /* already finished */ }
+        this.pushSrc = null;
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      const peak = 0.84;
+      const span = 2.9;
+      const offset = Math.min(peak, Math.max(0, buffer.duration - 0.12));
+      const when = ctx.currentTime;
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(0.6, when + 0.012);
+      src.connect(gain);
+      gain.connect(this.sfx);
+      src.onended = () => {
+        if (this.pushSrc === src) this.pushSrc = null;
+      };
+      src.start(when, offset, Math.min(span, Math.max(0.05, buffer.duration - offset)));
+      this.pushSrc = src;
+    };
+    if (this.pushBuffer) {
+      start(this.pushBuffer);
       return;
     }
-    this.tone(140, 0.2, "sine", 0.42, -40);
-    this.tone(720, 0.12, "sine", 0.32, 360);
-    this.tone(210, 0.16, "sawtooth", 0.22, -90);
-    this.noiseSweep(0.12, 0.34, 2600, 500, 1.5, "highpass");
+    this.armPush();
+    void this.pushLoading?.then((audio) => {
+      if (audio) start(audio);
+    });
+  }
+
+  private kiBlast(beam: boolean) {
+    if (!this.ctx || !this.sfx || !this.noise || this.muted) return;
+    if (this.kiCut) {
+      this.kiCut();
+      this.kiCut = null;
+    }
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const bus = ctx.createGain();
+    const tail = this.attackTail();
+    bus.connect(tail ?? this.sfx);
+    const live: AudioScheduledSourceNode[] = [];
+    const track = (node: AudioScheduledSourceNode) => {
+      live.push(node);
+      return node;
+    };
+    this.kiCut = () => {
+      const now = ctx.currentTime;
+      try {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+        bus.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      } catch { /* node already gone */ }
+      for (const node of live) {
+        try { node.stop(now + 0.06); } catch { /* already stopped */ }
+      }
+    };
+    const voice = (type: OscillatorType, freq: number, dur: number, gain: number, slide: number, when: number, flutter = 0) => {
+      const t = t0 + when;
+      const o = track(ctx.createOscillator());
+      const g = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = flutter > 0 ? "bandpass" : "lowpass";
+      filter.Q.value = flutter > 0 ? 3.4 : 0.7;
+      filter.frequency.setValueAtTime(flutter > 0 ? freq * 2.2 : Math.min(9000, freq * 6), t);
+      if (slide) filter.frequency.exponentialRampToValueAtTime(Math.max(80, (freq + slide) * (flutter > 0 ? 1.7 : 1.6)), t + dur);
+      o.type = type;
+      o.frequency.setValueAtTime(Math.max(28, freq), t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(28, freq + slide), t + dur);
+      if (flutter > 0) {
+        const lfo = track(ctx.createOscillator());
+        const depth = ctx.createGain();
+        lfo.frequency.value = flutter;
+        depth.gain.value = Math.abs(freq) * 0.045;
+        lfo.connect(depth);
+        depth.connect(o.frequency);
+        lfo.start(t);
+        lfo.stop(t + dur + 0.05);
+      }
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.03, dur * 0.18));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(filter);
+      filter.connect(g);
+      g.connect(bus);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    };
+    const air = (dur: number, gain: number, fromHz: number, toHz: number, q: number, type: BiquadFilterType, when: number) => {
+      const t = t0 + when;
+      const src = track(ctx.createBufferSource());
+      src.buffer = this.noise;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(Math.max(40, fromHz), t);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, toHz), t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.02, dur * 0.2));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(bus);
+      src.start(t);
+      src.stop(t + dur + 0.04);
+    };
+    if (!beam) {
+      const dur = 0.36;
+      bus.gain.setValueAtTime(0.0001, t0);
+      bus.gain.exponentialRampToValueAtTime(1, t0 + 0.012);
+      bus.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      voice("sine", 118, 0.28, 0.4, -62, 0);
+      voice("sawtooth", 340, 0.22, 0.18, -180, 0, 11);
+      voice("sine", 860, 0.1, 0.1, 420, 0);
+      air(0.08, 0.22, 4200, 1400, 1.2, "highpass", 0);
+      air(0.3, 0.32, 2100, 280, 1.4, "bandpass", 0.02);
+      return;
+    }
+    const dur = 1.12;
+    bus.gain.setValueAtTime(0.0001, t0);
+    bus.gain.exponentialRampToValueAtTime(1, t0 + 0.04);
+    bus.gain.setValueAtTime(1, t0 + 0.78);
+    bus.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    voice("sawtooth", 220, 0.1, 0.16, 640, 0, 14);
+    air(0.09, 0.2, 500, 2400, 0.8, "bandpass", 0);
+    voice("sine", 58, 0.96, 0.46, -22, 0.06);
+    voice("sine", 29, 0.96, 0.28, -8, 0.06);
+    voice("sawtooth", 460, 0.9, 0.16, -180, 0.07, 6.5);
+    voice("square", 228, 0.84, 0.07, -70, 0.08, 6.5);
+    voice("sine", 1480, 0.45, 0.06, -700, 0.08);
+    air(0.07, 0.26, 3600, 700, 0.6, "highpass", 0.05);
+    air(0.92, 0.3, 1600, 220, 0.85, "bandpass", 0.06);
+    air(0.34, 0.16, 700, 70, 0.5, "lowpass", 0.74);
   }
 
   private campfire(dur: number, body: number) {
