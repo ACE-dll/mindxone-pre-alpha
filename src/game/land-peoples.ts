@@ -75,6 +75,14 @@ export const PEOPLES: People[] = [
   { id: 63, names: ["Shard"], species: "crystal", hue: 230, art: [] },
 ];
 
+/** About one world in ten is a crystal world. The land, pyramids, and buildings are cut from gemstone. */
+const CRYSTAL_IDS = new Set([9, 15, 17, 37, 40, 52, 63]);
+
+export function crystalWorld(kit: number) {
+  const n = ((kit % 64) + 64) % 64;
+  return CRYSTAL_IDS.has(n);
+}
+
 const BY_NAME = new Map<string, People>();
 for (const people of PEOPLES) {
   for (const name of people.names) BY_NAME.set(name.trim().toLowerCase(), people);

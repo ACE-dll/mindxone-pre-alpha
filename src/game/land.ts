@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
-import { hasArt, peopleById, peopleFor } from "./land-peoples";
+import { hasArt, crystalWorld, peopleById, peopleFor } from "./land-peoples";
 import { folkName, vantName } from "./land-names";
 
 export function freshLand() {
@@ -1316,6 +1316,7 @@ function propArt(kit, p) {
 		if (paths[paths.length - 1] !== `/land/lamps/${src}.png`) paths.push(`/land/lamps/${src}.png`);
 		if (src !== 0) paths.push("/land/lamps/0.png");
 		const img = firstPic(paths);
+		if (ready(img) && crystalWorld(own)) return crystalSprite(img, peopleById(own).hue || 200);
 		if (ready(img) && own > 8) return tintWorld(img, own);
 		return img;
 	}
@@ -1563,7 +1564,7 @@ function drawDojoCrest(g, look, x, y) {
 function paintDojoRoom(kit, cols, rows, grid) {
 	const art = dojoArt(kit);
 	const room = pic(`/land/dojo/room-${art}.jpg?v=dojo2`);
-	const key = `dojo-room:${art}:${cols}x${rows}`;
+	const key = `dojo-room:${art}:${cols}x${rows}:${crystalWorld(kit) ? "gem" : "plain"}`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (!room.complete) return null;
@@ -1578,12 +1579,17 @@ function paintDojoRoom(kit, cols, rows, grid) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.drawImage(room, 0, 0, w, h);
+	if (crystalWorld(kit)) crystalizeContext(g, w, h, peopleById(kit).hue || 200);
 	groundCache.set(key, cnv);
 	return cnv;
 }
 function propSprite(kit, kind) {
 	const own = ((kit % 64) + 64) % 64;
-	if (kind === "arch") return pic(`/land/arches/${own}.png?v=arch2`);
+	if (kind === "arch") {
+		const img = pic(`/land/arches/${own}.png?v=arch2`);
+		if (crystalWorld(own) && ready(img)) return crystalSprite(img, peopleById(own).hue || 200);
+		return img;
+	}
 	if (kind === "arena") {
 		const painted = dojoSprite(own);
 		if (painted) return painted;
@@ -1602,6 +1608,7 @@ function propSprite(kit, kind) {
 		if (src !== 0) paths.push(`/land/rebuild/0/${landTile(name)}${q}`);
 	}
 	const img = firstPic(paths);
+	if (ready(img) && crystalWorld(own)) return crystalSprite(img, peopleById(own).hue || 200);
 	if (ready(img) && own > 8) return tintWorld(img, own);
 	return img;
 }
@@ -4989,7 +4996,7 @@ function stepAdmire(folk, land, dt, cols, rows) {
 	}
 	if (dist > (greeted ? .4 : 1.15)) {
 		const n = Math.hypot(dx, dy) || 1e-4;
-		moveFolk(folk, land, dx / n, dy / n, greeted ? 2.5 : 2.15, dt, cols, rows);
+		moveFolk(folk, land, dx / n, dy / n, greeted ? 1.25 : 1.05, dt, cols, rows);
 	} else {
 		folk.gait = false;
 		const faceX = land.x - folk.x;
@@ -8336,13 +8343,14 @@ function drawAura(ctx, x, y, height, time, energy) {
 	const pulse = .72 + Math.sin(time * 2.6) * .1 + energy * .34;
 	ctx.save();
 	ctx.translate(x, y);
-	const haze = ctx.createRadialGradient(0, -height * .1, height * .08, 0, -height * .15, height * 1.45);
-	haze.addColorStop(0, `rgba(255,255,255,${0.2 * pulse})`);
-	haze.addColorStop(.42, `rgba(245,248,255,${0.1 * pulse})`);
+	const haze = ctx.createRadialGradient(0, -height * .1, height * .02, 0, -height * .15, height * 1.45);
+	haze.addColorStop(0, `rgba(255,255,255,${0.16 * pulse})`);
+	haze.addColorStop(.38, `rgba(245,248,255,${0.07 * pulse})`);
+	haze.addColorStop(.7, `rgba(245,248,255,${0.02 * pulse})`);
 	haze.addColorStop(1, "rgba(255,255,255,0)");
 	ctx.fillStyle = haze;
 	ctx.beginPath();
-	ctx.ellipse(0, -height * .08, height * 1.05, height * 1.35, 0, 0, Math.PI * 2);
+	ctx.ellipse(0, -height * .08, height * 1.2, height * 1.55, 0, 0, Math.PI * 2);
 	ctx.fill();
 	for (let i = 0; i < 8; i++) {
 		const phase = time * (0.42 + (i % 3) * 0.08) + i * 0.77;
@@ -8352,15 +8360,27 @@ function drawAura(ctx, x, y, height, time, energy) {
 		const py = height * 0.42 - rise * height * 1.7;
 		const wide = height * (0.1 + rise * 0.28) * pulse;
 		const tall = height * (0.18 + rise * 0.26);
-		ctx.globalAlpha = (0.34 + energy * 0.16) * (1 - rise * 0.85);
-		ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.92)" : "rgba(232,240,248,0.8)";
-		ctx.beginPath();
-		ctx.ellipse(base + drift, py, wide, tall, Math.sin(phase) * 0.5, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.globalAlpha *= 0.65;
-		ctx.beginPath();
-		ctx.ellipse(base + drift * 1.15, py - tall * 0.7, wide * 0.62, tall * 0.48, -Math.sin(phase) * 0.6, 0, Math.PI * 2);
-		ctx.fill();
+		const alpha = (0.28 + energy * 0.14) * (1 - rise * 0.85);
+		const bubble = (bx, by, rx, ry, rot, a) => {
+			if (a <= 0.01 || rx < 1) return;
+			ctx.save();
+			ctx.translate(bx, by);
+			ctx.rotate(rot);
+			ctx.scale(1, ry / rx);
+			const g = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
+			g.addColorStop(0, `rgba(255,255,255,${a})`);
+			g.addColorStop(0.4, `rgba(246,249,255,${a * 0.5})`);
+			g.addColorStop(0.72, `rgba(236,242,250,${a * 0.14})`);
+			g.addColorStop(1, "rgba(255,255,255,0)");
+			ctx.globalAlpha = 1;
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(0, 0, rx, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+		};
+		bubble(base + drift, py, wide, tall, Math.sin(phase) * 0.5, alpha);
+		bubble(base + drift * 1.15, py - tall * 0.7, wide * 0.62, tall * 0.48, -Math.sin(phase) * 0.6, alpha * 0.5);
 	}
 	ctx.restore();
 }
@@ -10649,13 +10669,17 @@ function stampPlate(g, plate, kit, zone, w, h) {
 		g.fillStyle = "#1a222c";
 		g.fillRect(0, 0, w, h);
 	}
-	if (!shift) return;
+	if (!shift) {
+		if (crystalWorld(n)) crystalizeContext(g, w, h, peopleById(n).hue || 200);
+		return;
+	}
 	g.save();
 	g.globalCompositeOperation = "color";
 	g.globalAlpha = 0.78;
 	g.fillStyle = `hsl(${worldTint(n)} 72% 42%)`;
 	g.fillRect(0, 0, w, h);
 	g.restore();
+	if (crystalWorld(n)) crystalizeContext(g, w, h, peopleById(n).hue || 200);
 }
 function paintLanding(_g, _kit, _cols, _rows, _grid) {
 }
@@ -10808,7 +10832,8 @@ function paintMaze(kit, cols, rows, grid) {
 	let turn = hue - 32;
 	if (turn > 180) turn -= 360;
 	if (turn < -180) turn += 360;
-	if (Math.abs(turn) > 28) recolorCanvas(g, w, h, turn * 0.35);
+	if (Math.abs(turn) > 28 && !crystalWorld(kit)) recolorCanvas(g, w, h, turn * 0.35);
+	if (crystalWorld(kit)) crystalizeContext(g, w, h, hue);
 	groundCache.set(key, cnv);
 	return cnv;
 }
@@ -10974,18 +10999,15 @@ function stoneRgb(hue, light) {
 	else { r = c; b = x; }
 	return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
-function gradePyramid(g, w, h, hue, zone) {
-	const box = zone === "side"
-		? { x0: 0.22, x1: 0.78, y0: 0.78, y1: 1 }
-		: { x0: 0.37, x1: 0.66, y0: 0, y1: 0.36 };
+function gradePyramid(g, w, h, hue) {
 	const img = g.getImageData(0, 0, w, h);
 	const d = img.data;
-	const x0 = Math.max(0, Math.floor(w * box.x0));
-	const x1 = Math.min(w, Math.ceil(w * box.x1));
-	const y0 = Math.max(0, Math.floor(h * box.y0));
-	const y1 = Math.min(h, Math.ceil(h * box.y1));
-	for (let y = y0; y < y1; y++) {
-		for (let x = x0; x < x1; x++) {
+	const n = w * h;
+	const stone = new Uint8Array(n);
+	const xL = (w * 0.34) | 0;
+	const xR = Math.min(w - 1, (w * 0.68) | 0);
+	for (let y = (h * 0.12) | 0; y < (h * 0.52); y++) {
+		for (let x = xL; x <= xR; x++) {
 			const i = (y * w + x) * 4;
 			const r = d[i];
 			const gv = d[i + 1];
@@ -10994,16 +11016,282 @@ function gradePyramid(g, w, h, hue, zone) {
 			const min = Math.min(r, gv, b);
 			const sat = (max - min) / Math.max(1, max);
 			const lum = (r + gv + b) / 3;
-			if (gv > r + 8 && gv > b + 4 && sat > 0.08) continue;
-			if (sat > 0.42) continue;
-			if (b > r + 16 && b > gv + 8 && lum < 120) continue;
+			if (gv > r + 10 && gv > b) continue;
+			if (b > r + 18 && b > gv + 6) continue;
+			if (r > gv + 4 && r > b + 18 && lum > 75 && sat < 0.58) stone[y * w + x] = 1;
+		}
+	}
+	const span = new Int32Array(h);
+	const xa = new Int32Array(h);
+	const xb = new Int32Array(h);
+	const gap = Math.max(6, (w * 0.02) | 0);
+	const yScan0 = (h * 0.12) | 0;
+	const yScan1 = (h * 0.52) | 0;
+	for (let y = yScan0; y < yScan1; y++) {
+		let best = 0;
+		let ba = 0;
+		let bb = 0;
+		let run = -1;
+		let hole = 0;
+		const row = y * w;
+		for (let x = xL; x <= xR + 1; x++) {
+			const on = x <= xR && stone[row + x] === 1;
+			if (on) {
+				if (run < 0) run = x;
+				hole = 0;
+				continue;
+			}
+			if (run < 0) continue;
+			hole += 1;
+			if (x <= xR && hole <= gap) continue;
+			const a = run;
+			const b = x - hole;
+			const width = b - a;
+			if (width > best) {
+				best = width;
+				ba = a;
+				bb = b;
+			}
+			run = -1;
+			hole = 0;
+		}
+		if (best > w * 0.15 && best < w * 0.34) {
+			span[y] = best;
+			xa[y] = ba;
+			xb[y] = bb;
+		}
+	}
+	let yA = -1;
+	let yB = -1;
+	let curA = -1;
+	let prev = -1;
+	let bestA = -1;
+	let bestB = -1;
+	const join = (h * 0.05) | 0;
+	for (let y = yScan0; y < yScan1; y++) {
+		if (!span[y]) continue;
+		if (curA < 0) curA = y;
+		else if (y - prev > join) {
+			if (prev - curA > bestB - bestA) {
+				bestA = curA;
+				bestB = prev;
+			}
+			curA = y;
+		}
+		prev = y;
+	}
+	if (curA >= 0 && prev - curA > bestB - bestA) {
+		bestA = curA;
+		bestB = prev;
+	}
+	yA = bestA;
+	yB = bestB;
+	if (yA < 0 || yB - yA < (h * 0.08) | 0) return;
+	const mask = new Float32Array(n);
+	let lastA = 0;
+	let lastB = 0;
+	let have = false;
+	for (let y = yA; y <= yB; y++) {
+		if (span[y]) {
+			lastA = xa[y];
+			lastB = xb[y];
+			have = true;
+		}
+		if (!have) continue;
+		const row = y * w;
+		for (let x = lastA; x <= lastB; x++) mask[row + x] = 1;
+	}
+	const rad = Math.max(10, Math.round(Math.min(w, h) * 0.013));
+	const div = 5;
+	const dw = Math.max(8, (w / div) | 0);
+	const dh = Math.max(8, (h / div) | 0);
+	const small = new Float32Array(dw * dh);
+	for (let y = 0; y < dh; y++) {
+		const sy = Math.min(h - 1, (y * h / dh) | 0);
+		for (let x = 0; x < dw; x++) {
+			const sx = Math.min(w - 1, (x * w / dw) | 0);
+			small[y * dw + x] = mask[sy * w + sx];
+		}
+	}
+	const br = Math.max(1, Math.round(rad / (w / dw)));
+	const tmp = new Float32Array(dw * dh);
+	const blurAcross = (src, dst, horizontal) => {
+		const len = horizontal ? dw : dh;
+		const stride = horizontal ? 1 : dw;
+		const lines = horizontal ? dh : dw;
+		const win = br * 2 + 1;
+		for (let line = 0; line < lines; line++) {
+			const base = horizontal ? line * dw : line;
+			let sum = 0;
+			for (let i = -br; i <= br; i++) sum += src[base + Math.max(0, i) * stride];
+			for (let i = 0; i < len; i++) {
+				dst[base + i * stride] = sum / win;
+				sum -= src[base + Math.max(0, i - br) * stride];
+				sum += src[base + Math.min(len - 1, i + br + 1) * stride];
+			}
+		}
+	};
+	blurAcross(small, tmp, true);
+	blurAcross(tmp, small, false);
+	blurAcross(small, tmp, true);
+	blurAcross(tmp, small, false);
+	const sample = (x, y) => {
+		const fx = x / w * (dw - 1);
+		const fy = y / h * (dh - 1);
+		const x0 = fx | 0;
+		const y0 = fy | 0;
+		const x1 = Math.min(dw - 1, x0 + 1);
+		const y1 = Math.min(dh - 1, y0 + 1);
+		const tx = fx - x0;
+		const ty = fy - y0;
+		const i00 = small[y0 * dw + x0];
+		const i10 = small[y0 * dw + x1];
+		const i01 = small[y1 * dw + x0];
+		const i11 = small[y1 * dw + x1];
+		return i00 * (1 - tx) * (1 - ty) + i10 * tx * (1 - ty) + i01 * (1 - tx) * ty + i11 * tx * ty;
+	};
+	const y0 = Math.max(0, yA - rad * 2);
+	const y1 = Math.min(h, yB + rad * 3);
+	for (let y = y0; y < y1; y++) {
+		for (let x = Math.max(0, xL - rad * 2); x < Math.min(w, xR + rad * 2); x++) {
+			let a = sample(x, y);
+			a = (a - 0.14) / 0.46;
+			if (a <= 0) continue;
+			if (a > 1) a = 1;
+			const i = (y * w + x) * 4;
+			const r = d[i];
+			const gv = d[i + 1];
+			const b = d[i + 2];
+			const lum = (r + gv + b) / 3;
+			if (gv > r + 14 && gv > b + 6 && a < 0.85) continue;
+			if (b > r + 22 && b > gv + 8) continue;
 			const tone = stoneRgb(hue, Math.max(0.05, Math.min(0.86, lum / 255)));
-			d[i] = tone[0];
-			d[i + 1] = tone[1];
-			d[i + 2] = tone[2];
+			d[i] = r * (1 - a) + tone[0] * a;
+			d[i + 1] = gv * (1 - a) + tone[1] * a;
+			d[i + 2] = b * (1 - a) + tone[2] * a;
 		}
 	}
 	g.putImageData(img, 0, 0);
+}
+function gemRgb(H, S, L) {
+	const h = ((H % 360) + 360) % 360;
+	const c = (1 - Math.abs(2 * L - 1)) * S;
+	const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+	const m = L - c / 2;
+	let r = 0;
+	let g = 0;
+	let b = 0;
+	if (h < 60) { r = c; g = x; }
+	else if (h < 120) { r = x; g = c; }
+	else if (h < 180) { g = c; b = x; }
+	else if (h < 240) { g = x; b = c; }
+	else if (h < 300) { r = x; b = c; }
+	else { r = c; b = x; }
+	return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+function boxBlurLum(src, w, h, rad) {
+	const tmp = new Float32Array(src.length);
+	const out = new Float32Array(src.length);
+	const win = rad * 2 + 1;
+	for (let y = 0; y < h; y++) {
+		let sum = 0;
+		const row = y * w;
+		for (let x = -rad; x <= rad; x++) sum += src[row + Math.max(0, Math.min(w - 1, x))];
+		for (let x = 0; x < w; x++) {
+			tmp[row + x] = sum / win;
+			sum -= src[row + Math.max(0, x - rad)];
+			sum += src[row + Math.min(w - 1, x + rad + 1)];
+		}
+	}
+	for (let x = 0; x < w; x++) {
+		let sum = 0;
+		for (let y = -rad; y <= rad; y++) sum += tmp[Math.max(0, Math.min(h - 1, y)) * w + x];
+		for (let y = 0; y < h; y++) {
+			out[y * w + x] = sum / win;
+			sum -= tmp[Math.max(0, y - rad) * w + x];
+			sum += tmp[Math.min(h - 1, y + rad + 1) * w + x];
+		}
+	}
+	return out;
+}
+function crystalizeContext(g, w, h, hue) {
+	if (!g || w < 2 || h < 2) return;
+	const img = g.getImageData(0, 0, w, h);
+	const d = img.data;
+	const n = w * h;
+	const lum = new Float32Array(n);
+	for (let p = 0, i = 0; p < n; p++, i += 4) lum[p] = (d[i] + d[i + 1] + d[i + 2]) / 3;
+	const blur = boxBlurLum(lum, w, h, 3);
+	const base = ((hue % 360) + 360) % 360;
+	for (let p = 0, i = 0; p < n; p++, i += 4) {
+		if (d[i + 3] < 8) continue;
+		const r = d[i];
+		const gv = d[i + 1];
+		const b = d[i + 2];
+		const L0 = lum[p];
+		const max = Math.max(r, gv, b);
+		const min = Math.min(r, gv, b);
+		const sat = (max - min) / Math.max(1, max);
+		const micro = L0 - blur[p];
+		const B = blur[p];
+		const foliage = gv > r + 6 && gv >= b - 6 && sat > 0.08;
+		const water = b > r + 14 && b > gv + 6 && L0 < 175 && sat > 0.08;
+		const jewel = sat > 0.38 && !foliage && !water && L0 > 50;
+		const path = sat < 0.34 && L0 > 130 && Math.abs(r - gv) < 28 && !water;
+		let Hh = (base + 8) % 360;
+		let S = 0.55;
+		let Lv = Math.max(0.07, Math.min(0.84, B / 255 * 0.78 + 0.08));
+		if (water) {
+			Hh = (base + 210) % 360;
+			S = 0.72;
+			Lv = Math.max(0.12, Math.min(0.42, 0.18 + B / 900));
+		} else if (path) {
+			Hh = (base + 30) % 360;
+			S = 0.16;
+			Lv = Math.max(0.62, Math.min(0.88, 0.68 + B / 1400));
+		} else if (foliage) {
+			Hh = (base + 18) % 360;
+			S = 0.66;
+			Lv = Math.max(0.08, Math.min(0.7, Lv * 0.92));
+		} else if (jewel && r >= b) {
+			Hh = r > gv + 20 ? 8 : 42;
+			S = 0.78;
+		} else if (jewel) {
+			Hh = (base + 160) % 360;
+			S = 0.78;
+		}
+		const tone = gemRgb(Hh, S, Lv);
+		const carve = Math.max(-0.85, Math.min(0.75, micro / 38));
+		let rr = tone[0] * (1 + carve * 0.62);
+		let gg = tone[1] * (1 + carve * 0.62);
+		let bb = tone[2] * (1 + carve * 0.55);
+		let crack = Math.max(0, Math.min(1, (-micro - 6) / 26));
+		if (path) crack *= 0.25;
+		rr = rr * (1 - crack * 0.45) + 200 * crack * 0.55;
+		gg = gg * (1 - crack * 0.35) + 240 * crack * 0.75;
+		bb = bb * (1 - crack * 0.25) + 255 * crack;
+		const tip = Math.max(0, Math.min(1, (micro - 12) / 26)) * 0.85;
+		d[i] = Math.max(0, Math.min(255, rr + tip * 70));
+		d[i + 1] = Math.max(0, Math.min(255, gg + tip * 80));
+		d[i + 2] = Math.max(0, Math.min(255, bb + tip * 95));
+	}
+	g.putImageData(img, 0, 0);
+}
+function crystalSprite(img, hue) {
+	const size = bitmapSize(img);
+	if (!size) return img;
+	const key = `gem:${img.src || ""}:${size[0]}x${size[1]}:${hue | 0}`;
+	const cached = tintCache.get(key);
+	if (cached) return cached;
+	const cnv = document.createElement("canvas");
+	cnv.width = size[0];
+	cnv.height = size[1];
+	const g = cnv.getContext("2d");
+	if (!g) return img;
+	g.drawImage(img, 0, 0);
+	crystalizeContext(g, size[0], size[1], hue);
+	tintCache.set(key, cnv);
+	return cnv;
 }
 function paintMaster(kit, zone) {
 	const file = {
@@ -11015,7 +11303,7 @@ function paintMaster(kit, zone) {
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const v = file === "pad" ? "gate3" : "paint3";
+	const v = file === "pad" ? "gate4" : "paint3";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
 	let art = styled;
 	let own = true;
@@ -11039,8 +11327,11 @@ function paintMaster(kit, zone) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.drawImage(art, 0, 0, w, h);
-	if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
-	if (zone === "pad" || zone === "side") gradePyramid(g, w, h, peopleById(kit).hue || 30, zone);
+	if (crystalWorld(kit)) crystalizeContext(g, w, h, peopleById(kit).hue || 200);
+	else {
+		if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
+		if (zone === "pad") gradePyramid(g, w, h, peopleById(kit).hue || 30);
+	}
 	groundCache.set(key, cnv);
 	return cnv;
 }
@@ -11186,8 +11477,10 @@ function paintFromTiles(kit, zone) {
 	return cnv;
 }
 function paintTemple(kit) {
-	const { cols, rows, grid } = metrics("temple");
-	const key = `ziggurat:${kit}:${cols}x${rows}:mason`;
+	const pad = paintMaster(kit, "pad");
+	if (!pad) return pad === undefined ? undefined : null;
+	const { cols, rows } = metrics("temple");
+	const key = `ziggurat:${kit}:${cols}x${rows}:pyr`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (typeof document === "undefined") return null;
@@ -11198,115 +11491,29 @@ function paintTemple(kit) {
 	cnv.height = h;
 	const g = cnv.getContext("2d");
 	if (!g) return null;
-	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
-	const leaf = (hue + 118) % 360;
-	const rnd = (n) => {
-		const x = Math.sin(n * 127.1 + kit * 19.4) * 43758.5453;
-		return x - Math.floor(x);
-	};
-	const ink = (light) => {
-		const rgb = stoneRgb(hue, light);
-		return `rgb(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0})`;
-	};
-	g.fillStyle = `hsl(${hue} 18% 13%)`;
-	g.fillRect(0, 0, w, h);
-	for (let i = 0; i < 90; i++) {
-		g.fillStyle = `hsla(${leaf} ${28 + rnd(i + 2) * 18}% ${16 + rnd(i + 5) * 14}% / ${0.35 + rnd(i + 8) * 0.4})`;
-		g.beginPath();
-		g.ellipse(rnd(i) * w, rnd(i + 3) * h, 50 + rnd(i + 1) * 140, 28 + rnd(i + 4) * 70, rnd(i + 6) * 6, 0, Math.PI * 2);
-		g.fill();
-	}
-	let c0 = cols, c1 = -1, r0 = rows, r1 = -1;
-	let dc0 = cols, dc1 = -1, dr0 = rows, dr1 = -1;
-	const path = [];
-	for (let r = 0; r < rows; r++) {
-		const row = grid[r] || "";
-		for (let c = 0; c < cols; c++) {
-			const ch = row[c] || "#";
-			if (ch === "X" || ch === "T") {
-				if (c < c0) c0 = c;
-				if (c > c1) c1 = c;
-				if (r < r0) r0 = r;
-				if (r > r1) r1 = r;
-			}
-			if (ch === "T") {
-				if (c < dc0) dc0 = c;
-				if (c > dc1) dc1 = c;
-				if (r < dr0) dr0 = r;
-				if (r > dr1) dr1 = r;
-			}
-			if (ch === "p" || ch === "S") path.push([c, r]);
-		}
-	}
-	for (const [c, r] of path) {
-		const jx = (c + 0.08 + rnd(c * 3 + r) * 0.2) * TILE;
-		const jy = (r + 0.12 + rnd(c + r * 5) * 0.15) * TILE;
-		const jw = TILE * (0.72 + rnd(c * 7 + r) * 0.4);
-		const jh = TILE * (0.62 + rnd(c + r * 9) * 0.34);
-		g.fillStyle = ink(0.42 + rnd(c * 11 + r) * 0.16);
-		g.fillRect(jx, jy, jw, jh);
-		g.fillStyle = "rgba(255,244,220,0.14)";
-		g.fillRect(jx, jy, jw, 3);
-	}
-	if (c1 >= c0) {
-		const terraces = [
-			{ inset: 0, light: 0.38 },
-			{ inset: 2, light: 0.5 },
-			{ inset: 4, light: 0.62 }
-		];
-		for (let step = 0; step < terraces.length; step++) {
-			const spec = terraces[step];
-			const x = (c0 + spec.inset) * TILE;
-			const y = (r0 + spec.inset) * TILE;
-			const tw = (c1 - c0 + 1 - spec.inset * 2) * TILE;
-			const th = (r1 - r0 + 1 - spec.inset * 2) * TILE;
-			if (tw < TILE * 2 || th < TILE * 2) continue;
-			g.fillStyle = ink(spec.light);
-			g.fillRect(x, y, tw, th);
-			g.save();
-			g.beginPath();
-			g.rect(x, y, tw, th);
-			g.clip();
-			let yb = y;
-			let band = 0;
-			while (yb < y + th - 4) {
-				const bh = Math.min(y + th - yb, TILE * (0.72 + rnd(step * 40 + band) * 0.55));
-				let xb = x - rnd(step * 9 + band) * TILE * 0.6;
-				let stone = 0;
-				while (xb < x + tw) {
-					const bw = TILE * (0.85 + rnd(step * 80 + band * 13 + stone) * 1.35);
-					const shade = spec.light + (rnd(step + stone * 3 + band) - 0.5) * 0.08;
-					g.fillStyle = ink(Math.max(0.22, Math.min(0.78, shade)));
-					g.fillRect(xb + 1, yb + 1, bw - 2, bh - 2);
-					g.fillStyle = "rgba(255,246,226,0.16)";
-					g.fillRect(xb + 2, yb + 2, bw - 4, 3);
-					g.fillStyle = "rgba(8,8,12,0.28)";
-					g.fillRect(xb + bw - 4, yb + 2, 3, bh - 4);
-					xb += bw;
-					stone++;
-				}
-				yb += bh;
-				band++;
-			}
-			g.restore();
-			g.fillStyle = "rgba(255,246,220,0.18)";
-			g.fillRect(x, y, 5, th);
-			g.fillRect(x, y, tw, 5);
-			g.fillStyle = "rgba(6,8,12,0.35)";
-			g.fillRect(x + tw - 7, y, 7, th);
-			g.fillRect(x, y + th - 7, tw, 7);
-		}
-	}
-	if (dc1 >= dc0) {
-		const x = dc0 * TILE;
-		const y = dr0 * TILE;
-		const dw = (dc1 - dc0 + 1) * TILE;
-		const dh = (dr1 - dr0 + 1) * TILE;
-		g.fillStyle = ink(0.34);
-		g.fillRect(x - 6, y - 4, dw + 12, dh + 6);
-		g.fillStyle = "#07090e";
-		g.fillRect(x + 6, y + 4, dw - 12, dh - 2);
-	}
+	const pw = pad.width;
+	const ph = pad.height;
+	const sx = 0.34 * pw;
+	const sy1 = 0.5 * ph;
+	const sw = 0.3 * pw;
+	const scale = (22 * TILE) / sw;
+	const doorY = 9.2 * TILE;
+	const doorV = 0.4 * ph;
+	const Ty = doorY - (sy1 - doorV) * scale;
+	const dx = 24 * TILE - (0.5 * pw - sx) * scale;
+	g.imageSmoothingEnabled = true;
+	g.imageSmoothingQuality = "high";
+	g.save();
+	g.translate(dx, Ty);
+	g.scale(scale, -scale);
+	g.translate(-sx, -sy1);
+	g.drawImage(pad, 0, 0);
+	g.restore();
+	const band = Math.round(TILE * 0.42);
+	const pathX = 20 * TILE;
+	const pathW = 8 * TILE;
+	g.drawImage(cnv, 0, band, pathX, band, 0, 0, pathX, band);
+	g.drawImage(cnv, pathX + pathW, band, w - pathX - pathW, band, pathX + pathW, 0, w - pathX - pathW, band);
 	groundCache.set(key, cnv);
 	return cnv;
 }

@@ -268,16 +268,16 @@ const TEMPLE = `
 #gggggggggppppggggggggg#
 #gggggggggppppggggggggg#
 #gggggggggSSSSggggggggg#
-#ggggpXXXXXTTXXXXXpgggg#
-#ggggpXXXXXTTXXXXXpgggg#
-#ggggpXXXXXXXXXXXXpgggg#
-#ggggpXXXXXXXXXXXXpgggg#
-#ggggpXXXXXXXXXXXXpgggg#
-#ggggpXXXXXXXXXXXXpgggg#
-#ggggpggggggggggggpgggg#
-#ggggppppppppppppppgggg#
-#gggggggggpppppgggggggg#
-##########ppppp#########
+#gggggggXXXTTXXXggggggg#
+#gggggggXXXXXXXXggggggg#
+#ggggggXXXXXXXXXXgggggg#
+#ggggggXXXXXXXXXXgggggg#
+#ggggggXXXXXXXXXXgggggg#
+#gggggggXXXXXXXXggggggg#
+#gggggggXXXXXXXXggggggg#
+#gggggggggppppggggggggg#
+#gggggggggppppggggggggg#
+##########pppp##########
 `.trim().split("\n");
 
 const MAZE = `
