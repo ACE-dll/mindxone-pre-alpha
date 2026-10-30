@@ -260,11 +260,12 @@ var plasmaBolt = null;
 var podSeen = new Map();
 var guardPose = null;
 export const ICE_YEARS = 10800;
+export const KI_YEARS = 16200;
 var heroArt = "push";
 var heroArts = ["push"];
 var heroSanct = 0;
 var sanctGifts = new Map();
-const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", 100000]];
+const ART_GATES = [["fire", 10000], ["ice", ICE_YEARS], ["ki", KI_YEARS]];
 function artDue(years, arts) {
 	const owned = Array.isArray(arts) ? arts : [];
 	for (let i = 0; i < ART_GATES.length; i++) {
@@ -284,7 +285,7 @@ export function nextSanctArt(land) {
 		const name = ART_GATES[i][0];
 		const need = ART_GATES[i][1];
 		if (arts.indexOf(name) >= 0) continue;
-		return { name, need, left: Math.max(0, need - years), ready: years >= need, spent: !!(place && sanctGifts.get(place)) };
+		return { name, need, left: Math.max(0, need - years), ready: years >= need, spent: !!(place && sanctGifts.get(place)), starOk: name !== "ki" || ((land && land.stars) | 0) >= 3 };
 	}
 	return null;
 }
@@ -676,6 +677,7 @@ export function grantSanctuaryYears(land, years) {
 	heroSanct += Math.max(0, Number(years) || 0);
 	land.sanctMed = heroSanct;
 	land.sanctHold = "";
+	land.kiStars = false;
 	const place = land.place || "";
 	const spent = place && sanctGifts.get(place);
 	const due = artDue(heroSanct, heroArts);
@@ -685,6 +687,11 @@ export function grantSanctuaryYears(land, years) {
 		return "";
 	}
 	if (!due) {
+		land.arts = heroArts.slice();
+		return "";
+	}
+	if (due === "ki" && ((land.stars | 0) < 3)) {
+		land.kiStars = true;
 		land.arts = heroArts.slice();
 		return "";
 	}

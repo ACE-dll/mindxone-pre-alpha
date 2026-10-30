@@ -2122,6 +2122,13 @@ export function SolarXGame() {
                 landNow.weatherNote = "";
                 if (landNow.pendingWar) landNow.afterNote = weather ? `${line} ${weather}` : line;
                 else showHint(weather ? `${line} ${weather}` : line);
+              } else if (landNow.kiStars) {
+                landNow.kiStars = false;
+                const line = "Ki needs sixteen thousand two hundred years, and a world of three stars or higher.";
+                const weather = landNow.weatherNote || "";
+                landNow.weatherNote = "";
+                if (landNow.pendingWar) landNow.afterNote = weather ? `${line} ${weather}` : line;
+                else showHint(weather ? `${line} ${weather}` : line);
               } else if (landNow.weatherNote) {
                 if (landNow.pendingWar) landNow.afterNote = landNow.weatherNote;
                 else showHint(landNow.weatherNote);
@@ -2161,7 +2168,7 @@ export function SolarXGame() {
             wheelSlotRef.current = slot;
             setWheelSlot(slot);
             if (!scripted && gained.indexOf("ice") >= 0 && gained.indexOf("fire") >= 0) showHint("Fire and Ice are unlocked. Ice took ten thousand eight hundred years. Open Energy to change.");
-            else if (!scripted && gained.indexOf("ki") >= 0) showHint("One hundred thousand years in the sanctuary. Ki is unlocked. Open Energy to change.");
+            else if (!scripted && gained.indexOf("ki") >= 0) showHint("Sixteen thousand two hundred years in the sanctuary. Ki is unlocked. Open Energy to change.");
             else if (!scripted && gained.indexOf("ice") >= 0) showHint("Ten thousand eight hundred years in the sanctuary. Ice is unlocked. Open Energy to change.");
             else if (!scripted && art === "fire") showHint("Ten thousand years in the sanctuary. Fire is unlocked. Open Energy to change.");
             else if (scripted) landNow.afterNote = landNow.weatherNote ? `Fire is yours. ${landNow.weatherNote}` : "Fire is yours.";
@@ -4266,6 +4273,13 @@ export function SolarXGame() {
                   </p>
                 );
               }
+              if (due.name === "ki" && !due.starOk) {
+                return (
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#b9e6ff]">
+                    {due.ready ? "Ki needs a 3-star world or higher" : `Ki in ${due.left.toLocaleString("en-US")} years, on a 3-star world`}
+                  </p>
+                );
+              }
               return (
                 <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#b9e6ff]">
                   {due.ready ? `This sitting unlocks ${label}` : `${label} in ${due.left.toLocaleString("en-US")} years`}
@@ -4913,7 +4927,7 @@ function Opening({
       const u = Math.max(0, Math.min(1, t));
       return u * u * (3 - 2 * u);
     };
-    const quote = "And as all things have been & arose from one by the mediation of one: so all things have their birth from this one thing by adaptation.";
+    const quote = "And as all things have been & arose from one by the meditation of one: so all things have their birth from this one thing by adaptation.";
     const wrapQuote = (ctx: CanvasRenderingContext2D, maxW: number) => {
       const words = quote.split(" ");
       const lines: string[] = [];
@@ -5818,13 +5832,13 @@ function GuideBook({ onClose }: { onClose: () => void }) {
           <GuideBlock title="Energy">
             <p>Melee is the upper round button. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing and reaches farther.</p>
             <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is the same open-hand thrust for every art. Push shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Fire throws one ball from the hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
-            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 100,000 years. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice. The seat is in the center of the sanctuary.</p>
+            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Push is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Push, a spark for Ki, a flame for Fire, a snowflake for Ice. The seat is in the center of the sanctuary.</p>
             <p>Hold the center button to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness fills in about ten seconds and is split into three.</p>
             <p>Below one third, attacks are ordinary. At two thirds they hit twice as hard and reach twice as far. Full, they hit five times as hard and reach three times as far. Release at full and a ring leaves his body, the ground shakes, and the shock follows the equipped art. Push throws everything outward.</p>
             <p>You can still be hit while charging. Walking or flying breaks the pose, but the bar keeps filling.</p>
           </GuideBlock>
           <GuideBlock title="Meditation">
-            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 100,000 years, Ki can, but only at a sanctuary that has not given a power yet, and only one power per sitting. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt.</p>
+            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt.</p>
           </GuideBlock>
           <GuideBlock title="Invasions">
             <p>The first meditation is the only one that sits for 2,160 years by itself. It can end in an invasion, but it is no longer certain. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black. Each one carries either a plasma rifle or a plasma sword, and they punch when they get close. Hoods still mark some of them. Marshal Ash Vant waits at the space station, south of the landing pad. Two soldiers and a hooded fighter stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
