@@ -15,6 +15,8 @@ export function freshLand() {
 		rush: 0,
 		gear: "walk",
 		sonic: false,
+		boost: 0,
+		burst: false,
 		dropping: false,
 		dropT: 0,
 		dropWait: false,
@@ -6447,16 +6449,26 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		if (sp > .16) {
 			land.guard = 0;
 			land.rush = Math.min(9, (land.rush || 0) + dt);
-			const rush = land.rush;
+			const surge = !!energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
 			const wasFly = land.gear === "fly";
-			land.gear = rush >= 2 ? "fly" : "walk";
-			if (!wasFly && land.gear === "fly") {
+			const wasSonic = !!land.sonic;
+			if (surge) {
+				land.burst = true;
+				land.rush = Math.max(land.rush, 2);
+				land.gear = "fly";
+				land.flyTime = Math.max(3, (land.flyTime || 0) + dt);
+				land.boost = Math.min(0.3, (land.boost || 0) + dt * 0.2);
+			} else {
+				if (!energy) land.burst = false;
+				land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
+				land.gear = land.rush >= 2 ? "fly" : "walk";
+				if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
+				else land.flyTime = 0;
+			}
+			if (!wasFly && land.gear === "fly" && !surge) {
 				land.boom = .4;
 				hear(land, "sonic-arm");
 			}
-			if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
-			else land.flyTime = 0;
-			const wasSonic = !!land.sonic;
 			land.sonic = land.gear === "fly" && (land.flyTime || 0) >= 3;
 			if (land.sonic && !wasSonic) {
 				land.boom = Math.max(land.boom || 0, .55);
@@ -6467,7 +6479,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			else land.cone = 0;
 			land.pose = land.gear;
 			const flying = land.gear === "fly" || land.skim;
-			const pace = land.gear === "fly" ? land.sonic ? 10.65 : 7.1 : 2.5;
+			const pace = land.gear === "fly" ? land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1 : 2.5;
 			const room = (x, y) => openWalk(land, x, y, flying) && (land.sonic || !folkNear(land, x, y));
 			const nx = land.x + ax * pace * dt / cols;
 			const ny = land.y - ay * pace * dt / rows;
@@ -6499,6 +6511,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.skim = true;
 			land.sonic = false;
 			land.cone = 0;
+			land.boost = 0;
 			land.flyTime = 0;
 			land.gear = "fly";
 			land.pose = "hover";
@@ -6509,6 +6522,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.skim = false;
 			land.sonic = false;
 			land.cone = 0;
+			land.boost = 0;
 			land.flyTime = 0;
 			land.rush = 0;
 			land.gear = "walk";
@@ -6520,6 +6534,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	} else {
 		land.sonic = false;
 		land.cone = 0;
+		land.boost = 0;
 		land.flyTime = 0;
 	}
 	const here = metrics(land.zone);
@@ -8022,64 +8037,6 @@ function drawFallingPods(ctx, land, aw, ah) {
 		ctx.restore();
 		stampPod(ctx, x, y, scale);
 	}
-}
-function drawGates(ctx, land, aw, ah) {
-	const doorN = land.door | 0;
-	const kit = land.kit | 0;
-	const cells = portalCells(land.zone, doorN, kit);
-	if (!cells.length) return;
-	const { cols, rows } = metrics(land.zone);
-	const used = new Set();
-	const groups = [];
-	for (const cell of cells) {
-		const id = `${cell.c},${cell.r}`;
-		if (used.has(id)) continue;
-		const gate = portalAt(land.zone, cell.c, cell.r, doorN, kit);
-		const key = gate ? `${gate.zone}|${gate.door}|${gate.need || ""}` : id;
-		const pile = [];
-		const q = [cell];
-		used.add(id);
-		while (q.length) {
-			const cur = q.pop();
-			pile.push(cur);
-			for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-				const nc = cur.c + dc;
-				const nr = cur.r + dr;
-				const nid = `${nc},${nr}`;
-				if (used.has(nid)) continue;
-				const other = portalAt(land.zone, nc, nr, doorN, kit);
-				const okey = other ? `${other.zone}|${other.door}|${other.need || ""}` : "";
-				if (okey !== key) continue;
-				used.add(nid);
-				q.push({ c: nc, r: nr });
-			}
-		}
-		groups.push(pile);
-	}
-	const pulse = .78 + Math.sin((land.clock || 0) * 1.6) * .16;
-	ctx.save();
-	for (const pile of groups) {
-		let c0 = cols;
-		let c1 = -1;
-		let r0 = rows;
-		let r1 = -1;
-		for (const cell of pile) {
-			if (cell.c < c0) c0 = cell.c;
-			if (cell.c > c1) c1 = cell.c;
-			if (cell.r < r0) r0 = cell.r;
-			if (cell.r > r1) r1 = cell.r;
-		}
-		const x = c0 / cols * aw;
-		const y = r0 / rows * ah;
-		const w = (c1 - c0 + 1) / cols * aw;
-		const h = (r1 - r0 + 1) / rows * ah;
-		ctx.fillStyle = `rgba(232, 197, 106, ${0.18 * pulse})`;
-		ctx.fillRect(x, y, w, h);
-		ctx.strokeStyle = `rgba(255, 220, 140, ${0.92 * pulse})`;
-		ctx.lineWidth = 3;
-		ctx.strokeRect(x + 1.5, y + 1.5, Math.max(1, w - 3), Math.max(1, h - 3));
-	}
-	ctx.restore();
 }
 function handPoint(feetX, feetY, bodyW, height, fx, fy, flip) {
 	const x = (flip ? -1 : 1) * (-bodyW / 2 + fx * bodyW);
@@ -9680,10 +9637,10 @@ function drawSpireAura(ctx, placed, land, cols, rows, see) {
 		if (see && !see(hx - reach, hy - reach, hx + reach, hy + reach)) continue;
 		const glow = ctx.createRadialGradient(hx, hy, TILE * .06, hx, hy, reach);
 		const a = (near ? .5 : .18) * pulse;
-		glow.addColorStop(0, `rgba(255, 246, 220, ${.5 * a})`);
-		glow.addColorStop(.28, `rgba(120, 230, 255, ${.32 * a})`);
-		glow.addColorStop(.62, `rgba(186, 130, 255, ${.16 * a})`);
-		glow.addColorStop(1, "rgba(255, 90, 170, 0)");
+		glow.addColorStop(0, `rgba(255, 248, 220, ${.72 * a})`);
+		glow.addColorStop(.28, `rgba(255, 214, 96, ${.55 * a})`);
+		glow.addColorStop(.62, `rgba(232, 168, 42, ${.28 * a})`);
+		glow.addColorStop(1, "rgba(160, 100, 16, 0)");
 		ctx.fillStyle = glow;
 		ctx.beginPath();
 		ctx.arc(hx, hy, reach, 0, Math.PI * 2);
@@ -9812,7 +9769,6 @@ export function renderLand(ctx, w, h, land) {
 	drawGroundFx(ctx, aw, ah);
 	drawPadArkLight(ctx, land);
 	drawTempleDoor(ctx, land);
-	drawGates(ctx, land, aw, ah);
 	ctx.imageSmoothingEnabled = false;
 	const tall = (TALL[kit] ?? 1) * charPx;
 	const placed = [];
@@ -11231,7 +11187,7 @@ function paintFromTiles(kit, zone) {
 }
 function paintTemple(kit) {
 	const { cols, rows, grid } = metrics("temple");
-	const key = `ziggurat:${kit}:${cols}x${rows}:ur2`;
+	const key = `ziggurat:${kit}:${cols}x${rows}:mason`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	if (typeof document === "undefined") return null;
@@ -11243,25 +11199,30 @@ function paintTemple(kit) {
 	const g = cnv.getContext("2d");
 	if (!g) return null;
 	const hue = ((peopleById(kit).hue % 360) + 360) % 360;
-	const leaf = (hue + 112) % 360;
-	const tone = (light) => {
+	const leaf = (hue + 118) % 360;
+	const rnd = (n) => {
+		const x = Math.sin(n * 127.1 + kit * 19.4) * 43758.5453;
+		return x - Math.floor(x);
+	};
+	const ink = (light) => {
 		const rgb = stoneRgb(hue, light);
 		return `rgb(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0})`;
 	};
-	const dark = (light) => {
-		const rgb = stoneRgb((hue + 8) % 360, light);
-		return `rgb(${(rgb[0] * 0.45) | 0},${(rgb[1] * 0.42) | 0},${(rgb[2] * 0.4) | 0})`;
-	};
-	g.fillStyle = `hsl(${hue} 16% 14%)`;
+	g.fillStyle = `hsl(${hue} 18% 13%)`;
 	g.fillRect(0, 0, w, h);
+	for (let i = 0; i < 90; i++) {
+		g.fillStyle = `hsla(${leaf} ${28 + rnd(i + 2) * 18}% ${16 + rnd(i + 5) * 14}% / ${0.35 + rnd(i + 8) * 0.4})`;
+		g.beginPath();
+		g.ellipse(rnd(i) * w, rnd(i + 3) * h, 50 + rnd(i + 1) * 140, 28 + rnd(i + 4) * 70, rnd(i + 6) * 6, 0, Math.PI * 2);
+		g.fill();
+	}
 	let c0 = cols, c1 = -1, r0 = rows, r1 = -1;
 	let dc0 = cols, dc1 = -1, dr0 = rows, dr1 = -1;
+	const path = [];
 	for (let r = 0; r < rows; r++) {
 		const row = grid[r] || "";
 		for (let c = 0; c < cols; c++) {
 			const ch = row[c] || "#";
-			const x = c * TILE;
-			const y = r * TILE;
 			if (ch === "X" || ch === "T") {
 				if (c < c0) c0 = c;
 				if (c > c1) c1 = c;
@@ -11274,84 +11235,66 @@ function paintTemple(kit) {
 				if (r < dr0) dr0 = r;
 				if (r > dr1) dr1 = r;
 			}
-			if (ch === "g") {
-				const n = ((c * 13 + r * 7 + kit) % 5) / 5;
-				g.fillStyle = `hsl(${leaf} ${36 + (c % 3) * 4}% ${22 + n * 10}%)`;
-				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = `hsl(${(leaf + 18) % 360} 28% ${16 + (r % 3) * 2}%)`;
-				g.fillRect(x + 6, y + 18, 10, 4);
-				g.fillRect(x + 28, y + 8, 8, 3);
-			} else if (ch === "#") {
-				g.fillStyle = dark(0.2);
-				g.fillRect(x, y, TILE, TILE);
-			} else if (ch === "p" || ch === "S") {
-				g.fillStyle = tone(ch === "S" ? 0.58 : 0.5);
-				g.fillRect(x, y, TILE, TILE);
-				g.fillStyle = dark(0.22);
-				g.fillRect(x, y + TILE - 7, TILE, 7);
-				g.fillStyle = "rgba(255,244,220,0.16)";
-				g.fillRect(x, y, TILE, 3);
-				if (ch === "p" && (c + r + kit) % 3 === 0) {
-					g.fillStyle = dark(0.24);
-					g.fillRect(x, y, 3, TILE);
-				}
-			}
+			if (ch === "p" || ch === "S") path.push([c, r]);
 		}
+	}
+	for (const [c, r] of path) {
+		const jx = (c + 0.08 + rnd(c * 3 + r) * 0.2) * TILE;
+		const jy = (r + 0.12 + rnd(c + r * 5) * 0.15) * TILE;
+		const jw = TILE * (0.72 + rnd(c * 7 + r) * 0.4);
+		const jh = TILE * (0.62 + rnd(c + r * 9) * 0.34);
+		g.fillStyle = ink(0.42 + rnd(c * 11 + r) * 0.16);
+		g.fillRect(jx, jy, jw, jh);
+		g.fillStyle = "rgba(255,244,220,0.14)";
+		g.fillRect(jx, jy, jw, 3);
 	}
 	if (c1 >= c0) {
 		const terraces = [
-			{ inset: 0, light: 0.4 },
+			{ inset: 0, light: 0.38 },
 			{ inset: 2, light: 0.5 },
 			{ inset: 4, light: 0.62 }
 		];
-		const block = TILE * (2.1 + (kit % 3) * 0.55);
-		const course = TILE * (0.85 + (kit % 4) * 0.18);
-		for (const step of terraces) {
-			const x = (c0 + step.inset) * TILE;
-			const y = (r0 + step.inset) * TILE;
-			const tw = (c1 - c0 + 1 - step.inset * 2) * TILE;
-			const th = (r1 - r0 + 1 - step.inset * 2) * TILE;
-			if (tw < TILE || th < TILE) continue;
-			g.fillStyle = tone(step.light);
+		for (let step = 0; step < terraces.length; step++) {
+			const spec = terraces[step];
+			const x = (c0 + spec.inset) * TILE;
+			const y = (r0 + spec.inset) * TILE;
+			const tw = (c1 - c0 + 1 - spec.inset * 2) * TILE;
+			const th = (r1 - r0 + 1 - spec.inset * 2) * TILE;
+			if (tw < TILE * 2 || th < TILE * 2) continue;
+			g.fillStyle = ink(spec.light);
 			g.fillRect(x, y, tw, th);
-			g.fillStyle = "rgba(255,246,220,0.2)";
-			g.fillRect(x, y, 7, th);
-			g.fillRect(x, y, tw, 6);
-			g.fillStyle = dark(0.16);
-			g.fillRect(x + tw - 10, y, 10, th);
-			g.fillRect(x, y + th - 10, tw, 10);
 			g.save();
 			g.beginPath();
 			g.rect(x, y, tw, th);
 			g.clip();
-			g.strokeStyle = dark(0.18);
-			g.lineWidth = 4;
-			const shift = (kit * 17) % block;
-			for (let jx = x - block + shift; jx < x + tw; jx += block) {
-				g.beginPath();
-				g.moveTo(jx, y);
-				g.lineTo(jx, y + th);
-				g.stroke();
-			}
-			for (let jy = y + course; jy < y + th; jy += course) {
-				g.beginPath();
-				g.moveTo(x, jy);
-				g.lineTo(x + tw, jy);
-				g.stroke();
-			}
-			if (hue < 50 || hue > 330) {
-				g.strokeStyle = "rgba(232, 186, 96, 0.35)";
-				g.lineWidth = 2;
-				g.strokeRect(x + 8, y + 8, tw - 16, th - 16);
-			} else if (hue > 180 && hue < 260) {
-				g.strokeStyle = "rgba(210, 230, 255, 0.28)";
-				g.lineWidth = 2;
-				g.beginPath();
-				g.moveTo(x + tw * 0.2, y + 14);
-				g.lineTo(x + tw * 0.78, y + th * 0.35);
-				g.stroke();
+			let yb = y;
+			let band = 0;
+			while (yb < y + th - 4) {
+				const bh = Math.min(y + th - yb, TILE * (0.72 + rnd(step * 40 + band) * 0.55));
+				let xb = x - rnd(step * 9 + band) * TILE * 0.6;
+				let stone = 0;
+				while (xb < x + tw) {
+					const bw = TILE * (0.85 + rnd(step * 80 + band * 13 + stone) * 1.35);
+					const shade = spec.light + (rnd(step + stone * 3 + band) - 0.5) * 0.08;
+					g.fillStyle = ink(Math.max(0.22, Math.min(0.78, shade)));
+					g.fillRect(xb + 1, yb + 1, bw - 2, bh - 2);
+					g.fillStyle = "rgba(255,246,226,0.16)";
+					g.fillRect(xb + 2, yb + 2, bw - 4, 3);
+					g.fillStyle = "rgba(8,8,12,0.28)";
+					g.fillRect(xb + bw - 4, yb + 2, 3, bh - 4);
+					xb += bw;
+					stone++;
+				}
+				yb += bh;
+				band++;
 			}
 			g.restore();
+			g.fillStyle = "rgba(255,246,220,0.18)";
+			g.fillRect(x, y, 5, th);
+			g.fillRect(x, y, tw, 5);
+			g.fillStyle = "rgba(6,8,12,0.35)";
+			g.fillRect(x + tw - 7, y, 7, th);
+			g.fillRect(x, y + th - 7, tw, 7);
 		}
 	}
 	if (dc1 >= dc0) {
@@ -11359,14 +11302,10 @@ function paintTemple(kit) {
 		const y = dr0 * TILE;
 		const dw = (dc1 - dc0 + 1) * TILE;
 		const dh = (dr1 - dr0 + 1) * TILE;
-		g.fillStyle = tone(0.46);
-		g.fillRect(x, y, dw, dh);
-		g.fillStyle = "#06080e";
-		g.fillRect(x + 8, y + 6, dw - 16, dh - 8);
-		g.fillStyle = "rgba(186, 214, 255, 0.55)";
-		g.fillRect(x + dw * 0.38, y + 10, dw * 0.24, dh - 16);
-		g.fillStyle = "rgba(255,255,255,0.85)";
-		g.fillRect(x + dw * 0.46, y + 14, dw * 0.08, dh - 24);
+		g.fillStyle = ink(0.34);
+		g.fillRect(x - 6, y - 4, dw + 12, dh + 6);
+		g.fillStyle = "#07090e";
+		g.fillRect(x + 6, y + 4, dw - 12, dh - 2);
 	}
 	groundCache.set(key, cnv);
 	return cnv;

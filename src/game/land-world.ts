@@ -797,7 +797,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
       { id: "arch", kind: "arch", c: 9, r: 2, cw: 4, ch: 1, block: "posts", hp: 80, tall: 3.4, layer: "sort" },
       { id: "spire", kind: "spire", c: 17, r: 10, cw: 1, ch: 1, block: "all", hp: 70, tall: 3.5, layer: "sort" },
       sign("sign-homes", 1, 10, "Homes"),
-      sign("sign-sanctuary", 7, 3, "Sanctuary"),
+      sign("sign-sanctuary", 7, 1, "Sanctuary"),
       sign("sign-arena", 21, 10, "Dojo"),
       ...placedLamps(zone, kit, [[6, 5], [15, 5], [4, 8], [14, 10], [18, 12]]),
     ];
@@ -806,8 +806,8 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
     return [
       { id: "arena", kind: "arena", c: 16, r: 1, cw: 7, ch: 5, doorC: 19, doorR: 5, block: "all", hp: 150, tall: 4.8, layer: "sort" },
       sign("sign-town", 2, 6, "Town"),
-      sign("sign-temple", 11, 10, "Temple"),
-      sign("sign-base", 11, 2, "Base"),
+      sign("sign-temple", 13, 10, "Temple"),
+      sign("sign-base", 9, 2, "Base"),
       ...(lay.fire ? [campfire("fire", lay.fire[0], lay.fire[1])] : []),
       ...placedLamps(zone, kit, [[5, 5], [8, 5], [4, 9], [18, 8]]),
     ];
@@ -820,7 +820,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
       { id: "house3", kind: "house", c: 15, r: 9, cw: 4, ch: 4, doorC: 16, doorR: 12, block: "all", hp: 100, tall: 4.3, layer: "sort" },
       { id: "house4", kind: "house", c: 8, r: 1, cw: 3, ch: 3, doorC: 9, doorR: 3, block: "all", hp: 90, tall: 3.8, layer: "sort" },
       { id: "house5", kind: "house", c: 12, r: 1, cw: 3, ch: 3, doorC: 13, doorR: 3, block: "all", hp: 90, tall: 3.8, layer: "sort" },
-      sign("sign-town", 21, 9, "Town"),
+      sign("sign-town", 21, 10, "Town"),
       sign("sign-fields", 20, 13, "Farm"),
       sign("sign-bank", 6, 6, "Bank"),
       ...placedLamps(zone, kit, [[8, 5], [14, 5], [6, 10], [20, 10]]),
@@ -876,7 +876,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   }
   if (zone === "beach") {
     return [
-      sign("sign-north", 12, 2, "Station"),
+      sign("sign-north", 8, 2, "Station"),
       sign("sign-west", 3, 5, "Cave"),
       ...(lay.fire ? [campfire("fire", lay.fire[0], lay.fire[1])] : []),
       ...placedLamps(zone, kit, [[6, 4], [16, 4], [10, 7], [18, 7]]),
@@ -1050,20 +1050,44 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
 
 const propCache = new Map<string, PropDef[]>();
 
+/** Door on the south edge of a building, centered on the sprite. */
+function southDoor(lc: number, lr: number, cw: number, ch: number, n: number) {
+  const c = lc * n;
+  const r = lr * n;
+  const wide = cw * n;
+  const tall = ch * n;
+  let span = Math.max(n, Math.round(wide / 4));
+  if (wide % 2 === 0 && span % 2 === 1) span = Math.max(n, span - 1);
+  const doorC = c + Math.floor((wide - span) / 2);
+  const doorH = n;
+  const doorR = r + tall - doorH;
+  return { doorC, doorR, doorSpan: span, doorH };
+}
+
+function onDoor(c: number, r: number, door: { doorC: number; doorR: number; doorSpan: number; doorH: number }) {
+  return c >= door.doorC && c < door.doorC + door.doorSpan && r >= door.doorR && r < door.doorR + door.doorH;
+}
+
 function scaleProps(zone: Zone, list: PropDef[]): PropDef[] {
   const n = scaleOf(zone);
   if (n <= 1) return list;
-  return list.map((p) => ({
-    ...p,
-    c: p.c * n,
-    r: p.r * n,
-    cw: p.cw * n,
-    ch: p.ch * n,
-    doorC: p.doorC == null ? undefined : p.doorC * n,
-    doorR: p.doorR == null ? undefined : p.doorR * n,
-    doorSpan: p.doorC == null ? undefined : (p.doorSpan || 1) * n,
-    doorH: p.doorC == null ? undefined : (p.doorH || 1) * n,
-  }));
+  return list.map((p) => {
+    const scaled = {
+      ...p,
+      c: p.c * n,
+      r: p.r * n,
+      cw: p.cw * n,
+      ch: p.ch * n,
+      doorC: p.doorC == null ? undefined : p.doorC * n,
+      doorR: p.doorR == null ? undefined : p.doorR * n,
+      doorSpan: p.doorC == null ? undefined : (p.doorSpan || 1) * n,
+      doorH: p.doorC == null ? undefined : (p.doorH || 1) * n,
+    };
+    if (p.doorC == null) return scaled;
+    if (p.kind !== "house" && p.kind !== "hall" && p.kind !== "lab" && p.kind !== "arena") return scaled;
+    const mouth = southDoor(p.c, p.r, p.cw, p.ch, n);
+    return { ...scaled, ...mouth };
+  });
 }
 
 function roadUnder(zone: Zone, p: PropDef) {
@@ -1144,11 +1168,55 @@ function seatArches(zone: Zone, list: PropDef[], kit = 0) {
   });
 }
 
+function seatSigns(zone: Zone, list: PropDef[]): PropDef[] {
+  const { cols, rows, grid } = metrics(zone);
+  const at = (c: number, r: number) => (c < 0 || r < 0 || r >= rows || c >= cols ? "#" : grid[r]?.[c] || "#");
+  const road = (c: number, r: number) => {
+    const ch = at(c, r);
+    return ch === "p" || ch === "S";
+  };
+  const shoulder = (c: number, r: number) => {
+    const ch = at(c, r);
+    return ch === "g" || ch === ".";
+  };
+  return list.map((p) => {
+    if (p.kind !== "sign") return p;
+    let standing = false;
+    for (let y = 0; y < p.ch; y++) for (let x = 0; x < p.cw; x++) if (road(p.c + x, p.r + y)) standing = true;
+    if (!standing) return p;
+    let best: { c: number; r: number } | null = null;
+    let bestD = 99;
+    for (let rad = 1; rad <= 8 && !best; rad++) {
+      for (let dr = -rad; dr <= rad; dr++) {
+        for (let dc = -rad; dc <= rad; dc++) {
+          if (Math.max(Math.abs(dc), Math.abs(dr)) !== rad) continue;
+          const c = p.c + dc;
+          const r = p.r + dr;
+          let clear = true;
+          let touch = false;
+          for (let y = 0; y < p.ch && clear; y++) {
+            for (let x = 0; x < p.cw; x++) {
+              if (!shoulder(c + x, r + y)) clear = false;
+              if (road(c + x + 1, r + y) || road(c + x - 1, r + y) || road(c + x, r + y + 1) || road(c + x, r + y - 1)) touch = true;
+            }
+          }
+          const d = Math.abs(dc) + Math.abs(dr);
+          if (clear && touch && d < bestD) {
+            bestD = d;
+            best = { c, r };
+          }
+        }
+      }
+    }
+    return best ? { ...p, c: best.c, r: best.r } : p;
+  });
+}
+
 export function propsFor(zone: Zone, kit = 0, door = 0) {
   const key = `${zone}:${kit | 0}:${door | 0}`;
   const hit = propCache.get(key);
   if (hit) return hit;
-  const list = seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"), kit | 0);
+  const list = seatSigns(zone, seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"), kit | 0));
   const all = list.concat(streetLamps(zone, list, kit | 0));
   propCache.set(key, all);
   return all;
@@ -1265,10 +1333,16 @@ function bridged(zone: Zone, c: number, r: number, dead: Set<string>) {
   return propsFor(zone).some((p) => p.kind === "bridge" && !dead.has(p.id) && inside(p, c, r));
 }
 
+function mouthOpen(zone: Zone, c: number, r: number, kit: number) {
+  const doors = zone === "road" ? [0, 2] : zone === "lane" ? [1, 3, 4] : [0];
+  for (const door of doors) if (portalAt(zone, c, r, door, kit)) return true;
+  return false;
+}
+
 export function tileBlocked(zone: Zone, c: number, r: number, dead: Set<string>, kit = 0) {
   const ch = groundAt(zone, c, r, kit);
-  if (ch === "#" || ch === "X" || ch === "H") return true;
-  if (ch === "w" && !bridged(zone, c, r, dead)) return true;
+  if ((ch === "#" || ch === "X" || ch === "H") && !mouthOpen(zone, c, r, kit)) return true;
+  if (ch === "w" && !bridged(zone, c, r, dead) && !mouthOpen(zone, c, r, kit)) return true;
   for (const p of propsFor(zone, kit)) {
     if (dead.has(p.id)) continue;
     if (p.kind === "fence" || p.kind === "bridge" || p.kind === "tree") continue;
@@ -1343,26 +1417,27 @@ function templeDoorStep() {
 }
 
 export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): Portal | null {
-  const home = (lc: number, lr: number, which: number, need: string): Portal | null => {
-    if (!hit("homes", c, r, lc, lc, lr)) return null;
+  const home = (lc: number, lr: number, cw: number, ch: number, which: number, need: string): Portal | null => {
+    const mouth = southDoor(lc, lr, cw, ch, scaleOf("homes"));
+    if (!onDoor(c, r, mouth)) return null;
     return { zone: "house", c: 6, r: 7, door: which, need };
   };
   if (zone === "town") {
-    if (hit("town", c, r, 9, 12, 0)) return { zone: "scenic", c: 8, r: 30, door: 0 };
-    if (hit("town", c, r, 9, 12, 17)) return { zone: "side", c: 10, r: 1, door: 0 };
-    if (hit("town", c, r, 0, 0, 9)) return { zone: "road", c: 34, r: 6, door: 0 };
-    if (hit("town", c, r, 23, 23, 9)) return { zone: "road", c: 1, r: 6, door: 2 };
-    if (hit("town", c, r, 2, 2, 4)) return { zone: "hall", c: 6, r: 7, door: 0, need: "hall" };
-    if (hit("town", c, r, 19, 19, 4)) return { zone: "lab", c: 6, r: 7, door: 2, need: "lab" };
+    if (c >= 23 && c <= 25 && r <= 1) return { zone: "scenic", c: 8, r: 30, door: 0 };
+    if (c >= 23 && c <= 25 && r >= 34 && r <= 35) return { zone: "side", c: 10, r: 1, door: 0 };
+    if (c <= 1 && r >= 16 && r <= 17) return { zone: "road", c: 34, r: 6, door: 0 };
+    if (c >= 46 && c <= 47 && r >= 16 && r <= 17) return { zone: "road", c: 1, r: 6, door: 2 };
+    if (onDoor(c, r, southDoor(1, 1, 4, 4, scaleOf("town")))) return { zone: "hall", c: 6, r: 7, door: 0, need: "hall" };
+    if (onDoor(c, r, southDoor(18, 1, 4, 4, scaleOf("town")))) return { zone: "lab", c: 6, r: 7, door: 2, need: "lab" };
   } else if (zone === "scenic") {
-    if (r === 0 && c >= 7 && c <= 10) return { zone: "sanctuary", ...arrive("sanctuary", 10, 15, "s"), door: 0 };
-    if (r === 31 && c >= 7 && c <= 10) return { zone: "town", ...arrive("town", 10, 0, "n"), door: 0 };
+    if (r === 0 && c >= 8 && c <= 9) return { zone: "sanctuary", ...arrive("sanctuary", 10, 15, "s"), door: 0 };
+    if (r === 31 && c >= 8 && c <= 9) return { zone: "town", ...arrive("town", 10, 0, "n"), door: 0 };
   } else if (zone === "side") {
-    if (r === 0 && c >= 9 && c <= 12) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
-    if (r === 35 && c >= 9 && c <= 12) return { zone: "pad", ...arrive("pad", 17, 0, "n"), door: 0 };
+    if (r === 0 && c >= 10 && c <= 11) return { zone: "town", ...arrive("town", 10, 17, "s"), door: 0 };
+    if (r === 35 && c >= 10 && c <= 12) return { zone: "pad", ...arrive("pad", 17, 0, "n"), door: 0 };
   } else if (zone === "road") {
-    const west = c === 0 && r >= 5 && r <= 8;
-    const east = c === 35 && r >= 5 && r <= 8;
+    const west = c === 0 && r >= 6 && r <= 7;
+    const east = c === 35 && r >= 6 && r <= 7;
     if (door === 2) {
       if (west) return { zone: "town", ...arrive("town", 23, 9, "e"), door: 0 };
       if (east) return { zone: "grounds", ...arrive("grounds", 0, 7, "w"), door: 0 };
@@ -1371,8 +1446,8 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       if (east) return { zone: "town", ...arrive("town", 0, 9, "w"), door: 0 };
     }
   } else if (zone === "lane") {
-    const north = r === 0 && c >= 6 && c <= 9;
-    const south = r === 31 && c >= 6 && c <= 9;
+    const north = r === 0 && c >= 7 && c <= 8;
+    const south = r === 31 && c >= 7 && c <= 8;
     if (door === 3) {
       if (north) return { zone: "grounds", ...arrive("grounds", 11, 12, "s"), door: 0 };
       if (south) return { zone: "temple", ...arrive("temple", 11, 0, "n"), door: 0 };
@@ -1384,30 +1459,30 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       if (south) return { zone: "fields", ...arrive("fields", 11, 0, "n"), door: 0 };
     }
   } else if (zone === "grounds") {
-    if (hit("grounds", c, r, 0, 0, 7)) return { zone: "road", c: 34, r: 6, door: 2 };
-    if (hit("grounds", c, r, 10, 13, 0)) return { zone: "lane", c: 7, r: 30, door: 4 };
-    if (hit("grounds", c, r, 10, 13, 12)) return { zone: "lane", c: 7, r: 1, door: 3 };
-    if (hit("grounds", c, r, 19, 19, 5)) return { zone: "arena", c: 6, r: 7, door: 1, need: "arena" };
+    if (c <= 1 && r >= 13 && r <= 15) return { zone: "road", c: 34, r: 6, door: 2 };
+    if (c >= 23 && c <= 24 && r <= 1) return { zone: "lane", c: 7, r: 30, door: 4 };
+    if (c >= 23 && c <= 24 && r >= 26 && r <= 27) return { zone: "lane", c: 7, r: 1, door: 3 };
+    if (onDoor(c, r, southDoor(16, 1, 7, 5, scaleOf("grounds")))) return { zone: "arena", c: 6, r: 7, door: 1, need: "arena" };
   } else if (zone === "homes") {
-    if (hit("homes", c, r, 10, 13, 0)) return { zone: "bank", c: 7, r: 8, door: 0 };
-    if (hit("homes", c, r, 10, 13, 15)) return { zone: "lane", c: 7, r: 1, door: 1 };
-    if (hit("homes", c, r, 23, 23, 8)) return { zone: "road", c: 1, r: 6, door: 0 };
-    const houses: Array<[number, number, number, string]> = [[3, 4, 0, "house0"], [17, 6, 1, "house1"], [11, 12, 2, "house2"], [16, 12, 3, "house3"], [9, 3, 4, "house4"], [13, 3, 5, "house5"]];
-    for (const [lc, lr, which, need] of houses) {
-      const gate = home(lc, lr, which, need);
+    if (c >= 24 && c <= 25 && r <= 1) return { zone: "bank", c: 7, r: 8, door: 0 };
+    if (c >= 24 && c <= 25 && r >= 30 && r <= 31) return { zone: "lane", c: 7, r: 1, door: 1 };
+    if (c >= 46 && c <= 47 && r >= 18 && r <= 19) return { zone: "road", c: 1, r: 6, door: 0 };
+    const houses: Array<[number, number, number, number, number, string]> = [[2, 1, 4, 4, 0, "house0"], [16, 3, 4, 4, 1, "house1"], [10, 9, 4, 4, 2, "house2"], [15, 9, 4, 4, 3, "house3"], [8, 1, 3, 3, 4, "house4"], [12, 1, 3, 3, 5, "house5"]];
+    for (const [lc, lr, cw, ch, which, need] of houses) {
+      const gate = home(lc, lr, cw, ch, which, need);
       if (gate) return gate;
     }
   } else if (zone === "bank") {
     if (r === 10 && c >= 6 && c <= 9) return { zone: "homes", ...arrive("homes", 11, 0, "n"), door: 0 };
   } else if (zone === "pad") {
-    if (hit("pad", c, r, 16, 19, 0)) return { zone: "side", c: 10, r: 34, door: 0 };
-    if (hit("pad", c, r, 16, 19, 21)) return { zone: "tech", c: 11, r: 1, door: 0 };
+    if (c >= 35 && c <= 38 && r <= 1) return { zone: "side", c: 10, r: 34, door: 0 };
+    if (c >= 35 && c <= 38 && r >= 42 && r <= 43) return { zone: "tech", c: 11, r: 1, door: 0 };
     if (hit("pad", c, r, 17, 21, 9)) return { zone: "ark", c: 10, r: 12, door: 0 };
   } else if (zone === "ark") {
     if (r === 14 && c >= 9 && c <= 12) return { zone: "pad", c: 36, r: 22, door: 0 };
   } else if (zone === "tech") {
-    if (r === 0 && c >= 10 && c <= 13) return { zone: "pad", ...arrive("pad", 17, 21, "s"), door: 0 };
-    if (r === 27 && c >= 10 && c <= 13) return { zone: "station", c: 34, r: 2, door: 0 };
+    if (r === 0 && c >= 9 && c <= 14) return { zone: "pad", ...arrive("pad", 17, 21, "s"), door: 0 };
+    if (r === 27 && c >= 10 && c <= 15) return { zone: "station", c: 34, r: 2, door: 0 };
   } else if (zone === "station") {
     const plan = stationPlan(kit);
     const n = scaleOf("station");
@@ -1443,9 +1518,9 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "depot") {
     if (r === 6 && c >= 4 && c <= 9) return { zone: "yard", c: 10, r: 11, door: 0 };
   } else if (zone === "sanctuary") {
-    if (hit("sanctuary", c, r, 9, 12, 15)) return { zone: "scenic", c: 8, r: 1, door: 0 };
+    if (c >= 22 && c <= 25 && r >= 30 && r <= 31) return { zone: "scenic", c: 8, r: 1, door: 0 };
   } else if (zone === "fields") {
-    if (hit("fields", c, r, 10, 13, 0)) return { zone: "lane", c: 7, r: 30, door: 1 };
+    if (c >= 23 && c <= 26 && r <= 1) return { zone: "lane", c: 7, r: 30, door: 1 };
     if (hit("fields", c, r, 0, 0, 6)) return { zone: "meadow", c: 45, r: 14, door: 0 };
   } else if (zone === "meadow") {
     if (hit("meadow", c, r, 23, 23, 7)) return { zone: "fields", ...arrive("fields", 0, 6, "w"), door: 0 };
@@ -1471,19 +1546,22 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "maze") {
     if (r === 27 && (c === 19 || c === 20)) return { zone: "temple", ...templeDoorStep(), door: 0 };
   } else if (r === 8 && c >= 4 && c <= 7 && (zone === "hall" || zone === "arena" || zone === "lab" || zone === "house")) {
-    const n = scaleOf("homes");
-    if (zone === "hall") return { zone: "town", c: 2 * scaleOf("town"), r: 5 * scaleOf("town"), door: 0 };
-    if (zone === "arena") return { zone: "grounds", c: 19 * scaleOf("grounds"), r: 6 * scaleOf("grounds"), door: 1 };
-    if (zone === "lab") return { zone: "town", c: 19 * scaleOf("town"), r: 5 * scaleOf("town"), door: 2 };
-    const back = [
-      { c: 3 * n, r: 6 * n },
-      { c: 17 * n, r: 8 * n },
-      { c: 12 * n, r: 14 * n },
-      { c: 16 * n, r: 14 * n },
-      { c: 9 * n, r: 4 * n },
-      { c: 13 * n, r: 4 * n },
-    ][door] ?? { c: 3 * n, r: 6 * n };
-    return { zone: "homes", c: back.c, r: back.r, door };
+    if (zone === "hall") {
+      const mouth = southDoor(1, 1, 4, 4, scaleOf("town"));
+      return { zone: "town", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door: 0 };
+    }
+    if (zone === "arena") {
+      const mouth = southDoor(16, 1, 7, 5, scaleOf("grounds"));
+      return { zone: "grounds", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door: 1 };
+    }
+    if (zone === "lab") {
+      const mouth = southDoor(18, 1, 4, 4, scaleOf("town"));
+      return { zone: "town", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door: 2 };
+    }
+    const bodies: Array<[number, number, number, number]> = [[2, 1, 4, 4], [16, 3, 4, 4], [10, 9, 4, 4], [15, 9, 4, 4], [8, 1, 3, 3], [12, 1, 3, 3]];
+    const body = bodies[door] ?? bodies[0];
+    const mouth = southDoor(body[0], body[1], body[2], body[3], scaleOf("homes"));
+    return { zone: "homes", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door };
   }
   return null;
 }

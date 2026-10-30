@@ -392,6 +392,7 @@ export function SolarXGame() {
   const attackHoldRef = useRef(0);
   const [attackHold, setAttackHold] = useState(0);
   const chargeAtRef = useRef(0);
+  const dashRef = useRef(false);
   const releasePowerRef = useRef(1);
   const chargeClock = useRef(0);
   const [releaseHold, setReleaseHold] = useState(0);
@@ -2822,6 +2823,9 @@ export function SolarXGame() {
         if (e.code === "KeyQ") {
           chargeDownRef.current = true;
           chargeAtRef.current = performance.now();
+          const keys = keysRef.current;
+          const keyed = keys.has("KeyA") || keys.has("KeyD") || keys.has("KeyW") || keys.has("KeyS") || keys.has("ArrowLeft") || keys.has("ArrowRight") || keys.has("ArrowUp") || keys.has("ArrowDown");
+          dashRef.current = keyed || Math.hypot(joyRef.current.ax || 0, joyRef.current.ay || 0) > 0.16;
           e.preventDefault();
           return true;
         }
@@ -2870,10 +2874,12 @@ export function SolarXGame() {
       if (e.code === "KeyQ") {
         const held = performance.now() - chargeAtRef.current;
         const land = landRef.current;
+        const dashing = dashRef.current || !!land.burst;
+        dashRef.current = false;
         const charged = !!(land.powering || (land.charge || 0) >= 0.18);
         chargeDownRef.current = false;
         if (!land.on || modeRef.current !== "play") return;
-        if (charged || held >= 280) return;
+        if (dashing || charged || held >= 280) return;
         const next = !wheelRef.current;
         wheelRef.current = next;
         setWheelOpen(next);
@@ -3680,14 +3686,19 @@ export function SolarXGame() {
                         e.currentTarget.setPointerCapture(e.pointerId);
                         chargeDownRef.current = true;
                         chargeAtRef.current = performance.now();
+                        const keys = keysRef.current;
+                        const keyed = keys.has("KeyA") || keys.has("KeyD") || keys.has("KeyW") || keys.has("KeyS") || keys.has("ArrowLeft") || keys.has("ArrowRight") || keys.has("ArrowUp") || keys.has("ArrowDown");
+                        dashRef.current = keyed || Math.hypot(joyRef.current.ax || 0, joyRef.current.ay || 0) > 0.16;
                         ensureAudio().unlock();
                       }}
                       onPointerUp={() => {
                         const held = performance.now() - chargeAtRef.current;
                         const land = landRef.current;
+                        const dashing = dashRef.current || !!land.burst;
+                        dashRef.current = false;
                         const charged = !!(land.powering || (land.charge || 0) >= 0.18);
                         chargeDownRef.current = false;
-                        if (charged || held >= 280) return;
+                        if (dashing || charged || held >= 280) return;
                         const next = !wheelRef.current;
                         wheelRef.current = next;
                         setWheelOpen(next);
@@ -5823,7 +5834,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
+            <p>The joystick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once and breaks the barrier. Hold Energy and he keeps climbing, up to thirty percent faster than that supersonic speed. Let go and he settles back to ordinary flight. Flight crosses water. Standing still over water hovers in place. Walking does not cross water. He stops against people. At supersonic speed he knocks them back.</p>
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>
