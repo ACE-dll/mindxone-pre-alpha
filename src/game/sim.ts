@@ -175,6 +175,8 @@ export type Sim = {
   arkOwed?: boolean;
   arkWatch?: string;
   firstMed?: boolean;
+  guideSanct?: string;
+  guideSat?: boolean;
   wars?: { place: string; planetId: number; active: boolean; hero: boolean; fleet: boolean; rivalId: number; seed: number; god?: boolean; godId?: string; godArt?: string; godTitle?: string; godGender?: string; defendId?: string; defendArt?: string; defendTitle?: string; defendGender?: string; super?: boolean; first?: boolean }[];
 };
 

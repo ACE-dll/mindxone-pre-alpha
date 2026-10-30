@@ -5,7 +5,7 @@ import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
@@ -1404,6 +1404,11 @@ export function SolarXGame() {
     clone.sanctMed = land.sanctMed || 0;
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
+    const guide = guideSanctuary();
+    if (guide.place) clone.guideSanct = guide.place;
+    else delete clone.guideSanct;
+    if (guide.sat) clone.guideSat = true;
+    else delete clone.guideSat;
     const watch = arkWatchState();
     if (watch.owed) clone.arkOwed = true;
     else delete clone.arkOwed;
@@ -4531,6 +4536,7 @@ export function SolarXGame() {
               }
               if (next.firstWorld) setFirstWorld(next.firstWorld);
               else if (next.land?.firstWorld) setFirstWorld(next.land.firstWorld);
+              restoreGuideSanctuary(next.guideSanct || "", !!next.guideSat || (next.sanctMed || 0) > 0);
               restoreArkWatch(!!next.arkOwed, next.arkWatch || "");
               const spot = next.land;
               if (spot?.on && spot.place) {

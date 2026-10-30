@@ -265,19 +265,19 @@ const STALAG = `
 
 const TEMPLE = `
 ##########pppp##########
-#ggg######pppp####ggggg#
-#ggg#gggggggggggg#ggggg#
-#ggg#gggggggggggg#ggggg#
-#ggg#gggggggggggg#ggggg#
-#ggg#gggggggggggg#ggggg#
-#ggg######pppp####ggggg#
 #gggggggggppppggggggggg#
 #gggggggggppppggggggggg#
-#gggggggggppppggggggggg#
-#gggggggggppppggggggggg#
-#gggggggggppppggggggggg#
-#gggggggggppppggggggggg#
-###########pppp#########
+#gggggggggSSSSggggggggg#
+#ggggpXXXXXTTXXXXXpgggg#
+#ggggpXXXXXTTXXXXXpgggg#
+#ggggpXXXXXXXXXXXXpgggg#
+#ggggpXXXXXXXXXXXXpgggg#
+#ggggpXXXXXXXXXXXXpgggg#
+#ggggpXXXXXXXXXXXXpgggg#
+#ggggpggggggggggggpgggg#
+#ggggppppppppppppppgggg#
+#gggggggggpppppgggggggg#
+##########ppppp#########
 `.trim().split("\n");
 
 const MAZE = `
@@ -909,11 +909,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   }
   if (zone === "temple") {
     return [
-      sign("sign", 8, 9, "Maze"),
-      lamp("lamp-a", 7, 3),
-      lamp("lamp-b", 14, 3),
-      lamp("lamp-c", 6, 8),
-      lamp("lamp-d", 16, 8),
+      sign("sign", 8, 1, "Maze"),
     ];
   }
   if (zone === "maze") {
@@ -1007,7 +1003,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   if (zone === "scenic") {
     return [
       { id: "statue-a", kind: "spire", c: 4, r: 12, cw: 1, ch: 1, block: "all", hp: 70, tall: 3.2, layer: "sort" },
-      { id: "statue-b", kind: "spire", c: 14, r: 18, cw: 1, ch: 1, block: "all", hp: 70, tall: 3.2, layer: "sort" },
+      { id: "statue-b", kind: "spire", c: 15, r: 11, cw: 1, ch: 1, block: "all", hp: 70, tall: 3.2, layer: "sort" },
       { id: "arch", kind: "arch", c: 7, r: 15, cw: 4, ch: 1, block: "posts", hp: 80, tall: 3.2, layer: "sort" },
       sign("sign-n", 5, 2, "Sanctuary"),
       sign("sign-s", 12, 28, "Town"),
@@ -1105,9 +1101,43 @@ function roadUnder(zone: Zone, p: PropDef) {
   return best;
 }
 
-function seatArches(zone: Zone, list: PropDef[]) {
+/** Painted cobblestone, not the logical p-tiles. Opening of the arch sits on this span. */
+const PAINTED_ROAD: Record<string, { c0: number; c1: number; r: number }> = {
+  scenic: { c0: 7.74, c1: 10.32, r: 10 },
+  town: { c0: 22.54, c1: 25.88, r: 15 },
+  pad: { c0: 34.48, c1: 39.35, r: 7 },
+};
+
+const ARCH_OPEN: Record<number, number> = {
+  0: 0.462,
+  1: 0.416,
+  2: 0.374,
+  3: 0.49,
+  4: 0.352,
+  5: 0.424,
+  6: 0.644,
+  7: 0.404,
+  8: 0.248,
+};
+
+function archIndex(kit: number) {
+  const n = ((kit % 64) + 64) % 64;
+  if (n <= 8) return n;
+  const towns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0];
+  return towns[(Math.abs(n) * 7 + 3) % towns.length];
+}
+
+function seatArches(zone: Zone, list: PropDef[], kit = 0) {
+  const painted = PAINTED_ROAD[zone];
   return list.map((p) => {
     if (p.kind !== "arch") return p;
+    if (painted) {
+      const open = ARCH_OPEN[archIndex(kit)] || 0.4;
+      const width = painted.c1 - painted.c0;
+      const cw = width / open;
+      const c = (painted.c0 + painted.c1) / 2 - cw / 2;
+      return { ...p, c, r: painted.r, cw, block: "none" as const };
+    }
     const road = roadUnder(zone, p);
     if (!road) return p;
     return { ...p, c: road.c, cw: road.cw };
@@ -1118,7 +1148,7 @@ export function propsFor(zone: Zone, kit = 0, door = 0) {
   const key = `${zone}:${kit | 0}:${door | 0}`;
   const hit = propCache.get(key);
   if (hit) return hit;
-  const list = seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"));
+  const list = seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"), kit | 0);
   const all = list.concat(streetLamps(zone, list, kit | 0));
   propCache.set(key, all);
   return all;
@@ -1143,7 +1173,6 @@ const CURB_LAMPS: Record<string, Array<[number, number]>> = {
 	"base:side": [[8,1],[13,1],[8,8],[13,8],[8,15],[13,15],[8,22],[13,22],[8,29],[13,29]],
 	"base:station": [[31,2],[40,2],[32,10],[35,11],[43,11],[51,11],[59,11],[67,11],[75,11],[31,13],[38,16],[46,16],[49,16],[52,16],[60,16],[68,16],[71,16],[52,19],[60,19],[68,19],[51,23],[54,24],[62,24],[70,24],[16,29],[24,29],[32,29],[40,29],[48,29],[56,29],[64,29],[68,30],[15,32],[18,34],[26,34],[34,34],[42,34],[50,34],[58,34],[66,34],[14,43],[49,43]],
 	"base:tech": [[8,1],[15,1],[8,8],[16,8],[8,15],[15,15],[8,22],[16,22]],
-	"base:temple": [[20,4],[27,4],[22,11],[25,11],[15,14],[31,14],[28,18],[19,21],[28,22],[29,25]],
 	"base:town": [[5,2],[17,2],[26,2],[40,2],[8,3],[44,3],[10,7],[27,7],[33,7],[2,10],[6,10],[9,10],[15,10],[19,10],[26,10],[29,10],[35,10],[38,10],[41,10],[3,13],[7,15],[13,15],[27,15],[40,15],[17,16],[2,20],[6,20],[9,20],[15,20],[26,20],[29,20],[35,20],[41,20],[3,23],[17,23],[18,26],[26,26],[18,29],[26,32]],
 	"base:vista": [[10,1],[15,1],[10,8],[15,8]],
 	"base:yard": [[1,6]],
@@ -1197,7 +1226,7 @@ function streetLamps(zone: Zone, others: PropDef[], kit = 0): PropDef[] {
       if (nearPortal(zone, c, r, kit)) continue;
       if (taken(c, r)) continue;
       const ch = groundAt(zone, c, r, kit);
-      if (ch === "#" || ch === "w" || ch === "H" || ch === "X") continue;
+      if (ch === "#" || ch === "w" || ch === "H" || ch === "X" || ch === "T" || ch === "S") continue;
       out.push(lamp(`lamp-${out.length}`, c, r));
     }
     if (out.length) return out;
@@ -1296,9 +1325,26 @@ function stationEastIn(kit = 0, row = -1) {
   return { c: Math.max(1, cols - 2), r };
 }
 
+function templeDoorStep() {
+  const grid = GRIDS.temple;
+  let c0 = grid[0].length;
+  let c1 = 0;
+  let r0 = grid.length;
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] !== "T") continue;
+      if (c < c0) c0 = c;
+      if (c > c1) c1 = c;
+      if (r < r0) r0 = r;
+    }
+  }
+  return { c: Math.floor((c0 + c1) / 2), r: Math.max(1, r0 - 1) };
+}
+
 export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): Portal | null {
   const home = (lc: number, lr: number, which: number, need: string): Portal | null => {
-    if (!hit("homes", c, r, lc, lc, lr) && !hit("homes", c, r, lc, lc, lr + 1)) return null;
+    if (!hit("homes", c, r, lc, lc, lr)) return null;
     return { zone: "house", c: 6, r: 7, door: which, need };
   };
   if (zone === "town") {
@@ -1349,7 +1395,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     const houses: Array<[number, number, number, string]> = [[3, 4, 0, "house0"], [17, 6, 1, "house1"], [11, 12, 2, "house2"], [16, 12, 3, "house3"], [9, 3, 4, "house4"], [13, 3, 5, "house5"]];
     for (const [lc, lr, which, need] of houses) {
       const gate = home(lc, lr, which, need);
-      if (gate && (which < 4 || hit("homes", c, r, lc, lc, lr))) return which < 4 ? gate : { zone: "house", c: 6, r: 7, door: which, need };
+      if (gate) return gate;
     }
   } else if (zone === "bank") {
     if (r === 10 && c >= 6 && c <= 9) return { zone: "homes", ...arrive("homes", 11, 0, "n"), door: 0 };
@@ -1373,7 +1419,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (r === south.rows - 1 && c >= south.right && c < south.right + south.span) return { zone: "beach", ...arrive("beach", 11, 0, "n"), door: 0 };
     const dc = plan.doorC * n;
     const dr = plan.doorR * n;
-    if (r >= dr && r < dr + n && c >= dc && c < dc + 2 * n) return { zone: "bridge", c: 13, r: 13, door: 0, need: "station" };
+    if (r >= dr && r < dr + n && c >= dc && c < dc + 2 * n) return { zone: "bridge", c: 13, r: 12, door: 0, need: "station" };
     if (c === cols - 1 && stationEdgeOpen(kit, r)) return { zone: "yard", c: 1, r: 6, door: 0 };
   } else if (zone === "vista") {
     if (r === 0 && c >= 11 && c <= 14) {
@@ -1387,15 +1433,15 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       const back = stationEastIn(kit);
       return { zone: "station", c: back.c, r: back.r, door: 0 };
     }
-    if (c === 10 && r === 10) return { zone: "depot", c: 7, r: 6, door: 0, need: "fuel" };
+    if (c === 10 && r === 10) return { zone: "depot", c: 7, r: 5, door: 0, need: "fuel" };
   } else if (zone === "bridge") {
-    if (r === 14 && c >= 8 && c <= 17) {
+    if (r === 13 && c >= 8 && c <= 17) {
       const plan = stationPlan(kit);
       const n = scaleOf("station");
       return { zone: "station", c: plan.doorC * n + 1, r: plan.doorR * n + n, door: 0 };
     }
   } else if (zone === "depot") {
-    if (r === 8 && c >= 4 && c <= 9) return { zone: "yard", c: 10, r: 11, door: 0 };
+    if (r === 6 && c >= 4 && c <= 9) return { zone: "yard", c: 10, r: 11, door: 0 };
   } else if (zone === "sanctuary") {
     if (hit("sanctuary", c, r, 9, 12, 15)) return { zone: "scenic", c: 8, r: 1, door: 0 };
   } else if (zone === "fields") {
@@ -1421,10 +1467,10 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
   } else if (zone === "temple") {
     if (hit("temple", c, r, 10, 13, 0)) return { zone: "lane", c: 7, r: 30, door: 3 };
     if (hit("temple", c, r, 11, 14, 13)) return { zone: "stalag", c: 11, r: 1, door: 0 };
-    if (hit("temple", c, r, 10, 13, 6)) return { zone: "maze", c: 19, r: 25, door: 0 };
+    if (groundAt("temple", c, r) === "T") return { zone: "maze", c: 19, r: 25, door: 0 };
   } else if (zone === "maze") {
-    if (r === 27 && (c === 19 || c === 20)) return { zone: "temple", c: 11 * scaleOf("temple"), r: 7 * scaleOf("temple"), door: 0 };
-  } else if (r === 8 && c >= 5 && c <= 6 && (zone === "hall" || zone === "arena" || zone === "lab" || zone === "house")) {
+    if (r === 27 && (c === 19 || c === 20)) return { zone: "temple", ...templeDoorStep(), door: 0 };
+  } else if (r === 8 && c >= 4 && c <= 7 && (zone === "hall" || zone === "arena" || zone === "lab" || zone === "house")) {
     const n = scaleOf("homes");
     if (zone === "hall") return { zone: "town", c: 2 * scaleOf("town"), r: 5 * scaleOf("town"), door: 0 };
     if (zone === "arena") return { zone: "grounds", c: 19 * scaleOf("grounds"), r: 6 * scaleOf("grounds"), door: 1 };
@@ -2392,7 +2438,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
   }
   if (zone === "temple") {
     if (night) return [];
-    return [at("temple", "v0", 12, 10, 3, { chat: ["The doors are open and nobody swept.", "North returns to the dojo. South is the old stone road. The maze still hides the gold.", ...hey] })];
+    return [at("temple", "v0", 16, 1, 1, { chat: ["The lit door in the north face is the way in.", "North returns to the dojo. South is the old stone road. The maze still hides the gold.", ...hey] })];
   }
   if (zone === "bank") {
     return [at("bank", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the vault of ${place || "this world"}.`, "The counter stays between us. The gold stays behind me.", "South returns to the houses."] })];
