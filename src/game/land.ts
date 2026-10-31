@@ -1037,7 +1037,7 @@ function stageClipFight(land) {
 			folk.tx = nx;
 			folk.ty = ny;
 		}
-		folk.hp = folk.camp === "siege" ? 960 : 520;
+		folk.hp = folk.camp === "siege" ? 480 : 260;
 		folk.hostile = true;
 		if (folk.camp === "siege") folk.ai = "fight";
 	});
@@ -1799,6 +1799,7 @@ function basketNear(land) {
 }
 function tasteFruit(land) {
 	land.hp = Math.min(1, (land.hp || 0) + 0.06);
+	land.energy = Math.min(1, (land.energy || 0) + 1 / 3);
 }
 export function takeLoot(land, id) {
 	if (!land?.on) return 0;
@@ -2619,14 +2620,14 @@ function ensureFolks(land) {
 		else if (spot.role === "master") folk.name = spot.title || "Master";
 		else folk.name = spot.role === "god" && spot.title ? spot.title : folkName(land.kit, land.place, spot.id, folk.gender, folk.beast);
 		if (spot.boss) {
-			folk.max = 1680;
-			folk.hp = 1680;
+			folk.max = 840;
+			folk.hp = 840;
 		} else if (spot.camp === "vant") {
-			folk.max = spot.cast ? 210 : 260;
+			folk.max = spot.cast ? 105 : 130;
 			folk.hp = folk.max;
 		} else if (spot.camp === "siege") {
-			folk.max = 980;
-			folk.hp = 980;
+			folk.max = 490;
+			folk.hp = 490;
 		} else if (spot.camp === "defend") {
 			folk.max = 760;
 			folk.hp = 760;
@@ -2640,7 +2641,7 @@ function ensureFolks(land) {
 			folk.pupil = true;
 		}
 		const saved = folkHp.get(`${land.place}:${spot.id}`);
-		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) folk.hp = saved;
+		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) folk.hp = Math.min(folk.max || saved, saved);
 		if (folk.camp === "admire") {
 			const key = `${land.place}:${folk.id}`;
 			folk.fruit = fruitLeft.has(key) ? fruitLeft.get(key) : 3;
@@ -2779,9 +2780,10 @@ function thawFolk(folk) {
 	folk.freeze = 0;
 }
 function igniteFolk(folk, dps) {
-	if (!folk || folk.role === "god" || folk.hp <= 0) return;
-	folk.burn = Math.max(folk.burn || 0, 3);
-	folk.burnDps = Math.max(folk.burnDps || 0, dps || 4);
+	if (!folk || folk.hp <= 0) return;
+	const add = dps || 4;
+	folk.burn = Math.min(12, (folk.burn || 0) + 2.2);
+	folk.burnDps = Math.min(40, (folk.burnDps || 0) + add);
 	folk.playerBurn = true;
 }
 function landingSpot() {
@@ -2808,7 +2810,7 @@ function igniteProp(p, kit) {
 	p.burn = Math.max(p.burn || 0, 10);
 }
 function scorchFolk(folk, land, amount) {
-	if (folk.hp <= 0 || folk.role === "god") return;
+	if (folk.hp <= 0) return;
 	folk.hp = Math.max(0, folk.hp - amount);
 	folk.hurt = .28;
 	folk.num = amount;
@@ -3055,11 +3057,11 @@ function nearestInfra(folk, cols, rows) {
 	}
 	return best;
 }
-function shoveFolk(folk, land) {
+function shoveFolk(folk, land, tap) {
 	const { cols, rows } = metrics(land.zone);
 	const dc = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
 	const dr = land.face === 0 ? 1 : land.face === 3 ? -1 : 0;
-	const charged = !land.pushTap;
+	const charged = tap == null ? !land.pushTap : !tap;
 	const reach = energyRank(land.energy || 0).range;
 	const tiles = charged ? 9 + reach * 3.5 : 3.4;
 	const decay = 2.6;
@@ -3072,28 +3074,85 @@ function shoveFolk(folk, land) {
 function strike(land) {
 	ensureProps(land);
 	const hits = attackBoxes(land);
-	if (!hits.length) return;
+	if (hits.length) {
+		const { cols, rows } = metrics(land.zone);
+		const aw = cols * TILE;
+		const ah = rows * TILE;
+		const tall = (TALL[land.kit] ?? 1) * 768 * CHAR;
+		const amount = land.hitDmg > 0 ? land.hitDmg : dmg();
+		for (const p of props) {
+			if (p.hp <= 0 || p.hpNow <= 0) continue;
+			if (hits.some((box) => overlap(box, propHitBox(land.kit, p)))) hurtProp(land, p, amount);
+		}
+		for (const folk of folks) {
+			if (folk.hp <= 0) continue;
+			if (hits.some((box) => overlap(box, folkHitBox(folk, aw, ah, tall)))) {
+				const before = folk.hit;
+				hurtFolk(folk, land, amount);
+				const pushing = (land.art || "push") === "push" && land.firing > 0;
+				const beamFire = (land.art || "") === "fire" && !!(land.fireBeam && land.firing > 0);
+				const ballFire = (land.art || "") === "fire" && land.ball > 0 && land.ballKind === "fire" && !beamFire;
+				const landed = before !== land.swing && folk.hit === land.swing;
+				if (pushing && landed) shoveFolk(folk, land);
+				if (beamFire && landed && folk.flameShove !== land.flameMark) {
+					folk.flameShove = land.flameMark;
+					shoveFolk(folk, land, false);
+				}
+				if (ballFire && landed) {
+					shoveFolk(folk, land, true);
+					if (folk.hp > 0) igniteFolk(folk, 4);
+				}
+				if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
+				else if (beamFire || ballFire && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
+			}
+		}
+	}
+	for (const orb of land.orbs || []) hitOrb(land, orb);
+}
+function hitOrb(land, orb) {
+	if (!orb || orb.life <= 0) return;
 	const { cols, rows } = metrics(land.zone);
 	const aw = cols * TILE;
 	const ah = rows * TILE;
+	const rad = 768 * CHAR * 0.3;
+	const box = { x: orb.x * aw - rad, y: orb.y * ah - rad, w: rad * 2, h: rad * 2 };
+	if (!orb.struck) orb.struck = new Set();
+	const savedSwing = land.swing;
+	const savedDmg = land.hitDmg;
+	const savedKind = land.ballKind;
+	const savedBeam = land.fireBeam;
+	land.swing = orb.swing;
+	land.hitDmg = orb.dmg || savedDmg;
+	land.ballKind = orb.kind;
+	land.fireBeam = false;
 	const tall = (TALL[land.kit] ?? 1) * 768 * CHAR;
-	const amount = land.hitDmg > 0 ? land.hitDmg : dmg();
 	for (const p of props) {
 		if (p.hp <= 0 || p.hpNow <= 0) continue;
-		if (hits.some((box) => overlap(box, propHitBox(land.kit, p)))) hurtProp(land, p, amount);
+		const key = "p:" + p.id;
+		if (orb.struck.has(key) || !overlap(box, propHitBox(land.kit, p))) continue;
+		orb.struck.add(key);
+		const prev = p.hit;
+		hurtProp(land, p, land.hitDmg);
+		p.hit = prev;
 	}
 	for (const folk of folks) {
 		if (folk.hp <= 0) continue;
-		if (hits.some((box) => overlap(box, folkHitBox(folk, aw, ah, tall)))) {
-			hurtFolk(folk, land, amount);
-			if ((land.art || "push") === "push" && land.firing > 0 && folk.shoveSwing !== land.swing) {
-				folk.shoveSwing = land.swing;
-				shoveFolk(folk, land);
-			}
-			if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
-			else if (land.fireBeam && land.firing > 0 || land.ball > 0 && land.ballKind === "fire" && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
+		const key = "f:" + folk.id;
+		if (orb.struck.has(key) || !overlap(box, folkHitBox(folk, aw, ah, tall))) continue;
+		orb.struck.add(key);
+		const prev = folk.hit;
+		hurtFolk(folk, land, land.hitDmg);
+		const landed = prev !== land.swing && folk.hit === land.swing;
+		folk.hit = prev;
+		if (landed && orb.kind === "fire" && folk.hp > 0) {
+			igniteFolk(folk, 4);
+			shoveFolk(folk, land, true);
 		}
 	}
+	land.swing = savedSwing;
+	land.hitDmg = savedDmg;
+	land.ballKind = savedKind;
+	land.fireBeam = savedBeam;
 }
 function overlap(a, b) {
 	return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -5634,7 +5693,7 @@ function stepFolks(land, dt) {
 			if (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee) {
 				folk.down = (folk.down == null ? 11 : folk.down) - dt;
 				if (folk.down <= 0) {
-					folk.hp = folk.max || 260;
+					folk.hp = folk.max || 130;
 					folk.x = folk.homeX || .5;
 					folk.y = folk.homeY || .5;
 					folk.hurt = 0;
@@ -5650,14 +5709,16 @@ function stepFolks(land, dt) {
 			folk.firing = 0;
 			continue;
 		}
-		if (folk.role === "god") folk.burn = 0;
-		else if ((folk.burn || 0) > 0) {
+		if ((folk.burn || 0) > 0) {
 			folk.burn = Math.max(0, folk.burn - dt);
-			folk.burnAcc = (folk.burnAcc || 0) + dt;
-			if (folk.burnAcc >= .5) {
-				const ticks = Math.floor(folk.burnAcc / .5);
-				folk.burnAcc -= ticks * .5;
-				scorchFolk(folk, land, Math.max(1, Math.round((folk.burnDps || 4) * .5 * ticks)));
+			if (folk.burn <= 0) folk.burnDps = 0;
+			else {
+				folk.burnAcc = (folk.burnAcc || 0) + dt;
+				if (folk.burnAcc >= .5) {
+					const ticks = Math.floor(folk.burnAcc / .5);
+					folk.burnAcc -= ticks * .5;
+					scorchFolk(folk, land, Math.max(1, Math.round((folk.burnDps || 4) * .5 * ticks)));
+				}
 			}
 			if (folk.hp <= 0) continue;
 		}
@@ -6120,7 +6181,39 @@ function beginBoltFlurry(land, holding) {
 	spendEnergy(land, 0.08);
 	hear(land, "lightning");
 }
+function flightKick(land) {
+	if (!land || land.gear !== "fly" || land.pose === "hover" || land.dropping) return null;
+	const ax = land.ax || 0;
+	const ay = land.ay || 0;
+	const sp = Math.hypot(ax, ay);
+	if (sp < 0.16) return null;
+	const pace = land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1;
+	const { cols, rows } = metrics(land.zone);
+	const speed = pace * Math.min(1, sp);
+	return { vx: ax * pace / cols, vy: -ay * pace / rows, mul: 1 + speed / 12 };
+}
+function applyFlight(land) {
+	const owns = land.ball > 0 && land.ballSwing === land.swing;
+	const kick = flightKick(land);
+	if (kick) {
+		land.hitDmg = Math.max(1, Math.round((land.hitDmg || 0) * kick.mul));
+		if (owns) {
+			land.bvx = (land.bvx || 0) + kick.vx;
+			land.bvy = (land.bvy || 0) + kick.vy;
+		}
+		if (land.firing > 0) land.beamLen = (land.beamLen || 0) + Math.hypot(kick.vx, kick.vy) * 0.28;
+	}
+	if (owns) land.ballDmg = land.hitDmg;
+}
+function archiveBall(land) {
+	if (!(land.ball > 0)) return;
+	if (!land.orbs) land.orbs = [];
+	land.orbs.push({ kind: land.ballKind, x: land.bx, y: land.by, vx: land.bvx, vy: land.bvy, life: land.ball, dmg: land.ballDmg || land.hitDmg, swing: land.ballSwing || land.swing });
+	if (land.orbs.length > 14) land.orbs.shift();
+	land.ball = 0;
+}
 function launchBall(land, kind) {
+	archiveBall(land);
 	const speed = .72;
 	let vx = 0;
 	let vy = 0;
@@ -6168,8 +6261,10 @@ function launchBall(land, kind) {
 	land.bvx = vx * pace;
 	land.bvy = vy * pace;
 	land.ball = land.ballKind === "fire" ? .7 : land.ballKind === "ice" ? .42 : 1.15;
-	land.shot = .36;
+	land.shot = 0;
 	land.swing += 1;
+	land.ballSwing = land.swing;
+	land.ballDmg = land.hitDmg;
 }
 function stepShock(land, dt) {
 	land.shock += dt;
@@ -6255,6 +6350,7 @@ function tapArt(land) {
 	land.stance = 0;
 	land.attackT = 0;
 	land.charging = false;
+	archiveBall(land);
 	const art = land.art || "push";
 	const rank = energyRank(land.energy);
 	if (art === "push") {
@@ -6268,6 +6364,7 @@ function tapArt(land) {
 		land.swing += 1;
 		hear(land, "push");
 	} else if (art === "fire") {
+		land.firing = 0;
 		land.fireBeam = false;
 		land.iceBeam = false;
 		land.pushTap = false;
@@ -6276,6 +6373,7 @@ function tapArt(land) {
 		land.ball *= rank.range;
 		hear(land, "fire");
 	} else if (art === "ice") {
+		land.firing = 0;
 		land.fireBeam = false;
 		land.iceBeam = false;
 		land.pushTap = false;
@@ -6286,6 +6384,7 @@ function tapArt(land) {
 	} else if (art === "lightning") {
 		castLightning(land, false, 0);
 	} else {
+		land.firing = 0;
 		land.fireBeam = false;
 		land.iceBeam = false;
 		land.pushTap = false;
@@ -6294,6 +6393,7 @@ function tapArt(land) {
 		land.ball *= rank.range;
 		hear(land, "ki");
 	}
+	applyFlight(land);
 }
 function holster(land, keepCharge) {
 	land.firing = 0;
@@ -6309,6 +6409,7 @@ function holster(land, keepCharge) {
 	land.powerHeld = 0;
 	land.charge = 0;
 	land.charging = false;
+	land.orbs = [];
 }
 export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	if (!land.on) {
@@ -6473,6 +6574,13 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		const channel = !!(land.boltFlurry && (land.art || "") === "lightning");
 		if (!channel) land.firing = Math.max(0, land.firing - dt);
 		land.beamTravel = Math.min(1, land.beamTravel + dt * (land.fireBeam ? 2.6 : 1.7));
+		if (land.fireBeam && (land.art || "") === "fire") {
+			land.flameTick = (land.flameTick || 0) + dt;
+			if (land.flameTick >= 0.18) {
+				land.flameTick = 0;
+				land.swing += 1;
+			}
+		}
 		if (land.boltFlurry && (channel || land.firing > 0)) {
 			land.boltTick = (land.boltTick || 0) + dt;
 			if (land.boltTick >= 0.22) {
@@ -6493,6 +6601,15 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.by += land.bvy * dt;
 		if (land.ball <= 0 || land.bx < -.02 || land.bx > 1.02 || land.by < -.02 || land.by > 1.02) land.ball = 0;
 	}
+	if (land.orbs && land.orbs.length) {
+		for (let i = land.orbs.length - 1; i >= 0; i--) {
+			const orb = land.orbs[i];
+			orb.life -= dt;
+			orb.x += orb.vx * dt;
+			orb.y += orb.vy * dt;
+			if (orb.life <= 0 || orb.x < -.02 || orb.x > 1.02 || orb.y < -.02 || orb.y > 1.02) land.orbs.splice(i, 1);
+		}
+	}
 	let moving = false;
 	if ((land.art || "") !== "lightning" && (land.boltArmed || land.boltFlurry)) {
 		land.boltArmed = false;
@@ -6501,6 +6618,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.boltFlurry = false;
 		land.charging = false;
 	}
+	land.ax = ax;
+	land.ay = ay;
 	const aloft = land.gear === "fly" || land.pose === "hover" || land.skim;
 	if (!aloft) {
 		const dry = pullDry(land, land.x, land.y);
@@ -6519,7 +6638,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		}
 	} else if (land.gear === "fly" && land.pose !== "hover") {
 		if (attack) {
-			if (!land.airTap && land.jab <= 0 && !(land.firing > 0)) {
+			if (!land.airTap && land.jab <= 0) {
 				land.airTap = true;
 				tapArt(land);
 			}
@@ -6605,7 +6724,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			stepBoltAura(land, dt);
 			if ((land.boltWind || 0) >= 1) beginBoltFlurry(land, !!attack);
 		}
-	} else if (land.firing > 0 || land.shot > 0) moving = false;
+	} else if ((land.firing > 0 || land.shot > 0) && !attack && !(land.attackT > 0)) moving = false;
 	else if (attack && land.jab <= 0 && (land.stance <= 0 || (land.art || "push") === "fire")) {
 		land.strike = false;
 		land.stance = 0;
@@ -6622,6 +6741,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		const rank = energyRank(land.energy);
 		const charged = held >= .32;
 		const power = Math.max(0, Math.min(1, (held - .32) / 1.05));
+		archiveBall(land);
 		if (art === "push") {
 			land.fireBeam = false;
 			land.iceBeam = false;
@@ -6644,9 +6764,12 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.hitDmg = Math.round((12 + power * 16) * rank.dmg);
 			land.beamTravel = 0.12;
 			land.swing += 1;
+			land.flameMark = land.swing;
+			land.flameTick = 0;
 			spendEnergy(land, 0.07);
 			hear(land, "flame");
 		} else if (art === "fire") {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.iceBeam = false;
 			land.pushTap = false;
@@ -6666,6 +6789,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			spendEnergy(land, 0.05);
 			hear(land, "ice-beam");
 		} else if (art === "ice") {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.iceBeam = false;
 			land.pushTap = false;
@@ -6687,6 +6811,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			spendEnergy(land, 0.06);
 			hear(land, "ki-beam");
 		} else {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.hitDmg = Math.round(dmg() * rank.dmg);
 			land.pushTap = false;
@@ -6694,11 +6819,13 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.ball *= rank.range;
 			hear(land, "ki");
 		}
+		applyFlight(land);
 		moving = false;
 	} else if (land.strike && !land.powering && land.stance <= 0 && land.jab <= 0) {
 		land.strike = false;
 		const art = land.art || "push";
 		const rank = energyRank(land.energy);
+		archiveBall(land);
 		if (art === "push") {
 			land.fireBeam = false;
 			land.iceBeam = false;
@@ -6710,6 +6837,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.swing += 1;
 			hear(land, "push");
 		} else if (art === "fire") {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.iceBeam = false;
 			land.hitDmg = Math.round(7 * rank.dmg);
@@ -6718,6 +6846,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.ball *= rank.range;
 			hear(land, "fire");
 		} else if (art === "ice") {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.iceBeam = false;
 			land.hitDmg = Math.round(7 * rank.dmg);
@@ -6728,6 +6857,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		} else if (art === "lightning") {
 			castLightning(land, false, 0);
 		} else {
+			land.firing = 0;
 			land.fireBeam = false;
 			land.hitDmg = Math.round(dmg() * rank.dmg);
 			land.pushTap = false;
@@ -6735,6 +6865,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.ball *= rank.range;
 			hear(land, "ki");
 		}
+		applyFlight(land);
 		moving = false;
 	} else if (energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0) {
 		land.strike = false;
@@ -11024,13 +11155,14 @@ export function renderLand(ctx, w, h, land) {
 				ctx.fillText(label, mx, my - mh - lift - charPx * .1);
 				ctx.restore();
 			}
-			if ((folk.burn || 0) > 0 && folk.hp > 0 && folk.role !== "god") {
+			if ((folk.burn || 0) > 0 && folk.hp > 0) {
 				const fx = folk.x * aw;
 				const feet = folk.y * ah;
 				const fy = folk.ride ? feet - tall * .5 : feet;
 				const h = tall * (folk.scale || 1);
-				const n = 1 + (kinHash(folk.id) & 1);
-				drawBurn(ctx, fx, fy, h * .55, h, n, land.clock || 0, kinHash(folk.id));
+				const stacks = Math.max(1, Math.round((folk.burnDps || 4) / 4));
+				const n = Math.min(6, 2 + (stacks - 1));
+				drawBurn(ctx, fx, fy, h * .7, h, n, land.clock || 0, kinHash(folk.id));
 			}
 			if ((folk.freeze || 0) > 0 && folk.hp > 0) {
 				const fx = folk.x * aw;
@@ -11052,6 +11184,16 @@ export function renderLand(ctx, w, h, land) {
 			else drawOrb(ctx, land.bx * aw, land.by * ah, charPx * .16, land.ballKind);
 		}
 	});
+	for (const orb of land.orbs || []) {
+		if (!(orb.life > 0)) continue;
+		layers.push({
+			y: orb.y,
+			draw: () => {
+				if (orb.kind === "ice") drawIcicle(ctx, orb.x * aw, orb.y * ah, charPx * .1, Math.atan2(orb.vy || 0, orb.vx || 0));
+				else drawOrb(ctx, orb.x * aw, orb.y * ah, charPx * .16, orb.kind);
+			}
+		});
+	}
 	for (const folk of folks) if (folk.ball > 0) {
 		const bx = folk.bx * aw;
 		const by = folk.by * ah;
