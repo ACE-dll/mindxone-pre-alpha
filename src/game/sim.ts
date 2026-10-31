@@ -119,11 +119,12 @@ export type Sim = {
   once: string[];
   gamma: number;
   gammaAng: number;
-  rebirth: "" | "hole" | "gamma";
-  rebirthPhase: "" | "drink" | "shrink" | "line" | "plant";
+  rebirth: "" | "hole" | "gamma" | "burn";
+  rebirthPhase: "" | "drink" | "shrink" | "line" | "plant" | "pity";
   rebirthTime: number;
   lineTime: number;
   voiceSent: boolean;
+  keptRanks?: number[] | null;
   ascend: number;
   veil?: number;
   years: number;
@@ -3315,6 +3316,22 @@ function beginEnding(sim, how, events) {
 	});
 	if (how === "void") events.push({ type: "voice", line: "Pity…", how: "hole" });
 }
+function beginBurnout(sim, events) {
+	if (sim.rebirth || sim.ending || sim.over) return;
+	const star = starOf(sim);
+	sim.keptRanks = (star?.ranks || [0, 0, 0, 0, 0]).slice();
+	sim.rebirth = "burn";
+	sim.rebirthPhase = "pity";
+	sim.rebirthTime = 0;
+	sim.voiceSent = false;
+	if (star) {
+		star.vx = 0;
+		star.vy = 0;
+		star.anchorX = Math.max(8, star.radius);
+	}
+	events.push({ type: "ending", how: "burn" });
+	events.push({ type: "voice", line: "Pity…", how: "note" });
+}
 function gainMass(sim, amount, events) {
 	if (sim.ending || amount <= 0) return;
 	const before = massReadout(sim.mass).name;
@@ -3339,7 +3356,7 @@ function gainMass(sim, amount, events) {
 function shedMass(sim, amount, events) {
 	if (sim.ending || amount <= 0) return;
 	sim.mass = Math.max(0, sim.mass - amount);
-	if (sim.mass <= 0) beginEnding(sim, "burn", events);
+	if (sim.mass <= 0) beginBurnout(sim, events);
 }
 function easeSingularity(sim, amount) {
 	if (sim.ending || amount <= 0) return;
@@ -3416,7 +3433,31 @@ function pullInto(sim, star, dt) {
 		}
 	}
 }
+function playBurnPity(sim, dt, events) {
+	sim.rebirthTime += dt;
+	const star = starOf(sim);
+	if (star) {
+		const from = star.anchorX > 2 ? star.anchorX : star.radius || 24;
+		const t = Math.min(1, sim.rebirthTime / 2.4);
+		star.radius = Math.max(0.6, from * (1 - t));
+		star.flash = 0.55 * (1 - t);
+		star.vx = 0;
+		star.vy = 0;
+	}
+	for (const p of sim.particles) {
+		p.life -= dt * 0.7;
+		p.x += p.vx * dt * 0.12;
+		p.y += p.vy * dt * 0.12;
+	}
+	keepLiving(sim.particles, (p) => p.life > 0);
+	if (sim.rebirthTime < 3.4) return;
+	plantBrownDwarf(sim, events, "Let's try this one.");
+}
 function playRebirth(sim, dt, events) {
+	if (sim.rebirth === "burn" && sim.rebirthPhase === "pity") {
+		playBurnPity(sim, dt, events);
+		return;
+	}
 	const star = starOf(sim);
 	if (!star) {
 		sim.rebirthPhase = "plant";
@@ -3466,12 +3507,13 @@ function playRebirth(sim, dt, events) {
 	}
 	keepLiving(sim.particles, (p) => p.life > 0);
 }
-function plantBrownDwarf(sim, events) {
+function plantBrownDwarf(sim, events, line) {
 	const gold = sim.gold || 0;
 	const gems = sim.gems || 0;
 	const he3 = sim.he3 || 0;
 	const mana = sim.mana || 0;
 	const score = sim.score || 0;
+	const ranks = Array.isArray(sim.keptRanks) ? sim.keptRanks.slice() : null;
 	for (const b of sim.bodies) if (b.kind === "planet" && !b.dead) markLost(sim, b);
 	sim.bodies = [];
 	sim.particles = [];
@@ -3490,6 +3532,9 @@ function plantBrownDwarf(sim, events) {
 	sim.rebirthTime = 0;
 	sim.lineTime = 0;
 	sim.voiceSent = false;
+	sim.keptRanks = null;
+	sim.forged = false;
+	sim.wars = [];
 	sim.camX = 0;
 	sim.camY = 0;
 	sim.zoom = 1;
@@ -3505,7 +3550,7 @@ function plantBrownDwarf(sim, events) {
 	sim.shieldHp = 0;
 	sim.shieldHad = false;
 	sim.shieldWait = 0;
-	sim.integrity = 100;
+	sim.integrity = sim.maxIntegrity || 100;
 	sim.releaseId = -1;
 	sim.releaseKind = null;
 	sim.selectedId = -1;
@@ -3547,12 +3592,13 @@ function plantBrownDwarf(sim, events) {
 	star.maxHp = 100;
 	star.name = "Sol";
 	star.spin = .15;
+	if (ranks) star.ranks = [0, 1, 2, 3, 4].map((i) => Math.max(0, Math.floor(Number(ranks[i]) || 0)));
 	applyMassForm(sim);
 	refreshSky(sim, true);
 	seedBeginning(sim);
 	events.push({
 		type: "voice",
-		line: Math.random() < .5 ? "Let's try this again" : "That was fun. Again!",
+		line: line || (Math.random() < .5 ? "Let's try this again" : "That was fun. Again!"),
 		how: "note"
 	});
 	events.push({ type: "reborn" });

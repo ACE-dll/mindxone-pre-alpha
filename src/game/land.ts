@@ -2629,8 +2629,8 @@ function ensureFolks(land) {
 			folk.max = 490;
 			folk.hp = 490;
 		} else if (spot.camp === "defend") {
-			folk.max = 760;
-			folk.hp = 760;
+			folk.max = 6400;
+			folk.hp = 6400;
 		}
 		if (spot.role === "master") {
 			folk.max = 380;
@@ -2641,7 +2641,10 @@ function ensureFolks(land) {
 			folk.pupil = true;
 		}
 		const saved = folkHp.get(`${land.place}:${spot.id}`);
-		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) folk.hp = Math.min(folk.max || saved, saved);
+		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) {
+			if (spot.camp === "defend" && saved > 0 && saved <= 760) folk.hp = Math.max(1, Math.round(saved * (6400 / 760)));
+			else folk.hp = Math.min(folk.max || saved, saved);
+		}
 		if (folk.camp === "admire") {
 			const key = `${land.place}:${folk.id}`;
 			folk.fruit = fruitLeft.has(key) ? fruitLeft.get(key) : 3;
@@ -4193,20 +4196,9 @@ function tickWarBall(folk, land, dt, cols, rows) {
 	}
 	if (folk.ball <= 0 || folk.bx < -.04 || folk.bx > 1.04 || folk.by < -.04 || folk.by > 1.04) folk.ball = 0;
 }
-function defendMark(folk, cols, rows, land) {
+function defendMark(folk, cols, rows) {
 	let best = null;
-	let dist = 90;
-	if (land && land.firstWar) {
-		for (const other of folks) {
-			if (other.hp <= 0 || other.camp !== "siege") continue;
-			const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
-			if (d < dist) {
-				dist = d;
-				best = other;
-			}
-		}
-		if (best) return { kind: "folk", x: best.x, y: best.y, folk: best, dist };
-	}
+	let dist = 120;
 	for (const other of folks) {
 		if (other.hp <= 0 || other === folk) continue;
 		if (other.camp !== "vant" && other.camp !== "siege") continue;
@@ -4294,11 +4286,17 @@ function castIceBeam(folk, land, cols, rows) {
 	folk.atkCd = 1.25;
 	const span = Math.max(cols, rows);
 	const len = Math.max(5.5, folk.beamLen * span);
+	const guard = folk.camp === "defend";
 	for (const other of folks) {
 		if (other === folk || other.hp <= 0) continue;
+		if (guard && other.camp !== "vant" && other.camp !== "siege") continue;
 		if (!beamFolk(folk, other, cols, rows, len)) continue;
 		pokeFolk(other, land, 16, folk.id);
 		freezeFolk(other, 3);
+	}
+	if (guard) {
+		hear(land, "ice-beam");
+		return;
 	}
 	const dx = (land.x - folk.x) * cols;
 	const dy = (land.y - folk.y) * rows;
@@ -4321,7 +4319,7 @@ function stepWarGod(folk, land, dt, cols, rows) {
 		return;
 	}
 	const invade = folk.camp === "siege";
-	const mark = invade ? invadeMark(folk, land, cols, rows) : defendMark(folk, cols, rows, land);
+	const mark = invade ? invadeMark(folk, land, cols, rows) : defendMark(folk, cols, rows);
 	if (!mark) {
 		patrolGod(folk, land, dt, cols, rows);
 		return;
@@ -4397,9 +4395,8 @@ function stepWarGod(folk, land, dt, cols, rows) {
 		folk.firing = .22;
 		folk.atkCd = .9;
 		hear(land, folk.art === "ki" ? "ki-beam" : folk.art === "fire" ? "flame" : "push");
-		if (mark.folk) pokeFolk(mark.folk, land, invade ? 18 : 16, folk.id);
+		if (mark.folk) pokeFolk(mark.folk, land, invade ? 18 : 22, folk.id);
 		else if (mark.prop) smashProp(land, mark.prop, 18);
-		else nick(land, .06);
 	}
 	if (dist > 1.15) flyGod(folk, land, mark.x, mark.y, dt, cols, rows, folk.art === "ki" ? 3.7 : 3.35);
 	else {
@@ -4907,9 +4904,14 @@ function pokeFolk(folk, land, amount, fromId) {
 	if (folk.pokeId === fromId && (folk.pokeT || 0) > 0) return;
 	folk.pokeId = fromId;
 	folk.pokeT = .45;
+	let hit = amount;
+	if (folk.camp === "defend" && folk.role === "god") {
+		const from = folks.find((one) => one.id === fromId);
+		if (from && (from.camp === "vant" || from.camp === "siege")) hit = Math.max(1, Math.round(amount * 0.1));
+	}
 	const swing = land.swing;
 	land.swing = 4000 + (kinHash(String(fromId)) % 50000);
-	hurtFolk(folk, land, amount);
+	hurtFolk(folk, land, hit);
 	land.swing = swing;
 }
 function fleeOff(folk, dt, cols, rows) {
@@ -5770,12 +5772,7 @@ function stepFolks(land, dt) {
 			continue;
 		}
 		if (folk.camp === "defend") {
-			const provoked = angered.has(`${land.place}:${folk.id}`) || shrineWrath.has(`${land.place}:${land.zone}`);
-			if (provoked) {
-				folk.ai = "fight";
-				folk.pose = "stand";
-				stepGod(folk, land, dt, cols, rows);
-			} else stepWarGod(folk, land, dt, cols, rows);
+			stepWarGod(folk, land, dt, cols, rows);
 			continue;
 		}
 		if (folk.camp === "siege") {
