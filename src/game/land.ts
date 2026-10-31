@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
+import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, mouthCells, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
 import { hasArt, crystalWorld, peopleById, peopleFor } from "./land-peoples";
 import { folkName, vantName } from "./land-names";
 
@@ -2255,12 +2255,13 @@ function enter(land, zone, x, y) {
 function rimOf(zone, c, r) {
 	const { cols, rows } = metrics(zone);
 	if (c < 0 || r < 0 || c >= cols || r >= rows) return "";
+	const depth = mouthCells(zone);
 	const dn = r;
 	const ds = rows - 1 - r;
 	const dw = c;
 	const de = cols - 1 - c;
 	const m = Math.min(dn, ds, dw, de);
-	if (m > 1) return "";
+	if (m > depth) return "";
 	if (dn === m && ds !== m) return "n";
 	if (ds === m && dn !== m) return "s";
 	if (dw === m && de !== m) return "w";
@@ -2274,8 +2275,9 @@ function cellOpen(zone, c, r, door, kit) {
 }
 function insideRim(zone, edge, c, r, door, kit) {
 	const { cols, rows } = metrics(zone);
-	for (let depth = 0; depth <= 4; depth++) {
-		for (let slide = 0; slide <= 4; slide++) {
+	const reach = mouthCells(zone) + 3;
+	for (let depth = 0; depth <= reach; depth++) {
+		for (let slide = 0; slide <= reach; slide++) {
 			const signs = slide === 0 ? [0] : [-1, 1];
 			for (let s = 0; s < signs.length; s++) {
 				const off = slide * signs[s];
@@ -10040,68 +10042,6 @@ function stamp(ctx, img, cx, footY, dw, dh, flash) {
 	ctx.imageSmoothingEnabled = false;
 	ctx.drawImage(img, cx - dw / 2, footY - dh, dw, dh);
 }
-var scenicArch = /* @__PURE__ */ new WeakMap();
-function scenicArchFront(ground) {
-	if (!ground || !(ground.width > 8) || typeof document === "undefined") return null;
-	const hit = scenicArch.get(ground);
-	if (hit) return hit;
-	const w = ground.width;
-	const h = ground.height;
-	const fx0 = 0.355;
-	const fy0 = 0.325;
-	const fx1 = 0.65;
-	const fy1 = 0.452;
-	const x0 = Math.round(w * fx0);
-	const y0 = Math.round(h * fy0);
-	const cw = Math.max(1, Math.round(w * fx1) - x0);
-	const ch = Math.max(1, Math.round(h * fy1) - y0);
-	const cnv = document.createElement("canvas");
-	cnv.width = cw;
-	cnv.height = ch;
-	const g = cnv.getContext("2d", { willReadFrequently: true });
-	if (!g) return null;
-	g.drawImage(ground, x0, y0, cw, ch, 0, 0, cw, ch);
-	const mask = document.createElement("canvas");
-	mask.width = cw;
-	mask.height = ch;
-	const m = mask.getContext("2d");
-	if (!m) return null;
-	const span = 0.5 - 0.325;
-	const Y = (t) => ((0.325 + t * span) - fy0) / (fy1 - fy0) * ch;
-	const X = (t) => t * cw;
-	const outer = [[0.02, 0.15], [0.32, 0.13], [0.42, 0.09], [0.5, 0.055], [0.58, 0.09], [0.68, 0.13], [0.98, 0.15], [0.98, 0.32], [0.93, 0.34], [0.93, 0.7], [0.74, 0.73], [0.26, 0.73], [0.07, 0.7], [0.07, 0.34], [0.02, 0.32]];
-	m.fillStyle = "#fff";
-	m.beginPath();
-	outer.forEach((p, i) => i ? m.lineTo(X(p[0]), Y(p[1])) : m.moveTo(X(p[0]), Y(p[1])));
-	m.closePath();
-	m.fill();
-	m.globalCompositeOperation = "destination-out";
-	const spring = Y(0.41);
-	const rise = spring - Y(0.28);
-	m.beginPath();
-	m.rect(X(0.27), spring, X(0.46), ch - spring);
-	m.fill();
-	m.beginPath();
-	m.ellipse(X(0.5), spring, X(0.23), Math.max(1, rise), 0, Math.PI, 0, true);
-	m.fill();
-	g.globalCompositeOperation = "destination-in";
-	g.drawImage(mask, 0, 0);
-	g.globalCompositeOperation = "source-over";
-	const frame = g.getImageData(0, 0, cw, ch);
-	const px = frame.data;
-	for (let i = 0; i < px.length; i += 4) {
-		if (px[i + 3] < 8) continue;
-		const r = px[i];
-		const gv = px[i + 1];
-		const b = px[i + 2];
-		const lum = (r + gv + b) / 3;
-		if (lum > 218 || (gv > r + 12 && gv > b)) px[i + 3] = 0;
-	}
-	g.putImageData(frame, 0, 0);
-	const pack = { cnv, x: x0, y: y0, foot: fy1 };
-	scenicArch.set(ground, pack);
-	return pack;
-}
 var archGlow = /* @__PURE__ */ new Map();
 function archHalo(img) {
 	const src = img.src || "";
@@ -11058,17 +10998,6 @@ export function renderLand(ctx, w, h, land) {
 				}
 			}
 		});
-	}
-	if (land.zone === "scenic" && ground) {
-		const front = scenicArchFront(ground);
-		if (front) {
-			layers.push({
-				y: front.foot,
-				draw: () => {
-					ctx.drawImage(front.cnv, front.x, front.y);
-				}
-			});
-		}
 	}
 	for (const folk of folks) {
 		const fx = folk.x * aw;
