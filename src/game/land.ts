@@ -6799,17 +6799,25 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.guard = 0;
 			land.rush = Math.min(9, (land.rush || 0) + dt);
 			const flightJuice = (land.energy || 0) > 0.012;
-			const surge = !!energy && flightJuice && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
+			const wantBoom = !!energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
+			const surge = wantBoom && flightJuice;
 			const wasFly = land.gear === "fly";
 			const wasSonic = !!land.sonic;
-			if (surge) {
-				land.burst = true;
+			if (wantBoom) {
+				land.burst = flightJuice;
 				land.rush = Math.max(land.rush, 2);
 				land.gear = "fly";
 				land.flyTime = Math.max(3, (land.flyTime || 0) + dt);
-				const cap = (land.art || "") === "lightning" ? 0.7 : 0.3;
-				if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
-				else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
+				if (flightJuice) {
+					const cap = (land.art || "") === "lightning" ? 0.7 : 0.3;
+					if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
+					else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
+				} else {
+					land.boost = 0;
+					land.powering = false;
+					land.kiWard = false;
+					land.flightGlow = "";
+				}
 			} else {
 				if (!energy || !flightJuice) land.burst = false;
 				if (energy && !flightJuice) {
@@ -6822,7 +6830,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 				if (land.gear === "fly") land.flyTime = (land.flyTime || 0) + dt;
 				else land.flyTime = 0;
 			}
-			if (!wasFly && land.gear === "fly" && !surge) {
+			if (!wasFly && land.gear === "fly" && !wantBoom) {
 				land.boom = .4;
 				hear(land, "sonic-arm");
 			}

@@ -595,18 +595,18 @@ for (let r = 13; r < 28; r++) VISTA[r] = "H".repeat(26);
 
 const BASE = `
 ########################################
-#gggggggggggggggggggggggggggggggggggggg#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggppppgggg##########gggg#
+#ggg########gggggggggggggg#########gggg#
+#ggg#gggggg#gggggppppggggg#ggggggg#gggg#
+#ggg#gggggg#gggggppppggggg#ggggggg#gggg#
+#ggg#gggggg#gggggppppggggg#ggggggg#gggg#
+#ggg#gggggg#gggggppppggggg####g####gggg#
+#ggg####g###gggggppppgggggggggggggggggg#
 #ggggggggggggggggppppgggggggggggggggggg#
-#ggggggggggggggggppppgggggggggggggggggg#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggpppppppppppppppppppppp#
-#gg##########ggggppppgggg##########gggg#
-#gg##########ggggppppgggg##########gggg#
+#gg#########gggggppppgggg##########gggg#
+#gg#ggggggg#gggggppppgggg##########gggg#
+#gg#ggggggg#gggggpppppppppppppppppppppp#
+#gg#ggggggg#gggggppppgggg##########gggg#
+#gg####g####gggggppppgggg##########gggg#
 #ggggggggggggggggppppgggggggggggggggggg#
 #gggggg######pppppppp######gggggggggggg#
 #gggggg######pppppppp######gggggggggggg#
@@ -816,8 +816,8 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
     return [
       { id: "house0", kind: "house", c: 2, r: 1, cw: 4, ch: 4, doorC: 3, doorR: 4, block: "all", hp: 100, tall: 4.3, layer: "sort" },
       { id: "house1", kind: "house", c: 16, r: 3, cw: 4, ch: 4, doorC: 17, doorR: 6, block: "all", hp: 100, tall: 4.3, layer: "sort" },
-      { id: "house2", kind: "house", c: 10, r: 9, cw: 4, ch: 4, doorC: 11, doorR: 12, block: "all", hp: 100, tall: 4.3, layer: "sort" },
-      { id: "house3", kind: "house", c: 15, r: 9, cw: 4, ch: 4, doorC: 16, doorR: 12, block: "all", hp: 100, tall: 4.3, layer: "sort" },
+      { id: "house2", kind: "house", c: 8, r: 10, cw: 3, ch: 4, doorC: 9, doorR: 13, block: "all", hp: 100, tall: 4.3, layer: "sort" },
+      { id: "house3", kind: "house", c: 14, r: 10, cw: 4, ch: 4, doorC: 15, doorR: 13, block: "all", hp: 100, tall: 4.3, layer: "sort" },
       { id: "house4", kind: "house", c: 8, r: 1, cw: 3, ch: 3, doorC: 9, doorR: 3, block: "all", hp: 90, tall: 3.8, layer: "sort" },
       { id: "house5", kind: "house", c: 12, r: 1, cw: 3, ch: 3, doorC: 13, doorR: 3, block: "all", hp: 90, tall: 3.8, layer: "sort" },
       sign("sign-town", 21, 10, "Town"),
@@ -1526,7 +1526,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (onRim("homes", "n", c, r)) return { zone: "bank", c: 7, r: 8, door: 0 };
     if (onRim("homes", "s", c, r)) return { zone: "lane", c: 7, r: 1, door: 1 };
     if (onRim("homes", "e", c, r)) return { zone: "road", c: 1, r: 6, door: 0 };
-    const houses: Array<[number, number, number, number, number, string]> = [[2, 1, 4, 4, 0, "house0"], [16, 3, 4, 4, 1, "house1"], [10, 9, 4, 4, 2, "house2"], [15, 9, 4, 4, 3, "house3"], [8, 1, 3, 3, 4, "house4"], [12, 1, 3, 3, 5, "house5"]];
+    const houses: Array<[number, number, number, number, number, string]> = [[2, 1, 4, 4, 0, "house0"], [16, 3, 4, 4, 1, "house1"], [8, 10, 3, 4, 2, "house2"], [14, 10, 4, 4, 3, "house3"], [8, 1, 3, 3, 4, "house4"], [12, 1, 3, 3, 5, "house5"]];
     for (const [lc, lr, cw, ch, which, need] of houses) {
       const gate = home(lc, lr, cw, ch, which, need);
       if (gate) return gate;
@@ -1617,7 +1617,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       const mouth = southDoor(18, 1, 4, 4, scaleOf("town"));
       return { zone: "town", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door: 2 };
     }
-    const bodies: Array<[number, number, number, number]> = [[2, 1, 4, 4], [16, 3, 4, 4], [10, 9, 4, 4], [15, 9, 4, 4], [8, 1, 3, 3], [12, 1, 3, 3]];
+    const bodies: Array<[number, number, number, number]> = [[2, 1, 4, 4], [16, 3, 4, 4], [8, 10, 3, 4], [14, 10, 4, 4], [8, 1, 3, 3], [12, 1, 3, 3]];
     const body = bodies[door] ?? bodies[0];
     const mouth = southDoor(body[0], body[1], body[2], body[3], scaleOf("homes"));
     return { zone: "homes", c: mouth.doorC, r: mouth.doorR + mouth.doorH, door };
@@ -2391,7 +2391,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
       at("homes", "r2", 10, 8, 2, { chat: ["We were just talking.", "You wear the night even in the day. Bold."] }),
       at("homes", "r3", 12, 8, 1, { scale: 0.72, chat: ["Hi.", "Your cloak is huge.", "I have to be home when it gets dark. The cloak does not."] }),
       at("homes", "r5", 8, 7, 2, { wander: true, chat: ["The pond is only for looking.", "The farm is the road south. The bank is north."] }),
-      at("homes", "r6", 12, 13, 3, { chat: ["I sit by the water in the afternoon.", "If a horse looks at you, look back. It is polite.", ...hey] }),
+      at("homes", "r6", 8, 13, 3, { chat: ["I sit by the water in the afternoon.", "If a horse looks at you, look back. It is polite.", ...hey] }),
       at("homes", "r7", 20, 8, 1, { wander: true, chat: ["Some of us have families. Some of us have a horse and a rider.", "Town is back east."] }),
       ...pets,
     ];
@@ -2497,26 +2497,38 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     ];
   }
   if (zone === "base") {
-    const general = at("base", "general", 16, 15, 0, {
+    const general = at("base", "general", 7, 3, 0, {
       role: "general",
+      wander: false,
       chat: [
         `I am the Major General of ${place || "this world"}.`,
-        "This is the armory. South is the road back to the dojo.",
-        "The soldiers keep the walls. I keep the center.",
+        "This is the command barracks. The door faces the parade ground.",
+        "The ranks stand at attention outside. They do not break until I say.",
       ],
     });
+    const attention = (id: string, c: number, r: number, face = 0) => at("base", id, c, r, face, {
+      wander: false,
+      chat: ["At attention.", "The general is inside the command barracks. North-west hall, door on the south wall.", "We hold the line until dismissed."],
+    });
+    const ranks = [
+      attention("r0", 13, 8), attention("r1", 14, 8), attention("r2", 15, 8),
+      attention("r3", 13, 10), attention("r4", 14, 10), attention("r5", 15, 10),
+      attention("r6", 21, 8), attention("r7", 22, 8), attention("r8", 23, 8),
+      attention("r9", 21, 9), attention("r10", 22, 9), attention("r11", 23, 9),
+      attention("r12", 14, 13), attention("r13", 15, 13),
+      attention("r14", 22, 13), attention("r15", 23, 13),
+      attention("s-door-w", 6, 7), attention("s-door-e", 11, 7),
+    ];
     if (night) {
       return [
         general,
-        at("base", "sentry", 30, 18, 0, { chat: ["The south gate stays open. The general is in the armory.", "South returns to the dojo."] }),
+        attention("sentry-a", 6, 7),
+        attention("sentry-b", 11, 7),
+        attention("sentry-c", 14, 8),
+        attention("sentry-d", 22, 8),
       ];
     }
-    return [
-      general,
-      at("base", "s0", 14, 10, 2, { wander: true, chat: ["Parade ground. The headquarters is the long block south.", "The general is the one who does not wander."] }),
-      at("base", "s1", 26, 10, 1, { gender: "f", wander: true, chat: ["We drill until the light goes. Then we still drill.", "Do not fly the wall. The gate is the honest way."] }),
-      at("base", "s2", 18, 7, 0, { wander: true, chat: ["Barracks on both sides. The avenue is the only straight line.", ...hey] }),
-    ];
+    return [general, ...ranks];
   }
   if (zone === "bridge") {
     return [
@@ -2750,7 +2762,7 @@ export function auditWorld() {
   let tops = 0;
   for (let r = 0; r < pad.rows; r++) for (let c = 0; c < pad.cols; c++) if (pad.grid[r][c] === "T") tops++;
   if (!tops) problems.push("pyramid has no landing");
-  if (tileBlocked("base", 16, 15, open)) problems.push("general blocked");
-  if (!bfs("base", { c: 19, r: 20 }, open).has("16,15")) problems.push("general unreachable");
+  if (tileBlocked("base", 7, 3, open)) problems.push("general blocked");
+  if (!bfs("base", { c: 19, r: 20 }, open).has("7,3")) problems.push("general unreachable");
   return problems;
 }
