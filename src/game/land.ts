@@ -6871,7 +6871,9 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.powering = true;
 			land.powerHeld = (land.powerHeld || 0) + dt;
 			const before = land.energy || 0;
-			land.energy = Math.min(1, before + dt / 10);
+			const t0 = land.powerHeld - dt;
+			const gain = dt * (1 / 17.5 + (3 / 122.5) * (t0 + land.powerHeld) * 0.5);
+			land.energy = Math.min(1, before + gain);
 			if (before < 1 && land.energy >= 1) land.energyFilled = true;
 			land.powerStill = Math.hypot(ax, ay) <= .16;
 		} else land.powerStill = false;
