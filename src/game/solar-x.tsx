@@ -1287,7 +1287,7 @@ export function SolarXGame() {
         showHint(text);
       } else if (e.type === "quiet") {
         audio?.play("capture");
-        const text = "That star went quiet. A quiet star can still be a threat.";
+        const text = "That star went quiet. Catch it. Seven worlds already in orbit will not turn it away.";
         showHint(text);
       } else if (e.type === "ending") {
         audio?.play(e.how === "burn" ? "burn" : "hole");
@@ -5820,7 +5820,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
           </GuideBlock>
           <GuideBlock title="Land controls">
             <p>The same Move stick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier. Let the stick go and he stops. Over water, standing still hovers. Walking does not cross water. Flight does.</p>
-            <p>Energy is the center button, the Q key. Tap it while he is already moving and he hits supersonic speed at once, even if the Energy bar is empty. Hold it while he is flying and the equipped art pours off him. He also climbs faster: thirty percent past supersonic, or seventy percent if Lightning is equipped. That flight spends the Energy bar quickly. When the bar is empty, the boost and the aura stop. The tap still breaks the barrier. Ordinary flight still works. Fill the bar again by holding Energy while he is standing still. It fills in about ten seconds.</p>
+            <p>Energy is the center button, the Q key. Tap it while he is already moving and he hits supersonic speed at once, even if the Energy bar is empty. Hold it while he is flying and the equipped art pours off him. He also climbs faster: thirty percent past supersonic, or seventy percent if Lightning is equipped. That flight spends the Energy bar more slowly. When the bar is empty, the boost and the aura stop. The tap still breaks the barrier. Ordinary flight still works. Fill the bar again by holding Energy while he is standing still. It fills in about ten seconds.</p>
             <p>A short tap of Energy, while he is not already dashing, opens the art wheel and time stops. Push the stick toward a slot, or press 1 through 5. 1 is Push, 2 is Ki, 3 is Fire, 4 is Ice, 5 is Lightning. Empty slots stay blank until the art is earned. The mark on the button is the art you have now.</p>
             <p>Melee is the upper round button, the E key. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing.</p>
             <p>Energy Attack is the large round button, F or Space. A tap fires the equipped art. Hold it and a gold circle fills on the button. Let go to release the charged attack. Hold Lightning and, after one second of rising, the bolts keep coming until you let go or the Energy bar is empty.</p>
@@ -5858,7 +5858,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Select Thanastra and it fires at enemy worlds. Absorb it and the star eats a planet’s worth of gold and helium-3. While it is still under construction, mining pays half.</p>
           </GuideBlock>
           <GuideBlock title="Enemies">
-            <p>Foreign stars arrive with their own worlds and ships. Raiders and armadas hunt what you hold. Scouts report them before they close. Your ships fight back. Worlds at war send fleets at each other.</p>
+            <p>Foreign stars arrive with their own worlds and ships. Raiders and armadas hunt what you hold. Scouts report them before they close. Your ships fight back. Worlds at war send fleets at each other. When every ship of a foreign star is gone, that star goes quiet. Catch it. Seven worlds already in orbit will not turn it away.</p>
             <p>A shield bar means a visitor is protected. Super enemies and black-hole warships are announced on the left.</p>
           </GuideBlock>
           <GuideBlock title="The Accursed One">
@@ -5867,7 +5867,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted. They return to you.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>Hold a direction and he flies. After three seconds he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once, even with an empty Energy bar. Hold Energy while flying and he climbs further, thirty percent past supersonic, or seventy percent with Lightning. That hold spends the Energy bar quickly. When it is empty, the extra speed and the aura stop, and ordinary flight remains. The tap still breaks the barrier. Let go and he settles back even sooner. While the bar still has charge, the equipped art pours off him. Push hurts and throws back whatever is in his path, and shows no extra light. Fire burns the living nearby. Ice freezes them. Ki wraps him in a white field so blows do not land. Lightning electrocutes anyone close. He stops against people. At supersonic speed he knocks them back.</p>
+            <p>Hold a direction and he flies. After three seconds he breaks the sound barrier, half again as fast, with a shock cone that fades after a few seconds and a long white trail. Tap Energy while he is moving and he hits that speed at once, even with an empty Energy bar. Hold Energy while flying and he climbs further, thirty percent past supersonic, or seventy percent with Lightning. That hold spends the Energy bar more slowly. When it is empty, the extra speed and the aura stop, and ordinary flight remains. The tap still breaks the barrier. Let go and he settles back even sooner. While the bar still has charge, the equipped art pours off him. Push hurts and throws back whatever is in his path, and shows no extra light. Fire burns the living nearby. Ice freezes them. Ki wraps him in a white field so blows do not land. Lightning electrocutes anyone close. He stops against people. At supersonic speed he knocks them back.</p>
             <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet.</p>
             <p>Tap a person to learn their name and mark them. Earth and Nibiru use human names. Every other world has its own people.</p>
             <p>Towns, homes, farms, sanctuaries, military bases, space stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Collide with walls, desks, and hulls.</p>

@@ -7003,7 +7003,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			if (Math.abs(ax) > .12) land.side = ax < 0 ? -1 : 1;
 			door(land);
 			if (surge && land.gear === "fly" && land.pose !== "hover") {
-				spendEnergy(land, dt * 0.85);
+				spendEnergy(land, dt * 0.34);
 				if ((land.energy || 0) <= 0.012) {
 					land.energy = 0;
 					land.powering = false;

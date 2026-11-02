@@ -44,6 +44,7 @@ export type Body = {
   arkTold?: boolean;
   arkSeen?: boolean;
   arkFled?: boolean;
+  prize?: boolean;
   weather?: string;
   folkEra?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
@@ -2368,6 +2369,9 @@ function canQuiet(sim) {
 	const c = orbitCensus(sim);
 	return c.quiet < QUIET_ORBITS && c.total < ORBIT_CAP;
 }
+function starSeatOpen(sim, sun) {
+	return !!(sun && sun.prize) || canQuiet(sim);
+}
 export function worldQuote(moon = false) {
 	const scale = moon ? 1.2 : 1;
 	return {
@@ -2975,6 +2979,19 @@ function rivalWorlds(sim, rivalId) {
 	for (const b of sim.bodies) if (!b.dead && b.kind === "planet" && b.parent === rivalId) n++;
 	return n;
 }
+function rivalFleet(sim, rivalId) {
+	let n = 0;
+	for (const s of sim.bodies) {
+		if (s.dead || s.kind !== "ship" || s.team !== 1) continue;
+		if (s.parent === rivalId) {
+			n++;
+			continue;
+		}
+		const home = sim.bodies.find((p) => p.id === s.parent && !p.dead && p.kind === "planet");
+		if (home && home.parent === rivalId) n++;
+	}
+	return n;
+}
 function pacifyRival(sim, rival, events) {
 	if (rival.dead || rival.kind !== "rival") return;
 	rival.kind = "sun";
@@ -2983,6 +3000,7 @@ function pacifyRival(sim, rival, events) {
 	rival.locked = false;
 	rival.bound = false;
 	rival.traitor = false;
+	rival.prize = true;
 	if (rival.look !== 9) rival.look = 13;
 	rival.hp = Math.max(80, rival.hp);
 	rival.maxHp = Math.max(rival.maxHp, rival.hp);
@@ -2992,6 +3010,20 @@ function pacifyRival(sim, rival, events) {
 		type: "quiet",
 		name: rival.name
 	});
+}
+function yieldRival(sim, rival, events) {
+	if (!rival || rival.dead || rival.kind !== "rival") return;
+	if (rivalFleet(sim, rival.id) > 0) return;
+	for (const p of sim.bodies) {
+		if (p.dead || p.parent !== rival.id) continue;
+		if (p.kind !== "planet") continue;
+		p.parent = -1;
+		p.locked = false;
+		p.bound = false;
+		p.shipsOn = false;
+		p.captureLock = 1.2;
+	}
+	pacifyRival(sim, rival, events);
 }
 function settleInvasion(sim, rival, events) {
 	const wars = sim.wars || [];
@@ -4408,7 +4440,7 @@ function handleCollision(sim, a, b, events) {
 			}
 			return;
 		}
-		if (victim.look === 12 && victim.kind === "ship") {
+		if (victim.look === 12 && victim.kind === "ship" && victim.team === 0 && !victim.traitor) {
 			victim.hp -= 2;
 			victim.flash = .08;
 			kill(bolt);
@@ -4418,9 +4450,13 @@ function handleCollision(sim, a, b, events) {
 			}
 			return;
 		}
-		if (victim.kind === "ship" && victim.look === 17) {
+		if (victim.kind === "ship" && victim.look === 17 && victim.team === 0 && !victim.traitor) {
 			kill(bolt);
 			return;
+		}
+		if (victim.kind === "ship" && victim.look === 17 && victim.hp > 900) {
+			victim.maxHp = 640;
+			victim.hp = 640;
 		}
 		if (victim.kind === "siege" && victim.team === 0 && bolt.team === 1) {
 			victim.hp -= bolt.mark >= 3 ? 36 : bolt.mark >= 2 ? 22 : 12;
@@ -4455,6 +4491,16 @@ function handleCollision(sim, a, b, events) {
 			victim.flash = .16;
 			victim.lifeStun = Math.max(victim.lifeStun, .35);
 			kill(bolt);
+			if (victim.hp <= 0) shatterPlanet(sim, victim, events);
+			return;
+		}
+		if (victim.kind === "planet" && victim.traitor && bolt.team === 0) {
+			victim.hp -= (bolt.mark >= 4 ? 48 : bolt.mark >= 2 ? 28 : 14) * punchOf(sim, bolt);
+			victim.life = Math.max(0, victim.life - .2);
+			victim.lifeStun = Math.max(victim.lifeStun, .45);
+			victim.flash = .22;
+			kill(bolt);
+			burst(sim, victim.x, victim.y, "#e85d4c", 6, 40);
 			if (victim.hp <= 0) shatterPlanet(sim, victim, events);
 			return;
 		}
@@ -4658,7 +4704,7 @@ function updateBound(sim, events) {
 		if (b.kind === "planet") b.bound = r < (was ? influence * 1.5 : influence * 1.28);
 		else if (b.kind === "sun") {
 			const reach = was ? influence * 1.45 : influence * 1.2;
-			b.bound = canQuiet(sim) && r < reach;
+			b.bound = starSeatOpen(sim, b) && r < reach;
 		} else {
 			const reach = was ? influence * 1.12 : influence;
 			const scoop = rel < (b.comet ? 210 : 360);
@@ -4687,7 +4733,7 @@ function updateBound(sim, events) {
 				sim.score += 120;
 				remember(sim, b.id);
 			} else if (b.kind === "sun") {
-				if (!canQuiet(sim)) {
+				if (!starSeatOpen(sim, b)) {
 					b.bound = false;
 					b.locked = false;
 					b.captureLock = .45;
@@ -5153,7 +5199,8 @@ function scoutTarget(sim, scout) {
 			if (b.kind === "planet") {
 				if (!(barrenName(b) ? suns : lanes) || b.team !== 0) continue;
 			} else if (b.kind === "sun") {
-				if (!suns || b.look === 11) continue;
+				if (b.look === 11) continue;
+				if (!suns && !b.prize) continue;
 			} else continue;
 			const have = haulCount(sim, b.id);
 			if (have >= haulNeed(b.kind)) continue;
@@ -5207,7 +5254,7 @@ function settleScoutWorld(sim, body, events) {
 		body.banner = 5;
 		sim.score += 120;
 	} else if (body.kind === "sun") {
-		if (!canQuiet(sim) || body.look === 11) return false;
+		if (body.look === 11 || !starSeatOpen(sim, body)) return false;
 		seatStar(sim, body);
 		sim.score += 500;
 	} else return false;
@@ -6153,11 +6200,15 @@ function beamHits(from, o) {
 	return false;
 }
 function fieldSoak(b, dmg) {
-	if (b && b.kind === "ship" && b.look === 16 && b.hp > b.maxHp * .4) return dmg * .35;
+	if (b && b.kind === "ship" && b.look === 16 && b.hp > b.maxHp * .4) return dmg * .62;
 	return dmg;
 }
 function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) {
-	if (hit && hit.kind === "ship" && hit.look === 17) return;
+	if (hit && hit.kind === "ship" && hit.look === 17 && hit.team === 0 && !hit.traitor) return;
+	if (hit && hit.kind === "ship" && hit.look === 17 && hit.hp > 900) {
+		hit.maxHp = 640;
+		hit.hp = 640;
+	}
 	hit.flash = .45;
 	events?.push({ type: "zap" });
 	const mul = (from && from.look === 12 ? 8 : 1) * (god ? 10 : 1) * punchOf(sim, from) / guardOf(sim, hit);
@@ -6166,7 +6217,7 @@ function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) 
 		return;
 	}
 	if (hit.kind === "planet") {
-		if (hit.team === 0 && (hit.life >= 5 || empathyField(sim) || wardBlocks(sim, hit) || invasionHitsEarth(sim, hit, from))) {
+		if (hit.team === 0 && !hit.traitor && (hit.life >= 5 || empathyField(sim) || wardBlocks(sim, hit) || invasionHitsEarth(sim, hit, from))) {
 			hit.flash = .16;
 			return;
 		}
@@ -6191,11 +6242,11 @@ function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) 
 		return;
 	}
 	if (hit.kind === "rival") {
-		if (from && from.look === 12) {
-			hit.hp -= 70;
-			hit.flash = .4;
-			if (hit.hp <= 0) destroyRival(sim, hit, events);
-		}
+		const bite = from && from.look === 12 ? 90 : (apex ? 84 : 40) * mul;
+		hit.hp -= bite;
+		hit.flash = .4;
+		burst(sim, hit.x, hit.y, "#ffb089", 8, 55);
+		if (hit.hp <= 0) destroyRival(sim, hit, events);
 		return;
 	}
 	if (hit.kind === "siege" && hit.team === 0) {
@@ -6214,7 +6265,7 @@ function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) 
 		kill(hit);
 		return;
 	}
-	if (hit.look === 12 && hit.kind === "ship") {
+	if (hit.look === 12 && hit.kind === "ship" && hit.team === 0 && !hit.traitor) {
 		hit.hp -= apex ? 36 : 5;
 		hit.flash = .2;
 		if (hit.hp <= 0) {
@@ -6510,14 +6561,14 @@ function growLife(sim, dt, events) {
 		if (b.dead) continue;
 		if (b.life < 1) b.mark = 0;
 		if (b.life >= 1) {
-			const want = escortWant(b.life);
+			const want = b.traitor ? 0 : escortWant(b.life);
 			let have = 0;
 			for (const s of sim.bodies) {
 				if (s.dead || s.kind !== "ship" || s.parent !== b.id) continue;
 				if (s.look === 8 || s.look === 12 || s.look === 17 || s.look === 18) continue;
 				have++;
 			}
-			if (!b.shipsOn) {
+			if (!b.shipsOn && !b.traitor) {
 				b.shipsOn = true;
 				sim.score += 500;
 				events.push({
@@ -8533,7 +8584,11 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	nibiruRaid(sim, dt, events);
 	const starNow = starOf(sim);
 	for (const b of sim.bodies) {
-		if (b.dead || b.kind !== "planet" || b.team !== 1) continue;
+		if (b.dead || b.kind !== "rival") continue;
+		yieldRival(sim, b, events);
+	}
+	for (const b of sim.bodies) {
+		if (b.dead || b.kind !== "planet" || b.team !== 1 || b.shipsOn === false) continue;
 		let escorts = 0;
 		let scouts = 0;
 		for (const s of sim.bodies) {
