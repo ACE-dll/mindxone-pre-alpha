@@ -134,6 +134,7 @@ export type Sim = {
   gems: number;
   he3: number;
   mana: number;
+  one?: number[];
   consumed: number;
   swallows: number;
   ores?: number;
@@ -1266,6 +1267,7 @@ export function createSim(): Sim {
 		gems: 0,
 		he3: 0,
 		mana: 0,
+		one: [0, 0, 0, 0, 0, 0],
 		consumed: 0,
 		swallows: 0,
 		peak: 42,
@@ -5613,6 +5615,26 @@ export function mintMana(sim, gold) {
 	sim.gold -= spend;
 	sim.mana = (sim.mana || 0) + spend / 10;
 	return spend / 10;
+}
+export const ONE_UPS = ["Flight Speed", "Energy", "Charge Speed", "Defense", "Melee", "Health"];
+export function oneRanksOf(sim) {
+	const raw = sim && sim.one;
+	return [0, 1, 2, 3, 4, 5].map((i) => Math.max(0, Math.min(3, Math.floor(Number(raw && raw[i]) || 0))));
+}
+export function oneManaCost(rank) {
+	const n = Math.max(0, Math.min(2, Math.floor(Number(rank) || 0)));
+	return 10 * Math.pow(1.5, n);
+}
+export function buyOne(sim, index) {
+	if (!sim || index < 0 || index > 5) return false;
+	if (!Array.isArray(sim.one) || sim.one.length < 6) sim.one = [0, 0, 0, 0, 0, 0];
+	const rank = Math.max(0, Math.min(3, Math.floor(Number(sim.one[index]) || 0)));
+	if (rank >= 3) return false;
+	const cost = oneManaCost(rank);
+	if ((sim.mana || 0) + 1e-6 < cost) return false;
+	sim.mana -= cost;
+	sim.one[index] = rank + 1;
+	return true;
 }
 export function fillConsciousness(sim, id) {
 	const b = sim.bodies.find((p) => p.id === id && !p.dead && p.kind === "planet" && p.team === 0);

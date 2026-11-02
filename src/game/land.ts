@@ -156,7 +156,8 @@ export function freshLand() {
 		arkFlash: 0,
 		arkHitX: 0,
 		arkHitY: 0,
-		tapLine: null as null | { id: string; say: string; t: number }
+		tapLine: null as null | { id: string; say: string; t: number },
+		one: [0, 0, 0, 0, 0, 0]
 	};
 }
 var walk = [];
@@ -623,6 +624,7 @@ export const DROP_HIT = 1.075;
 export const DROP_END = 3.575;
 export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false) {
 	armLandArt();
+	const keptOne = land && Array.isArray(land.one) ? land.one.slice() : [0, 0, 0, 0, 0, 0];
 	const next = freshLand();
 	next.on = true;
 	next.dropping = true;
@@ -646,6 +648,7 @@ export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false)
 	weatherCache.clear();
 	thawSheets.clear();
 	Object.assign(land, next);
+	land.one = keptOne;
 	for (const [key, pods] of podSeen) {
 		if (!String(key).startsWith(`${next.place}|`)) continue;
 		for (const pod of pods) {
@@ -1152,6 +1155,7 @@ export function endLandClip() {
 }
 export function resumeLand(land, snap) {
 	armLandArt();
+	const keptOne = land && Array.isArray(land.one) ? land.one.slice() : [0, 0, 0, 0, 0, 0];
 	const next = freshLand();
 	next.on = true;
 	next.dropping = false;
@@ -1173,6 +1177,7 @@ export function resumeLand(land, snap) {
 	if (snap && Array.isArray(snap.arts) && snap.arts.length) next.arts = snap.arts.slice();
 	if (snap && Number.isFinite(Number(snap.sanctMed))) next.sanctMed = Math.max(0, Number(snap.sanctMed));
 	Object.assign(land, next);
+	land.one = keptOne;
 	if (snap && snap.firstWorld) firstWorld = String(snap.firstWorld).trim();
 	else if (!firstWorld && next.place) firstWorld = next.place;
 	land.firstWorld = firstWorld;
@@ -2198,7 +2203,7 @@ function stepFlightAura(land, dt) {
 		return;
 	}
 	const { cols, rows } = metrics(land.zone);
-	const rank = energyRank(land.energy || 0);
+	const rank = artRank(land);
 	if (art === "push") {
 		const prev = land.pushTap;
 		land.pushTap = true;
@@ -2845,6 +2850,15 @@ function energyRank(amount) {
 	if (e >= 2 / 3) return { dmg: 2, range: 2 };
 	return { dmg: 1, range: 1 };
 }
+function oneMul(land, index) {
+	const bag = land && land.one;
+	const n = Math.max(0, Math.min(3, Math.floor(Number(bag && bag[index]) || 0)));
+	return Math.pow(1.5, n);
+}
+function artRank(land) {
+	const rank = energyRank(land && land.energy);
+	return { dmg: rank.dmg * oneMul(land, 1), range: rank.range };
+}
 function dmg() {
 	return 8 + Math.floor(Math.random() * 7);
 }
@@ -3466,7 +3480,7 @@ function propHitBox(kit, p) {
 }
 function nick(land, amount) {
 	if (land && land.kiWard) return;
-	const taken = Math.max(0, amount) * 0.64;
+	const taken = Math.max(0, amount) * 0.64 / (oneMul(land, 3) * oneMul(land, 5));
 	land.hp = Math.max(0, land.hp - taken);
 	land.ouch = Math.max(1, Math.round(taken * 100));
 	land.ouchT = .36;
@@ -6125,7 +6139,7 @@ function spendEnergy(land, amount) {
 }
 function castLightning(land, charged, power) {
 	const { cols } = metrics(land.zone);
-	const rank = energyRank(land.energy);
+	const rank = artRank(land);
 	const tiles = (charged ? 11 : 8) + (rank.range - 1) * 3;
 	land.fireBeam = false;
 	land.iceBeam = false;
@@ -6153,11 +6167,11 @@ function stepBoltAura(land, dt) {
 		if (!folk || folk.hp <= 0) continue;
 		const dist = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
 		if (dist > 3) continue;
-		hurtFolk(folk, land, 8);
+		hurtFolk(folk, land, Math.max(1, Math.round(8 * oneMul(land, 1))));
 	}
 }
 function beginBoltFlurry(land, holding) {
-	const rank = energyRank(land.energy);
+	const rank = artRank(land);
 	const { cols } = metrics(land.zone);
 	land.boltArmed = false;
 	land.boltWind = 0;
@@ -6184,7 +6198,7 @@ function flightKick(land) {
 	const ay = land.ay || 0;
 	const sp = Math.hypot(ax, ay);
 	if (sp < 0.16) return null;
-	const pace = land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1;
+	const pace = (land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1) * oneMul(land, 0);
 	const { cols, rows } = metrics(land.zone);
 	const speed = pace * Math.min(1, sp);
 	return { vx: ax * pace / cols, vy: -ay * pace / rows, mul: 1 + speed / 12 };
@@ -6276,7 +6290,7 @@ function stepShock(land, dt) {
 	const { cols, rows } = metrics(land.zone);
 	const push = (land.art || "push") === "push";
 	const art = land.art || "push";
-	const amount = art === "fire" ? 22 : push ? 18 : 64;
+	const amount = (art === "fire" ? 22 : push ? 18 : 64) * oneMul(land, 1);
 	const hitId = land.swing;
 	for (const folk of folks) {
 		if (folk.hp <= 0 || folk.shockHit === hitId) continue;
@@ -6311,7 +6325,7 @@ function startPunch(land) {
 	land.jabDur = 0.22;
 	land.jab = 0.22;
 	land.guard = 0;
-	land.hitDmg = 9 + Math.floor(Math.random() * 6);
+	land.hitDmg = Math.max(1, Math.round((9 + Math.floor(Math.random() * 6)) * oneMul(land, 4)));
 	land.swing += 1;
 }
 function startKick(land) {
@@ -6320,7 +6334,7 @@ function startKick(land) {
 	land.jabDur = 0.32;
 	land.jab = 0.32;
 	land.guard = 0;
-	land.hitDmg = 16 + Math.floor(Math.random() * 7);
+	land.hitDmg = Math.max(1, Math.round((16 + Math.floor(Math.random() * 7)) * oneMul(land, 4)));
 	land.swing += 1;
 }
 function stepLunge(land, dt) {
@@ -6349,7 +6363,7 @@ function tapArt(land) {
 	land.charging = false;
 	archiveBall(land);
 	const art = land.art || "push";
-	const rank = energyRank(land.energy);
+	const rank = artRank(land);
 	if (art === "push") {
 		land.fireBeam = false;
 		land.iceBeam = false;
@@ -6735,7 +6749,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.charging = false;
 		land.strike = false;
 		const art = land.art || "push";
-		const rank = energyRank(land.energy);
+		const rank = artRank(land);
 		const charged = held >= .32;
 		const power = Math.max(0, Math.min(1, (held - .32) / 1.05));
 		archiveBall(land);
@@ -6821,7 +6835,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	} else if (land.strike && !land.powering && land.stance <= 0 && land.jab <= 0) {
 		land.strike = false;
 		const art = land.art || "push";
-		const rank = energyRank(land.energy);
+		const rank = artRank(land);
 		archiveBall(land);
 		if (art === "push") {
 			land.fireBeam = false;
@@ -6872,7 +6886,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.powerHeld = (land.powerHeld || 0) + dt;
 			const before = land.energy || 0;
 			const t0 = land.powerHeld - dt;
-			const gain = dt * (1 / 17.5 + (3 / 122.5) * (t0 + land.powerHeld) * 0.5);
+			const gain = dt * (1 / 17.5 + (3 / 122.5) * (t0 + land.powerHeld) * 0.5) * oneMul(land, 2);
 			land.energy = Math.min(1, before + gain);
 			if (before < 1 && land.energy >= 1) land.energyFilled = true;
 			land.powerStill = Math.hypot(ax, ay) <= .16;
@@ -6976,7 +6990,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			else land.cone = 0;
 			land.pose = land.gear;
 			const flying = land.gear === "fly" || land.skim;
-			const pace = land.gear === "fly" ? land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1 : 2.5;
+			const pace = land.gear === "fly" ? (land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1) * oneMul(land, 0) : 2.5;
 			const room = (x, y) => openWalk(land, x, y, flying) && (land.sonic || !folkNear(land, x, y));
 			const nx = land.x + ax * pace * dt / cols;
 			const ny = land.y - ay * pace * dt / rows;

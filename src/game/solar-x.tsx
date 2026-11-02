@@ -26,6 +26,10 @@ import {
   worldQuote,
   mintMana,
   fillConsciousness,
+  buyOne,
+  oneRanksOf,
+  oneManaCost,
+  ONE_UPS,
   flourishBody,
   shiftProminence,
   starManaCost,
@@ -479,6 +483,8 @@ export function SolarXGame() {
   };
   const [press, setPress] = useState({ absorb: 0, release: 0, flare: 0 });
   const [evolveOpen, setEvolveOpen] = useState(false);
+  const [oneOpen, setOneOpen] = useState(false);
+  const [oneTick, setOneTick] = useState(0);
   const [mintOpen, setMintOpen] = useState(false);
   const [mintBloom, setMintBloom] = useState(false);
   const [forgeOpen, setForgeOpen] = useState(false);
@@ -560,7 +566,7 @@ export function SolarXGame() {
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
-  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || mintOpen || tradeOpen || logOpen || mixOpen || account !== null;
+  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || logOpen || mixOpen || account !== null;
   const healRef = useRef<() => void>(() => {});
   const metaSnapRef = useRef(false);
   const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
@@ -936,6 +942,7 @@ export function SolarXGame() {
     setLanded(false);
     setLandName("");
     setLeaveAsk(false);
+    setOneOpen(false);
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
@@ -1027,6 +1034,7 @@ export function SolarXGame() {
     if (body.life >= 4) body.accursed = false;
     const cursedNow = !!(body.accursed && body.life < 4);
     beginLand(landRef.current, Math.abs(body.id), body.name || "", Math.floor(body.life), cursedNow);
+    applyOne(sim);
     let moons = 0;
     for (const b of sim.bodies) if (!b.dead && b.kind === "asteroid" && b.parent === body.id) moons += 1;
     landRef.current.moons = moons;
@@ -1049,6 +1057,7 @@ export function SolarXGame() {
     setLandName(body.name || "Planet");
     setLanded(true);
     setManageOpen(false);
+    setOneOpen(false);
     showHint(`Landed on ${body.name || "a world"}.`);
     if (modeRef.current !== "play") setModeBoth("play");
     if (cursedNow) showHint("This world names you The Accursed One. They attack on sight, and the seat will not open before four stars.");
@@ -1339,6 +1348,11 @@ export function SolarXGame() {
   }
 
   const evolveHeld = useRef(false);
+  function applyOne(sim: Sim | null) {
+    const ranks = oneRanksOf(sim);
+    if (sim) sim.one = ranks;
+    landRef.current.one = ranks.slice();
+  }
   function openEvolve(id: number) {
     setEvolveId(id);
     evolveHeld.current = modeRef.current === "play";
@@ -1464,6 +1478,7 @@ export function SolarXGame() {
     audio.setMuted(muted);
     if (!silent) audio.beginPlayScore();
     simRef.current = freshSim();
+    applyOne(simRef.current);
     resetArkWatch();
     accRef.current = 0;
     landRef.current.art = "push";
@@ -1546,6 +1561,7 @@ export function SolarXGame() {
     setLanded(false);
     setLandName("");
     setLeaveAsk(false);
+    setOneOpen(false);
     setMedAsk(null);
     setMedHide(false);
     setMedShade(0);
@@ -2728,8 +2744,9 @@ export function SolarXGame() {
         if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
         if (guideOpen) { setGuideOpen(false); return true; }
         if (logOpen) { closeLog(); return true; }
-        if (manageOpen) { setManageOpen(false); return true; }
+        if (oneOpen) { setOneOpen(false); return true; }
         if (evolveOpen) { closeEvolve(); return true; }
+        if (manageOpen) { setManageOpen(false); return true; }
         if (forgeOpen) { setForgeOpen(false); return true; }
         if (affinityOpen) { setAffinityOpen(false); return true; }
         if (mintOpen) { closeMint(); return true; }
@@ -2812,6 +2829,24 @@ export function SolarXGame() {
           return true;
         }
       }
+      if (manageOpen && !evolveOpen && e.code === "KeyU") {
+        const sim = simRef.current;
+        const ids = [sim?.selectedId, selectedId, dioramaRef.current.frameId];
+        let planetId = -1;
+        let starId = -1;
+        if (sim) {
+          for (const id of ids) {
+            if (typeof id !== "number" || id < 0) continue;
+            const body = sim.bodies.find((b) => b.id === id && !b.dead);
+            if (!body) continue;
+            if (planetId < 0 && body.kind === "planet" && body.team === 0) planetId = body.id;
+            if (starId < 0 && body.kind === "star") starId = body.id;
+          }
+        }
+        const evolveIdNow = planetId >= 0 ? planetId : starId;
+        if (evolveIdNow >= 0) openEvolve(evolveIdNow);
+        return true;
+      }
       if (uiLock.current) return false;
       if (wheelOpen && landed) {
         if (e.code === "Digit1") { pickArt(0); return true; }
@@ -2879,6 +2914,7 @@ export function SolarXGame() {
           return true;
         }
         if (e.code === "KeyA" && onLand) { setAffinityOpen(true); return true; }
+        if (e.code === "KeyO" && onLand) { setOneOpen(true); return true; }
         if (e.code === "KeyC" && !onLand) { setForgeOpen(true); return true; }
       }
       return false;
@@ -3343,7 +3379,10 @@ export function SolarXGame() {
                   aria-label={mode === "paused" ? "Resume" : "Pause"}
                   onClick={() => {
                     if (flareAsk) return;
-                    if (mode === "paused") setAffinityOpen(false);
+                    if (mode === "paused") {
+                      setAffinityOpen(false);
+                      setOneOpen(false);
+                    }
                     setModeBoth(mode === "paused" ? "play" : "paused");
                   }}
                 >
@@ -4042,7 +4081,7 @@ export function SolarXGame() {
 
       {mode === "paused" && !flareAsk && !landed ? <PauseOne side={phoneSide} /> : null}
 
-      {mode === "paused" && !flareAsk && (
+      {mode === "paused" && !flareAsk && !oneOpen && (
         <div className={
           "safe-pad pointer-events-auto absolute z-20 overflow-x-hidden overflow-y-auto bg-black/70 px-4 py-3 " +
           (phoneSide
@@ -4053,38 +4092,31 @@ export function SolarXGame() {
             const sim = simRef.current;
             const body = sim?.bodies.find((b) => b.id === selectedId && !b.dead);
             const living = body && body.kind === "planet" && body.team === 0 && Math.floor(body.life) >= 1;
-            const canEvolve = Boolean(body && (body.kind === "star" || (body.kind === "planet" && body.team === 0)));
             return (
               <>
-                {living || canEvolve ? (
+                {landed ? (
+                  <button
+                    type="button"
+                    className="relative mb-3 w-full rounded-full bg-cover bg-center py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    onClick={() => setOneOpen(true)}
+                  >
+                    The One
+                    <KeyHint k="O" />
+                  </button>
+                ) : null}
+                {living ? (
                   <div className="mb-3 flex items-center gap-2">
-                    {living ? (
-                      <p className="min-w-0 truncate text-[10px] uppercase tracking-[0.22em] text-white">{body.name}</p>
-                    ) : null}
-                    {living ? (
-                      <button
-                        type="button"
-                        className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
-                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                        onClick={() => setAffinityOpen(true)}
-                      >
-                        Affinity
-                        <KeyHint k="A" />
-                      </button>
-                    ) : null}
-                    {canEvolve ? (
-                      <button
-                        type="button"
-                        className="relative ml-auto shrink-0 rounded-full bg-cover bg-center px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-[#e8c56a]"
-                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                        onClick={() => {
-                          if (body) openEvolve(body.id);
-                        }}
-                      >
-                        Evolve
-                        <KeyHint k="U" />
-                      </button>
-                    ) : null}
+                    <p className="min-w-0 truncate text-[10px] uppercase tracking-[0.22em] text-white">{body.name}</p>
+                    <button
+                      type="button"
+                      className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => setAffinityOpen(true)}
+                    >
+                      Affinity
+                      <KeyHint k="A" />
+                    </button>
                   </div>
                 ) : null}
                 {sim && body && body.kind === "planet" ? <PlanetMind sim={sim} body={body} /> : null}
@@ -4172,23 +4204,24 @@ export function SolarXGame() {
               const canLand = (b: { life: number; accursed?: boolean; kind?: string; team?: number; dead?: boolean } | null) => !!b && b.kind === "planet" && b.team === 0 && !b.dead && (b.life >= 1 || !!b.accursed);
               const ids = [sim?.selectedId, selectedId, dioramaRef.current.frameId];
               let picked: NonNullable<typeof sim>["bodies"][number] | null = null;
+              let starPick: NonNullable<typeof sim>["bodies"][number] | null = null;
               if (sim) {
                 for (const id of ids) {
                   if (typeof id !== "number" || id < 0) continue;
-                  const body = sim.bodies.find((b) => b.id === id && !b.dead && b.kind === "planet" && b.team === 0);
-                  if (body) {
-                    picked = body;
-                    break;
-                  }
+                  const body = sim.bodies.find((b) => b.id === id && !b.dead);
+                  if (!body) continue;
+                  if (!picked && body.kind === "planet" && body.team === 0) picked = body;
+                  if (!starPick && body.kind === "star") starPick = body;
                 }
               }
               const landOn = canLand(picked) ? picked : null;
+              const evolveOn = picked || starPick;
               const cursed = !!(landOn && landOn.accursed && landOn.life < 4);
               return (
                 <>
-                  <p className="mt-3 text-sm text-white/80">{landOn ? landOn.name : picked ? `${picked.name} has no life yet.` : "Select one of your worlds."}</p>
+                  <p className="mt-3 text-sm text-white/80">{landOn ? landOn.name : picked ? `${picked.name} has no life yet.` : starPick ? starPick.name : "Select one of your worlds."}</p>
                   {cursed ? <p className="mt-1 text-sm text-[#e8c56a]">They call you The Accursed One.</p> : null}
-                  <div className="mt-5 flex gap-3">
+                  <div className="mt-5 flex gap-2">
                     <button
                       type="button"
                       disabled={!landed && !landOn}
@@ -4212,6 +4245,19 @@ export function SolarXGame() {
                       className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a] disabled:opacity-40"
                     >
                       Destroy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!evolveOn}
+                      className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => {
+                        if (!evolveOn) return;
+                        openEvolve(evolveOn.id);
+                      }}
+                    >
+                      Evolve
+                      <KeyHint k="U" />
                     </button>
                   </div>
                 </>
@@ -4547,6 +4593,7 @@ export function SolarXGame() {
                 next.skyOy = sky.oy;
               }
               simRef.current = next;
+              applyOne(next);
               setNotes([...(next.chronicle || [])]);
               setSelectedId(typeof next.selectedId === "number" ? next.selectedId : -1);
               clearLandMemory();
@@ -4614,6 +4661,7 @@ export function SolarXGame() {
             setAccount(null);
             setForgeOpen(false);
             setEvolveOpen(false);
+            setOneOpen(false);
             evolveHeld.current = false;
             setMintOpen(false);
             mintHeld.current = false;
@@ -4650,6 +4698,23 @@ export function SolarXGame() {
             setNameTick((n) => n + 1);
           }}
           onClose={closeEvolve}
+        />
+      ) : null}
+
+      {oneOpen && simRef.current ? (
+        <TheOneShop
+          sim={simRef.current}
+          tick={oneTick}
+          onBuy={(index) => {
+            const live = simRef.current;
+            if (!live || !buyOne(live, index)) return;
+            applyOne(live);
+            const audio = ensureAudio();
+            audio.unlock();
+            audio.play("upgrade");
+            setOneTick((n) => n + 1);
+          }}
+          onClose={() => setOneOpen(false)}
         />
       ) : null}
 
@@ -5816,7 +5881,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Black Hole is the center button, the B key. It asks before it fires, and it needs a Brilliant Star or hotter. At ninety percent of a singularity that same button becomes Gamma Ray Burst. Stand on the warning of a black hole and B seals the hole instead.</p>
             <p>Land, the Enter key, appears when a living world is selected. Warp, the V key, appears once warp is charged and jumps to another part of the universe. Evolve, the U key, appears when your star is selected.</p>
             <p>The line under the center button is the latest event. Tap it, or press J, for the history. The resource icons along the side are 1 for gold, 2 for diamonds, 3 for helium-3, and 4 for manna.</p>
-            <p>Pause is the round button at the top, the P key. Volume is beside it, the M key. Save is K. While paused, Guide is G, Create Planet is C, and Manage is N. Escape closes whatever sheet is open.</p>
+            <p>Pause is the round button at the top, the P key. Volume is beside it, the M key. Save is K. While paused, Guide is G, Create Planet is C, and Manage is N. Manage can Land, Destroy, or Evolve the selected world. Escape closes whatever sheet is open.</p>
           </GuideBlock>
           <GuideBlock title="Land controls">
             <p>The same Move stick walks The One. Hold a direction and he breaks into flight, with a thin white trail. After three seconds of flight he breaks the sound barrier. Let the stick go and he stops. Over water, standing still hovers. Walking does not cross water. Flight does.</p>
@@ -5827,7 +5892,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
             <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
             <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
-            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu.</p>
+            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One, the O key, spends manna on Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong as the one before it, and costs half again as much. The first level of each is ten tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
           </GuideBlock>
           <GuideBlock title="The One">
             <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
@@ -6215,6 +6280,84 @@ function WorldForge({
   );
 }
 
+function oneBoost(rank: number) {
+  const mul = Math.pow(1.5, Math.max(0, Math.min(3, Math.floor(rank))));
+  return mul.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+}
+function mannaPrice(n: number) {
+  const rounded = Math.round(n * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+const ONE_NOTES = [
+  "How fast he flies.",
+  "How hard energy attacks hit.",
+  "How fast a standing charge fills.",
+  "How much a blow is softened.",
+  "How hard punches and kicks hit.",
+  "How much hurt the bar can take.",
+];
+function TheOneShop({
+  sim,
+  tick,
+  onBuy,
+  onClose,
+}: {
+  sim: Sim;
+  tick: number;
+  onBuy: (index: number) => void;
+  onClose: () => void;
+}) {
+  const ranks = oneRanksOf(sim);
+  const mana = sim.mana || 0;
+  return (
+    <div className="side-sheet absolute inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/80 p-3" data-tick={tick}>
+      <div className="side-fit my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-[#0c0d12] p-3.5 ring-1 ring-[#e8c56a]/80">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">Manna</p>
+            <h2 className="font-display text-3xl leading-none text-white">The One</h2>
+          </div>
+          <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-1.5 text-[11px] leading-snug text-white/80">You hold {compactAmount(mana, 12)} t. Each level is 50% stronger, and costs 50% more. First level is 10 t.</p>
+        {ONE_UPS.map((name, index) => {
+          const rank = ranks[index] ?? 0;
+          const cost = oneManaCost(rank);
+          const maxed = rank >= 3;
+          const afford = mana + 1e-6 >= cost;
+          return (
+            <div key={name} className="mt-2 border-t border-white/10 pt-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-medium text-white">{name}</p>
+                <p className="shrink-0 text-[11px] text-[#e8c56a]">×{oneBoost(rank)}</p>
+              </div>
+              <p className="text-[11px] leading-snug text-white/65">{ONE_NOTES[index]}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="flex flex-1 gap-1" aria-label={`${name}, level ${rank} of 3`}>
+                  {[0, 1, 2].map((pip) => (
+                    <div key={pip} className={"h-1 flex-1 rounded-full " + (pip < rank ? "bg-[#e8c56a]" : "bg-white/15")} />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={maxed || !afford}
+                  className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  onClick={() => onBuy(index)}
+                >
+                  {maxed ? "Maxed" : `Lv ${rank + 1} · ${mannaPrice(cost)} t`}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function EvolveShop({
   sim,
   bodyId,
@@ -6269,7 +6412,7 @@ function EvolveShop({
       );
     });
   return (
-    <div className="side-sheet absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/70 p-3" data-tick={tick}>
+    <div className="side-sheet absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 p-3" data-tick={tick}>
       <div className="side-fit max-h-[78%] w-full max-w-sm overflow-y-auto rounded-2xl bg-black/85 p-5 ring-1 ring-white/20">
         <div className="flex items-start justify-between gap-3">
           <div>
