@@ -943,6 +943,7 @@ export function SolarXGame() {
     setLandName("");
     setLeaveAsk(false);
     setOneOpen(false);
+    oneHeld.current = false;
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
@@ -1058,6 +1059,7 @@ export function SolarXGame() {
     setLanded(true);
     setManageOpen(false);
     setOneOpen(false);
+    oneHeld.current = false;
     showHint(`Landed on ${body.name || "a world"}.`);
     if (modeRef.current !== "play") setModeBoth("play");
     if (cursedNow) showHint("This world names you The Accursed One. They attack on sight, and the seat will not open before four stars.");
@@ -1348,10 +1350,23 @@ export function SolarXGame() {
   }
 
   const evolveHeld = useRef(false);
+  const oneHeld = useRef(false);
   function applyOne(sim: Sim | null) {
     const ranks = oneRanksOf(sim);
     if (sim) sim.one = ranks;
     landRef.current.one = ranks.slice();
+  }
+  function openOne() {
+    oneHeld.current = modeRef.current === "play";
+    if (oneHeld.current) setModeBoth("paused");
+    setOneOpen(true);
+  }
+  function closeOne() {
+    setOneOpen(false);
+    if (oneHeld.current) {
+      oneHeld.current = false;
+      setModeBoth("play");
+    }
   }
   function openEvolve(id: number) {
     setEvolveId(id);
@@ -1562,6 +1577,7 @@ export function SolarXGame() {
     setLandName("");
     setLeaveAsk(false);
     setOneOpen(false);
+    oneHeld.current = false;
     setMedAsk(null);
     setMedHide(false);
     setMedShade(0);
@@ -2744,7 +2760,7 @@ export function SolarXGame() {
         if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
         if (guideOpen) { setGuideOpen(false); return true; }
         if (logOpen) { closeLog(); return true; }
-        if (oneOpen) { setOneOpen(false); return true; }
+        if (oneOpen) { closeOne(); return true; }
         if (evolveOpen) { closeEvolve(); return true; }
         if (manageOpen) { setManageOpen(false); return true; }
         if (forgeOpen) { setForgeOpen(false); return true; }
@@ -2888,6 +2904,7 @@ export function SolarXGame() {
           return true;
         }
         if (e.code === "KeyL") { setLeaveAsk(true); return true; }
+        if (e.code === "KeyO") { openOne(); return true; }
       }
       if (mode === "play" && !onLand) {
         if (e.code === "KeyV" && hud.canWarp && hud.warpReady) { pressWarp(); return true; }
@@ -2914,7 +2931,7 @@ export function SolarXGame() {
           return true;
         }
         if (e.code === "KeyA" && onLand) { setAffinityOpen(true); return true; }
-        if (e.code === "KeyO" && onLand) { setOneOpen(true); return true; }
+        if (e.code === "KeyO" && onLand) { openOne(); return true; }
         if (e.code === "KeyC" && !onLand) { setForgeOpen(true); return true; }
       }
       return false;
@@ -3382,6 +3399,7 @@ export function SolarXGame() {
                     if (mode === "paused") {
                       setAffinityOpen(false);
                       setOneOpen(false);
+                      oneHeld.current = false;
                     }
                     setModeBoth(mode === "paused" ? "play" : "paused");
                   }}
@@ -3513,7 +3531,7 @@ export function SolarXGame() {
               onDone={(id) => setTicks((list) => list.filter((item) => item.id !== id))}
             />
           ))}
-          <div className={landed && mode === "play" ? "pointer-events-none absolute top-10 left-[max(1.5rem,env(safe-area-inset-left))] z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
+          <div className={landed && mode === "play" ? "pointer-events-none absolute top-[6.35rem] left-[max(1.5rem,env(safe-area-inset-left))] z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
           <div className={mode === "play" ? (landed ? "pointer-events-none w-full" : phoneSide ? "pointer-events-none w-full" : "pointer-events-none mt-3 w-36 landscape:mt-1") : "hidden"}>
             {landed ? null : (
             <>
@@ -3584,6 +3602,15 @@ export function SolarXGame() {
                   })}
                 </div>
               </div>
+              <button
+                type="button"
+                className="pointer-events-auto relative mt-2 w-full rounded-full bg-cover bg-center py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={openOne}
+              >
+                The One
+                <KeyHint k="O" />
+              </button>
             ) : null}
             {!landed && hud.shieldShow ? (
               <div className="mt-1.5">
@@ -4099,7 +4126,7 @@ export function SolarXGame() {
                     type="button"
                     className="relative mb-3 w-full rounded-full bg-cover bg-center py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                     style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                    onClick={() => setOneOpen(true)}
+                    onClick={openOne}
                   >
                     The One
                     <KeyHint k="O" />
@@ -4662,6 +4689,7 @@ export function SolarXGame() {
             setForgeOpen(false);
             setEvolveOpen(false);
             setOneOpen(false);
+            oneHeld.current = false;
             evolveHeld.current = false;
             setMintOpen(false);
             mintHeld.current = false;
@@ -4714,7 +4742,7 @@ export function SolarXGame() {
             audio.play("upgrade");
             setOneTick((n) => n + 1);
           }}
-          onClose={() => setOneOpen(false)}
+          onClose={closeOne}
         />
       ) : null}
 
@@ -5892,7 +5920,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
             <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
             <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
-            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One, the O key, spends manna on Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong as the one before it, and costs half again as much. The first level of each is ten tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
+            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong as the one before it, and costs half again as much. The first level of each is ten tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
           </GuideBlock>
           <GuideBlock title="The One">
             <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
