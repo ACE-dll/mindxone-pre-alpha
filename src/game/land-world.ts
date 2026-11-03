@@ -1,7 +1,7 @@
 import { gatherAt } from "./land-layout";
 import { peopleById } from "./land-peoples";
 
-export type Zone = "pad" | "town" | "homes" | "sanctuary" | "grounds" | "hall" | "arena" | "lab" | "house" | "fields" | "meadow" | "beach" | "cave" | "crystal" | "stalag" | "temple" | "maze" | "station" | "base" | "yard" | "bridge" | "depot" | "bank" | "scenic" | "side" | "tech" | "road" | "lane" | "ark" | "vista";
+export type Zone = "pad" | "town" | "homes" | "sanctuary" | "grounds" | "hall" | "arena" | "lab" | "house" | "fields" | "meadow" | "beach" | "cave" | "crystal" | "stalag" | "temple" | "maze" | "station" | "base" | "yard" | "bridge" | "depot" | "bank" | "vault" | "scenic" | "side" | "tech" | "road" | "lane" | "ark" | "vista";
 
 export type PropDef = {
   id: string;
@@ -77,7 +77,8 @@ const HOMES = `
 #ggpggggggggggggggggggg#
 #ggpggggggggggggggggggg#
 #ggpgggggggggggggpggggg#
-#ggpgggggggggggggpggggg#
+ppppgggggggggggggpggggg#
+ppppgggggggggggggpggggg#
 #ppppppppppppppppppppppp
 #gggggggggggggggpgggggg#
 #gggggggggggggggggggggg#
@@ -528,6 +529,7 @@ const SCALED: Partial<Record<Zone, number>> = {
   station: 2,
   temple: 2,
   meadow: 2,
+  bank: 2,
 };
 
 export function scaleOf(zone: string) {
@@ -578,10 +580,29 @@ fillRect(LANE, 0, 6, 4, 32, "p");
 fillRect(LANE, 8, 1, 4, 3, "w");
 fillRect(LANE, 18, 11, 4, 3, "w");
 
-const BANK = blank(16, 12, ".");
-fillRect(BANK, 10, 6, 4, 1, ".");
-fillRect(BANK, 10, 0, 6, 1, "#");
-fillRect(BANK, 10, 10, 6, 1, "#");
+const BANK = `
+########################
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+#ppppppppppppppppppppppp
+#ppppppppppppppppppppppp
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+#ggggggwwwwgggggggggggg#
+#gggggwwwwwwggggggggggg#
+#ggggggwwwwgggggggggggg#
+#gggggggggggggggggggggg#
+#gggggggggggggggggggggg#
+########################
+`.trim().split("\n");
+
+const VAULT = blank(16, 12, ".");
+fillRect(VAULT, 10, 6, 4, 1, ".");
+fillRect(VAULT, 10, 0, 6, 1, "#");
+fillRect(VAULT, 10, 10, 6, 1, "#");
 
 const ARK = blank(22, 16, ".");
 fillRect(ARK, 14, 9, 4, 1, ".");
@@ -690,7 +711,8 @@ const GRIDS: Record<Zone, string[]> = {
   yard: YARD,
   bridge: BRIDGE,
   depot: DEPOT,
-  bank: BANK,
+  bank: grow(BANK, 2),
+  vault: VAULT,
   scenic: SCENIC,
   side: SIDE,
   tech: TECH,
@@ -728,7 +750,7 @@ export function footGround(zone: string, x: number, y: number, kit = 0): string 
   if (zone === "house" || zone === "hall") return "wood";
   if (zone === "arena") return "sand";
   if (zone === "lab" || zone === "bridge" || zone === "depot" || zone === "tech") return "metal";
-  if (zone === "bank") return "wood";
+  if (zone === "vault") return "wood";
   if (zone === "ark") return "stone";
   if (zone === "vista") return ch === "p" ? "cut" : "sand";
   if (ch === "T" || ch === "S") return "cut";
@@ -822,7 +844,7 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
       { id: "house5", kind: "house", c: 12, r: 1, cw: 3, ch: 3, doorC: 13, doorR: 3, block: "all", hp: 90, tall: 3.8, layer: "sort" },
       sign("sign-town", 21, 10, "Town"),
       sign("sign-fields", 20, 13, "Farm"),
-      sign("sign-bank", 6, 6, "Bank"),
+      sign("sign-bank", 2, 5, "Bank"),
       ...placedLamps(zone, kit, [[8, 5], [14, 5], [6, 10], [20, 10]]),
     ];
   }
@@ -982,8 +1004,15 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   }
   if (zone === "bank") {
     return [
+      { id: "bank", kind: "hall", c: 8, r: 1, cw: 6, ch: 4, doorC: 10, doorR: 4, block: "all", hp: 160, tall: 4.8, layer: "sort" },
+      sign("sign-homes", 20, 4, "Homes"),
+      ...placedLamps(zone, kit, [[3, 4], [18, 4], [5, 9], [16, 9]]),
+    ];
+  }
+  if (zone === "vault") {
+    return [
       { id: "counter", kind: "desk", c: 2, r: 5, cw: 9, ch: 1, block: "all", hp: 80, tall: 1.15, layer: "sort" },
-      sign("sign-out", 8, 8, "Homes"),
+      sign("sign-out", 8, 8, "Street"),
     ];
   }
   if (zone === "ark") {
@@ -1289,7 +1318,7 @@ function nearPortal(zone: Zone, c: number, r: number, kit: number) {
 }
 
 function streetLamps(zone: Zone, others: PropDef[], kit = 0): PropDef[] {
-  if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "bank" || zone === "ark") return [];
+  if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark") return [];
   const { cols, rows } = metrics(zone);
   const taken = (c: number, r: number) => others.some((p) => inside(p, c, r));
   const painted = curbSpots(zone, kit);
@@ -1637,7 +1666,7 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
     if (onRim("grounds", "s", c, r)) return { zone: "lane", ...pastMouth("lane", "n", 7), door: 3 };
     if (onDoor(c, r, southDoor(16, 1, 7, 5, scaleOf("grounds")))) return { zone: "arena", c: 6, r: 7, door: 1, need: "arena" };
   } else if (zone === "homes") {
-    if (onRim("homes", "n", c, r)) return { zone: "bank", c: 7, r: 8, door: 0 };
+    if (onRim("homes", "w", c, r)) return { zone: "bank", ...pastMouth("bank", "e", 13), door: 0 };
     if (onRim("homes", "s", c, r)) return { zone: "lane", ...pastMouth("lane", "n", 7), door: 1 };
     if (onRim("homes", "e", c, r)) return { zone: "road", ...pastMouth("road", "w", 6), door: 0 };
     const houses: Array<[number, number, number, number, number, string]> = [[2, 1, 4, 4, 0, "house0"], [16, 3, 4, 4, 1, "house1"], [8, 10, 3, 4, 2, "house2"], [14, 10, 4, 4, 3, "house3"], [8, 1, 3, 3, 4, "house4"], [12, 1, 3, 3, 5, "house5"]];
@@ -1646,7 +1675,14 @@ export function portalAt(zone: Zone, c: number, r: number, door = 0, kit = 0): P
       if (gate) return gate;
     }
   } else if (zone === "bank") {
-    if (r === 10 && c >= 6 && c <= 9) return { zone: "homes", ...arrive("homes", 11, 0, "n"), door: 0 };
+    if (onRim("bank", "e", c, r)) return { zone: "homes", ...pastMouth("homes", "w", 13), door: 0 };
+    const mouth = southDoor(8, 1, 6, 4, scaleOf("bank"));
+    if (onDoor(c, r, mouth)) return { zone: "vault", c: 7, r: 8, door: 0, need: "bank" };
+  } else if (zone === "vault") {
+    if (r === 10 && c >= 6 && c <= 9) {
+      const mouth = southDoor(8, 1, 6, 4, scaleOf("bank"));
+      return { zone: "bank", c: mouth.doorC + Math.floor(mouth.doorSpan / 2), r: mouth.doorR + mouth.doorH, door: 0 };
+    }
   } else if (zone === "pad") {
     if (onRim("pad", "n", c, r)) return { zone: "side", ...pastMouth("side", "s", 10), door: 0 };
     if (onRim("pad", "s", c, r)) return { zone: "tech", ...pastMouth("tech", "n", 11), door: 0 };
@@ -2503,7 +2539,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
       at("homes", "r1", 1, 6, 0, { chat: ["Four houses, and none of them share a wall. We tried sharing. It went badly.", "I water the lane every morning. The lane is ungrateful."] }),
       at("homes", "r2", 10, 8, 2, { chat: ["We were just talking.", "You wear the night even in the day. Bold."] }),
       at("homes", "r3", 12, 8, 1, { scale: 0.72, chat: ["Hi.", "Your cloak is huge.", "I have to be home when it gets dark. The cloak does not."] }),
-      at("homes", "r5", 8, 7, 2, { wander: true, chat: ["The pond is only for looking.", "The farm is the road south. The bank is north."] }),
+      at("homes", "r5", 8, 7, 2, { wander: true, chat: ["The pond is only for looking.", "The farm is the road south. The bank is west, where the lane leaves the houses."] }),
       at("homes", "r6", 8, 13, 3, { chat: ["I sit by the water in the afternoon.", "If a horse looks at you, look back. It is polite.", ...hey] }),
       at("homes", "r7", 20, 8, 1, { wander: true, chat: ["Some of us have families. Some of us have a horse and a rider.", "Town is back east."] }),
       ...pets,
@@ -2665,7 +2701,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     const pets = beastsOf("fields");
     if (night) return pets;
     return [
-      at("fields", "v0", 12, 3, 0, { wander: true, chat: [...hey, "Homes and the bank are north. The meadow is west."] }),
+      at("fields", "v0", 12, 3, 0, { wander: true, chat: [...hey, "Homes are north. The bank is west of the houses. The meadow is west of here."] }),
       ...farmersOf("fields"),
       ...pets,
     ];
@@ -2703,7 +2739,13 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     return [at("temple", "v0", 16, 1, 1, { chat: ["The lit door is the way in.", "North returns to the dojo. South is the old stone road. The maze still hides the gold.", ...hey] })];
   }
   if (zone === "bank") {
-    return [at("bank", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the vault of ${place || "this world"}.`, "The counter stays between us. The gold stays behind me.", "South returns to the houses."] })];
+    return [
+      at("bank", "v0", 4, 9, 1, { wander: true, chat: ["The bank is the big building. The counter is inside.", "East along the road is the houses.", ...hey] }),
+      at("bank", "v1", 18, 9, 3, { chat: ["I come when the purse gets heavy.", "The door faces the road."] }),
+    ];
+  }
+  if (zone === "vault") {
+    return [at("vault", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the vault of ${place || "this world"}.`, "The counter stays between us. The gold stays behind me.", "The door returns to the street. The houses are east."] })];
   }
   if (zone === "scenic") {
     return [
@@ -2822,7 +2864,7 @@ export function auditWorld() {
     if (grid.length !== rows) problems.push(`${zone} rows`);
   }
   const open = new Set<string>();
-  const want = ["sanctuary", "bank", "fields", "grounds", "temple", "base", "side", "tech", "station", "vista", "beach", "cave", "ark", "yard", "bridge", "depot", "maze", "hall", "arena", "lab", "house", "meadow", "scenic", "road", "lane", "town", "pad", "crystal", "stalag"];
+  const want = ["sanctuary", "bank", "vault", "fields", "grounds", "temple", "base", "side", "tech", "station", "vista", "beach", "cave", "ark", "yard", "bridge", "depot", "maze", "hall", "arena", "lab", "house", "meadow", "scenic", "road", "lane", "town", "pad", "crystal", "stalag"];
   const seenZ = new Set<string>();
   const q: { zone: Zone; door: number }[] = [{ zone: "pad", door: 0 }];
   while (q.length) {

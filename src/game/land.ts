@@ -249,6 +249,10 @@ var fireTapDown = null;
 var fireTapUp = null;
 var fireTapSide = null;
 var fireTapLeft = null;
+var iceTapDown = null;
+var iceTapUp = null;
+var iceTapSide = null;
+var iceTapLeft = null;
 var iceReleaseDown = null;
 var iceReleaseUp = null;
 var iceReleaseSide = null;
@@ -554,6 +558,14 @@ export function armLandArt() {
 		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap2";
 		fireTapLeft = new Image();
 		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap2";
+		iceTapDown = new Image();
+		iceTapDown.src = "/land/one/ice-tap-down.png?v=icetap1";
+		iceTapUp = new Image();
+		iceTapUp.src = "/land/one/ice-tap-up.png?v=icetap1";
+		iceTapSide = new Image();
+		iceTapSide.src = "/land/one/ice-tap-side.png?v=icetap1";
+		iceTapLeft = new Image();
+		iceTapLeft.src = "/land/one/ice-tap-left.png?v=icetap1";
 		iceReleaseDown = new Image();
 		iceReleaseDown.src = "/land/one/ice-release-down.png?v=ice2";
 		iceReleaseUp = new Image();
@@ -700,6 +712,7 @@ var LAND_ZONES = {
 	bridge: 1,
 	depot: 1,
 	bank: 1,
+	vault: 1,
 	scenic: 1,
 	side: 1,
 	tech: 1,
@@ -2266,7 +2279,7 @@ function stepFlightAura(land, dt) {
 	}
 }
 function indoorZone(zone) {
-	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "bank" || zone === "ark";
+	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark";
 }
 function enter(land, zone, x, y) {
 	land.zone = zone;
@@ -3207,7 +3220,7 @@ function beamShape(land, aw) {
 	if (art === "ice" && land.iceBeam) {
 		const t = Math.max(0.85, Math.min(1, land.beamTravel || 0));
 		const reach = Math.max(h * 5.5, length * t);
-		return { reach, girth: Math.max(3, h * 0.07), mul: 1, hand: h * 0.18 };
+		return { reach, girth: Math.max(1.2, h * 0.022), mul: 1, hand: h * 0.16 };
 	}
 	if (art === "push") {
 		const t = Math.max(0.2, Math.min(1, land.beamTravel || 0));
@@ -6247,6 +6260,13 @@ function fireTapImg(face) {
 	if (ready(fireTapSide)) return fireTapSide;
 	return null;
 }
+function iceTapImg(face) {
+	if (face === 0 && ready(iceTapDown)) return iceTapDown;
+	if (face === 3 && ready(iceTapUp)) return iceTapUp;
+	if (face === 1 && ready(iceTapLeft)) return iceTapLeft;
+	if (ready(iceTapSide)) return iceTapSide;
+	return null;
+}
 function launchBall(land, kind) {
 	archiveBall(land);
 	const speed = .72;
@@ -6259,8 +6279,8 @@ function launchBall(land, kind) {
 	const reachX = CHAR * .42;
 	const handY = CHAR * .8;
 	let planted = false;
-	if (kind === "fire") {
-		const posed = fireTapImg(land.face);
+	if (kind === "fire" || kind === "ice") {
+		const posed = kind === "ice" ? iceTapImg(land.face) : fireTapImg(land.face);
 		const src = posed || (ready(shotPose) ? shotPose : null);
 		if (src) {
 			const img = stageOne(src);
@@ -6271,9 +6291,9 @@ function launchBall(land, kind) {
 				const height = 768 * CHAR * 1.26;
 				const bodyW = spanOf(img, height);
 				const flip = !posed && land.face === 1;
-				const [hx, hy] = fireHand(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
+				const [hx, hy] = (kind === "ice" ? iceHand : fireHand)(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
 				const ang = heading(land.face);
-				const nudge = height * 0.14;
+				const nudge = height * (kind === "ice" ? 0.16 : 0.14);
 				land.bx = (hx + Math.cos(ang) * nudge) / aw;
 				land.by = (hy + Math.sin(ang) * nudge) / ah;
 				planted = true;
@@ -6313,8 +6333,8 @@ function stepShock(land, dt) {
 		return;
 	}
 	const t = Math.min(1, land.shock / dur);
-	const radius = .35 + t * 7.4;
-	const band = 1.2;
+	const drawn = 0.35 + t * 7.4;
+	const radius = drawn * 0.7;
 	const { cols, rows } = metrics(land.zone);
 	const push = (land.art || "push") === "push";
 	const art = land.art || "push";
@@ -6325,13 +6345,13 @@ function stepShock(land, dt) {
 		const dx = (folk.x - land.x) * cols;
 		const dy = (folk.y - land.y) * rows;
 		const dist = Math.hypot(dx, dy) || .001;
-		if (dist > radius || dist < radius - band) continue;
+		if (dist > radius) continue;
 		folk.shockHit = hitId;
 		hurtFolk(folk, land, amount);
 		if (art === "fire") igniteFolk(folk, 6);
-		const speed = push ? 13 : 3.4;
-		folk.kx = dx / dist * speed;
-		folk.ky = dy / dist * speed;
+		const tiles = push ? 4.2 : 2.4;
+		folk.kx = dx / dist * (tiles / cols * 2.6 + 0.18);
+		folk.ky = dy / dist * (tiles / rows * 2.6 + 0.18);
 	}
 	for (const p of props) {
 		if (p.hp <= 0 || p.hpNow <= 0 || p.shockHit === hitId) continue;
@@ -6340,7 +6360,7 @@ function stepShock(land, dt) {
 		const dx = (cx - land.x) * cols;
 		const dy = (cy - land.y) * rows;
 		const dist = Math.hypot(dx, dy) || .001;
-		if (dist > radius || dist < radius - band) continue;
+		if (dist > radius) continue;
 		p.shockHit = hitId;
 		hurtProp(land, p, amount);
 		if (art === "fire") igniteProp(p, land.kit);
@@ -6419,6 +6439,7 @@ function tapArt(land) {
 		land.pushTap = false;
 		land.hitDmg = Math.round(7 * rank.dmg);
 		launchBall(land, "ice");
+		land.shot = 0.36;
 		land.ball *= rank.range;
 		hear(land, "ice");
 	} else if (art === "lightning") {
@@ -7668,16 +7689,21 @@ function peopleSprite(kit, face, gender) {
 	const key = kit + g + dir;
 	if (poseCache.has(key)) return poseCache.get(key);
 	const body = bodyKit(kit);
-	const names = [g + "-" + dir, g + "-down", g + "-side", g + "-up"];
+	const preferred = g + "-" + dir;
+	const names = [preferred, g + "-down", g + "-side", g + "-up"];
 	let waiting = false;
 	for (let i = 0; i < names.length; i++) {
-		const img = pic("/land/peoples/" + body + "/" + names[i] + ".png?v=folk2");
+		const img = pic("/land/peoples/" + body + "/" + names[i] + ".png?v=folk3");
+		if (!img.complete) {
+			if (names[i] === preferred) return null;
+			waiting = true;
+			continue;
+		}
 		if (ready(img)) {
 			const pose = { img, flip: face === 1 && names[i].slice(-5) === "-side", tint: body === kit ? 0 : worldTint(kit) };
-			poseCache.set(key, pose);
+			if (names[i] === preferred || !waiting) poseCache.set(key, pose);
 			return pose;
 		}
-		if (!img.complete) waiting = true;
 	}
 	if (waiting) return null;
 	poseCache.set(key, null);
@@ -7690,23 +7716,21 @@ function wear(pose) {
 function monkKneel(kit, folk) {
 	const g = folk && folk.gender === "f" ? "f" : "m";
 	if (kit <= 1 && folk && kinOn(kit, folk.id)) {
-		const kin = pic(`/land/kin/${kit}/monk-kneel.png?v=kneel2`);
+		const kin = pic(`/land/kin/${kit}/monk-kneel.png?v=kneel3`);
 		if (ready(kin)) return kin;
 		if (!kin.complete) return null;
 	}
 	if (kit > 1) {
 		const body = bodyKit(kit);
-		const own = pic(`/land/peoples/${body}/${g}-kneel.png?v=kneel2`);
+		const own = pic(`/land/peoples/${body}/${g}-kneel.png?v=folk3`);
 		if (ready(own)) return body !== kit ? tintHue(own, worldTint(kit)) : own;
 		if (!own.complete) return null;
-		if (g !== "m") {
-			const alt = pic(`/land/peoples/${body}/m-kneel.png?v=kneel2`);
-			if (ready(alt)) return body !== kit ? tintHue(alt, worldTint(kit)) : alt;
-			if (!alt.complete) return null;
-		}
+		const stand = pic(`/land/peoples/${body}/${g}-down.png?v=folk3`);
+		if (ready(stand)) return body !== kit ? tintHue(stand, worldTint(kit)) : stand;
+		if (!stand.complete) return null;
 		return null;
 	}
-	const role = pic(`/land/roles/${kit}/plain/monk-kneel.png?v=head1`);
+	const role = pic(`/land/roles/${kit}/plain/monk-kneel.png?v=kneel3`);
 	return ready(role) ? role : null;
 }
 function godSprite(id) {
@@ -7732,7 +7756,7 @@ function kinImg(kit, role, face, gender) {
 		let waiting = false;
 		for (let k = 0; k < folders.length; k++) {
 			for (let n = 0; n < names.length; n++) {
-				const img = pic(`/land/kin/${folders[k]}/${names[n]}.png?v=kin2`);
+				const img = pic(`/land/kin/${folders[k]}/${names[n]}.png?v=kin3`);
 				if (ready(img)) return { img, flip: face === 1 && names[n].slice(-5) === "-side" };
 				if (!img.complete) waiting = true;
 			}
@@ -7897,6 +7921,16 @@ function pickOnePose(state) {
 		const up = fireTapUp;
 		const side = fireTapSide;
 		const left = fireTapLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: state.face === 1, mul: 1, beam: false };
+	}
+	if ((state.art || "") === "ice" && (state.shot || 0) > 0 && ready(iceTapDown)) {
+		const down = iceTapDown;
+		const up = iceTapUp;
+		const side = iceTapSide;
+		const left = iceTapLeft;
 		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
 		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
 		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
@@ -8827,10 +8861,119 @@ function scanPalm(img, face) {
 	return { fx: ax / n / w, fy: ay / n / h };
 }
 function iceOrigin(face, feetX, feetY, bodyW, height, flip) {
-	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .3, false);
-	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .58, .32, false);
-	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .04, .3, false);
-	return handPoint(feetX, feetY, bodyW || height * .5, height, .96, .3, flip);
+	if (face === 0) return handPoint(feetX, feetY, bodyW, height, .5, .42, false);
+	if (face === 3) return handPoint(feetX, feetY, bodyW, height, .5, .28, false);
+	if (face === 1 && !flip) return handPoint(feetX, feetY, bodyW, height, .06, .36, false);
+	return handPoint(feetX, feetY, bodyW || height * .5, height, .94, .36, flip);
+}
+var iceMemo = /* @__PURE__ */ new WeakMap();
+function iceHand(img, face, feetX, feetY, bodyW, height, flip) {
+	const src = img && img._stageId ? img : stageOne(img);
+	const look = flip ? 2 : face | 0;
+	const anchor = iceAnchor(src, look) || palmAnchor(src, look);
+	if (anchor && bodyW > 0) return handPoint(feetX, feetY, bodyW, height, anchor.fx, anchor.fy, !!flip);
+	return iceOrigin(face, feetX, feetY, bodyW, height, flip);
+}
+function iceAnchor(img, face) {
+	const faceN = face | 0;
+	if (!img || typeof HTMLCanvasElement === "undefined" || !(img instanceof HTMLCanvasElement) || img.width < 2 || img.height < 2) return null;
+	let bag = iceMemo.get(img);
+	if (bag && bag[faceN]) return bag[faceN];
+	const found = scanIcePalm(img, faceN);
+	if (!found) return null;
+	if (!bag) {
+		bag = {};
+		iceMemo.set(img, bag);
+	}
+	bag[faceN] = found;
+	return found;
+}
+function scanIcePalm(img, face) {
+	const w = img.width;
+	const h = img.height;
+	const g = img.getContext("2d");
+	if (!g) return null;
+	let data;
+	try {
+		data = g.getImageData(0, 0, w, h).data;
+	} catch {
+		return null;
+	}
+	const opaque = (x, y) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 24;
+	let minX = w;
+	let minY = h;
+	let maxX = -1;
+	let maxY = -1;
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			if (!opaque(x, y)) continue;
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (y < minY) minY = y;
+			if (y > maxY) maxY = y;
+		}
+	}
+	if (maxX < 0) return null;
+	const span = Math.max(1, maxY - minY);
+	if (face === 1 || face === 2) {
+		const y0 = minY + span * 0.1;
+		const y1 = minY + span * 0.5;
+		let edge = face === 2 ? -1 : w;
+		for (let y = y0 | 0; y <= y1; y++) {
+			for (let x = minX; x <= maxX; x++) {
+				if (!opaque(x, y)) continue;
+				if (face === 2 ? x > edge : x < edge) edge = x;
+			}
+		}
+		let ax = 0;
+		let ay = 0;
+		let n = 0;
+		for (let y = y0 | 0; y <= y1; y++) {
+			for (let x = minX; x <= maxX; x++) {
+				if (!opaque(x, y) || Math.abs(x - edge) > 16) continue;
+				ax += x;
+				ay += y;
+				n++;
+			}
+		}
+		if (n < 4) return null;
+		return { fx: ax / n / w, fy: ay / n / h };
+	}
+	const yA = minY + span * (face === 3 ? 0.16 : 0.22);
+	const yB = minY + span * (face === 3 ? 0.46 : 0.55);
+	let bestY = (yA + yB) / 2;
+	let bestW = -1;
+	for (let y = yA | 0; y <= yB; y++) {
+		let a = -1;
+		let b = -1;
+		for (let x = minX; x <= maxX; x++) {
+			if (!opaque(x, y)) continue;
+			if (a < 0) a = x;
+			b = x;
+		}
+		const width = b - a;
+		if (width > bestW) {
+			bestW = width;
+			bestY = y;
+		}
+	}
+	const mid = (minX + maxX) / 2;
+	const half = Math.max(8, (maxX - minX) * 0.22);
+	let ax = 0;
+	let ay = 0;
+	let n = 0;
+	const y0 = Math.max(0, bestY - span * 0.04);
+	const y1 = Math.min(h - 1, bestY + span * 0.05);
+	for (let y = y0 | 0; y <= y1; y++) {
+		for (let x = minX; x <= maxX; x++) {
+			if (!opaque(x, y) || Math.abs(x - mid) > half) continue;
+			ax += x;
+			ay += y;
+			n++;
+		}
+	}
+	if (n < 4) return null;
+	return { fx: ax / n / w, fy: ay / n / h };
 }
 var wake = [];
 var motes = [];
@@ -9458,28 +9601,66 @@ function drawPush(ctx, x, y, face, height, reach, travel, tap) {
 	ctx.restore();
 }
 function drawIce(ctx, hx, hy, ang, length, thick, travel) {
-	const reach = Math.max(thick * 10, length * Math.max(.8, Math.min(1, travel || 1)));
-	const core = Math.max(1.6, thick * 0.7);
+	const reach = Math.max(36, length * Math.max(0.82, Math.min(1, travel || 1)));
+	const core = Math.max(0.65, Math.min(2.1, thick * 0.85));
 	ctx.save();
 	ctx.translate(hx, hy);
 	ctx.rotate(ang);
 	ctx.globalCompositeOperation = "lighter";
 	const glow = ctx.createLinearGradient(0, 0, reach, 0);
-	glow.addColorStop(0, "rgba(255,255,255,0.85)");
-	glow.addColorStop(.35, "rgba(190, 228, 255, 0.45)");
-	glow.addColorStop(1, "rgba(150, 205, 255, 0)");
+	glow.addColorStop(0, "rgba(236, 250, 255, 0.7)");
+	glow.addColorStop(0.35, "rgba(150, 214, 255, 0.28)");
+	glow.addColorStop(1, "rgba(120, 190, 255, 0)");
 	ctx.fillStyle = glow;
-	ctx.fillRect(0, -core * 2.4, reach, core * 4.8);
-	ctx.globalCompositeOperation = "source-over";
-	ctx.fillStyle = "rgba(244, 251, 255, 0.96)";
 	ctx.beginPath();
-	ctx.moveTo(0, -core);
-	ctx.lineTo(reach * .94, -core * .22);
+	ctx.moveTo(0, 0);
 	ctx.lineTo(reach, 0);
-	ctx.lineTo(reach * .94, core * .22);
-	ctx.lineTo(0, core);
+	ctx.lineWidth = core * 3.2;
+	ctx.strokeStyle = glow;
+	ctx.stroke();
+	ctx.globalCompositeOperation = "source-over";
+	ctx.beginPath();
+	ctx.moveTo(0, 0);
+	const teeth = 18;
+	for (let i = 1; i <= teeth; i++) {
+		const t = i / teeth;
+		const x = reach * t;
+		const jag = core * (i % 2 ? 1 : 0.42) * (1 - t * 0.78);
+		ctx.lineTo(x, -jag);
+	}
+	ctx.lineTo(reach + core * 1.6, 0);
+	for (let i = teeth; i >= 1; i--) {
+		const t = i / teeth;
+		const x = reach * t;
+		const jag = core * (i % 2 ? 1 : 0.42) * (1 - t * 0.78);
+		ctx.lineTo(x, jag);
+	}
 	ctx.closePath();
+	const shaft = ctx.createLinearGradient(0, -core, 0, core);
+	shaft.addColorStop(0, "rgba(176, 224, 255, 0.96)");
+	shaft.addColorStop(0.5, "rgba(255, 255, 255, 0.98)");
+	shaft.addColorStop(1, "rgba(126, 196, 255, 0.96)");
+	ctx.fillStyle = shaft;
 	ctx.fill();
+	ctx.strokeStyle = "rgba(255,255,255,0.95)";
+	ctx.lineWidth = Math.max(0.6, core * 0.42);
+	ctx.beginPath();
+	ctx.moveTo(core * 0.4, 0);
+	ctx.lineTo(reach * 0.97, 0);
+	ctx.stroke();
+	ctx.fillStyle = "rgba(255,255,255,0.92)";
+	for (let i = 2; i < teeth; i += 3) {
+		const t = i / teeth;
+		const x = reach * t;
+		const s = core * (0.85 + (i % 4) * 0.12) * (1 - t * 0.35);
+		ctx.beginPath();
+		ctx.moveTo(x - s * 0.35, 0);
+		ctx.lineTo(x, -s);
+		ctx.lineTo(x + s * 1.35, 0);
+		ctx.lineTo(x, s);
+		ctx.closePath();
+		ctx.fill();
+	}
 	ctx.restore();
 }
 function drawKame(ctx, hx, hy, ang, length, thick, travel) {
@@ -9857,6 +10038,12 @@ function ready(img) {
 	return !!bitmapSize(img);
 }
 function tileOf(kit, name) {
+	const style = styleOf(kit);
+	if (name === "path" && style >= 10) {
+		const styled = pic(`/land/tiles/${style}/path.jpg?v=path3`);
+		if (ready(styled)) return styled;
+		if (!styled.complete) return null;
+	}
 	if (kit > 8) return null;
 	const img = pic(`/land/rebuild/${kit}/${landTile(name)}`);
 	return ready(img) ? img : null;
@@ -10792,7 +10979,7 @@ export function renderLand(ctx, w, h, land) {
 	const heroY = cam.heroY;
 	const see = (x0, y0, x1, y1) => x1 >= camX && x0 <= camX + viewW && y1 >= camY && y0 <= camY + viewH;
 	const sky = skyLook(land.clock);
-	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze" || land.zone === "bank" || land.zone === "ark";
+	const indoor = land.zone === "house" || land.zone === "hall" || land.zone === "arena" || land.zone === "lab" || land.zone === "bridge" || land.zone === "depot" || land.zone === "maze" || land.zone === "vault" || land.zone === "ark";
 	ctx.clearRect(0, 0, w, h);
 	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, w, h);
@@ -11130,7 +11317,7 @@ export function renderLand(ctx, w, h, land) {
 		}
 		if ((land.art || "") === "ice" && land.firing > 0 && land.iceBeam && bodyW > 0) {
 			const ang = heading(land.face);
-			const [bx, by] = iceOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
+			const [bx, by] = iceHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
 			const shaped = beamShape(land, aw);
 			drawIce(ctx, bx, by, ang, shaped.reach, shaped.girth, land.beamTravel);
 		}
@@ -11971,7 +12158,7 @@ function paintRoute(kit, zone, cols, rows, grid) {
 		tech: "/land/chart/tech.jpg?v=px2",
 		road: "/land/chart/road.jpg?v=px2",
 		lane: "/land/chart/farm.jpg?v=px2",
-		bank: "/land/chart/bank.jpg?v=px2",
+		vault: "/land/chart/bank.jpg?v=px2",
 		ark: "/land/chart/ark.jpg?v=px2",
 		vista: "/land/chart/beach.jpg?v=px2",
 		side: "/land/chart/side.jpg?v=px2"
@@ -11995,10 +12182,10 @@ function paintRoute(kit, zone, cols, rows, grid) {
 	g.fillRect(0, 0, w, h);
 	if (got) {
 		g.save();
-		g.globalAlpha = zone === "ark" || zone === "bank" ? 0.96 : 0.9;
+		g.globalAlpha = zone === "ark" || zone === "vault" ? 0.96 : 0.9;
 		g.drawImage(art, 0, 0, w, h);
 		g.restore();
-		if (zone !== "bank" && zone !== "ark") {
+		if (zone !== "vault" && zone !== "ark") {
 			g.save();
 			g.globalCompositeOperation = "color";
 			g.globalAlpha = 0.12;
@@ -12357,7 +12544,7 @@ function crystalSprite(img, hue) {
 function paintMaster(kit, zone) {
 	const file = {
 		scenic: "scenic", side: "side", tech: "tech", road: "road", lane: "farm",
-		bank: "bank", ark: "ark", vista: "vista", pad: "pad", town: "town",
+		ark: "ark", vista: "vista", pad: "pad", town: "town",
 		homes: "homes", sanctuary: "sanctuary", grounds: "grounds", fields: "fields",
 		meadow: "meadow", beach: "beach", temple: "temple", station: "station",
 		yard: "station", base: "base", cave: "cave"
@@ -12373,10 +12560,14 @@ function paintMaster(kit, zone) {
 		own = false;
 	}
 	if (!art.complete) return null;
+	if (style >= 10) {
+		const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
+		if (!pathTex.complete) return null;
+	}
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
 	const rev = crystalWorld(kit) ? "gem3" : "flat";
-	const key = `paint:${rev}:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}`;
+	const key = `paint:${rev}:${v}:${own ? style : "base"}:${kit}:${zone}:${cols}x${rows}:path3`;
 	const cached = groundCache.get(key);
 	if (cached) return cached;
 	const w = cols * TILE;
@@ -12389,20 +12580,60 @@ function paintMaster(kit, zone) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.drawImage(art, 0, 0, w, h);
-	if (style >= 10 && own) {
-		groundCache.set(key, cnv);
-		return cnv;
+	if (!(style >= 10 && own)) {
+		if (crystalWorld(kit)) crystalizeContext(g, w, h, peopleById(kit).hue || 200);
+		else {
+			if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
+			if (zone === "pad") gradePyramid(g, w, h, peopleById(kit).hue || 30);
+		}
 	}
-	if (crystalWorld(kit)) crystalizeContext(g, w, h, peopleById(kit).hue || 200);
-	else {
-		if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
-		if (zone === "pad") gradePyramid(g, w, h, peopleById(kit).hue || 30);
-	}
+	if (style >= 10) gradePaths(g, w, h, style, zone);
 	groundCache.set(key, cnv);
 	return cnv;
 }
 function styleHue(style) {
 	return { 0: 118, 1: 205, 2: 28, 4: 8, 6: 42, 8: 232, 10: 200, 11: 140, 12: 118, 13: 152, 14: 275, 15: 42, 16: 88, 17: 340 }[style] ?? 118;
+}
+function gradePaths(g, w, h, style, zone) {
+	if (style < 10 || !g || w < 8 || h < 8) return;
+	if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "vault" || zone === "ark" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "station" || zone === "yard" || zone === "base" || zone === "tech") return;
+	let spec = null;
+	try { spec = metrics(zone); } catch (e) { spec = null; }
+	if (!spec || !spec.grid) return;
+	const tex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
+	if (!tex.complete || !(tex.naturalWidth > 8)) return;
+	const { cols, rows, grid } = spec;
+	const mask = cellMask(cols, rows, grid, (ch) => ch === "p", w, h, 12);
+	const mg = mask.getContext("2d");
+	if (!mg) return;
+	const md = mg.getImageData(0, 0, w, h).data;
+	const layer = document.createElement("canvas");
+	layer.width = w;
+	layer.height = h;
+	const lg = layer.getContext("2d");
+	if (!lg) return;
+	stampRepeat(lg, tex, w, h, TILE * 4);
+	const td = lg.getImageData(0, 0, w, h).data;
+	const base = g.getImageData(0, 0, w, h);
+	const d = base.data;
+	const n = w * h;
+	for (let p = 0, i = 0; p < n; p++, i += 4) {
+		const cover0 = md[i + 3] / 255;
+		if (cover0 < 0.05) continue;
+		const cover = cover0 > 0.78 ? 0.96 : cover0 * 0.92;
+		const br = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+		const tr = td[i] * 0.299 + td[i + 1] * 0.587 + td[i + 2] * 0.114;
+		let scale = br / Math.max(32, tr);
+		if (scale < 0.62) scale = 0.62;
+		if (scale > 1.28) scale = 1.28;
+		const rr = Math.max(0, Math.min(255, td[i] * scale));
+		const gg = Math.max(0, Math.min(255, td[i + 1] * scale));
+		const bb = Math.max(0, Math.min(255, td[i + 2] * scale));
+		d[i] = d[i] * (1 - cover) + rr * cover;
+		d[i + 1] = d[i + 1] * (1 - cover) + gg * cover;
+		d[i + 2] = d[i + 2] * (1 - cover) + bb * cover;
+	}
+	g.putImageData(base, 0, 0);
 }
 function gradeFoliage(g, w, h, target) {
 	const img = g.getImageData(0, 0, w, h);
@@ -12525,7 +12756,7 @@ function paintFromTiles(kit, zone) {
 	cnv.height = h;
 	const g = cnv.getContext("2d");
 	if (!g) return undefined;
-	const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bank" || zone === "ark" || zone === "maze" || zone === "bridge" || zone === "depot";
+	const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "vault" || zone === "ark" || zone === "maze" || zone === "bridge" || zone === "depot";
 	const period = TILE * 3;
 	const base = indoor && floor.naturalWidth > 8 ? floor : grass;
 	stampRepeat(g, base, w, h, period);
@@ -12584,7 +12815,7 @@ function paintGround(kit: number, zone: Zone) {
   const painted = paintMaster(kit, zone);
   if (painted !== undefined) return painted;
   const { cols, rows, grid } = metrics(zone);
-  if (zone === "scenic" || zone === "side" || zone === "tech" || zone === "road" || zone === "lane" || zone === "bank" || zone === "ark" || zone === "vista") return paintRoute(kit, zone, cols, rows, grid);
+  if (zone === "scenic" || zone === "side" || zone === "tech" || zone === "road" || zone === "lane" || zone === "vault" || zone === "ark" || zone === "vista") return paintRoute(kit, zone, cols, rows, grid);
   if (zone === "maze") return paintMaze(kit, cols, rows, grid);
   const indoor = zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot";
   if (zone === "bridge" || zone === "depot") return paintDeck(kit, zone, cols, rows, grid);
@@ -12632,6 +12863,12 @@ function paintGround(kit: number, zone: Zone) {
       g.imageSmoothingQuality = "high";
       stampPlate(g, plate, kit, zone, w, h);
       if (kit === 1) nibiruBlue(g, w, h);
+      const style = styleOf(kit);
+      if (style >= 10) {
+        const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
+        if (!pathTex.complete) return null;
+        gradePaths(g, w, h, style, zone);
+      }
       paintMouths(g, kit, zone, cols, rows, grid);
       groundCache.set(pkey, cnv);
       return cnv;
@@ -12702,6 +12939,12 @@ function paintGround(kit: number, zone: Zone) {
       stampPlate(g, plate, kit, zone, w, h);
       if (zone === "pad") paintLanding(g, kit, cols, rows, grid);
       if (kit === 1) nibiruBlue(g, w, h);
+      const style = styleOf(kit);
+      if (style >= 10) {
+        const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
+        if (!pathTex.complete) return null;
+        gradePaths(g, w, h, style, zone);
+      }
       paintMouths(g, kit, zone, cols, rows, grid);
       groundCache.set(pkey, cnv);
       return cnv;

@@ -1359,6 +1359,13 @@ export function SolarXGame() {
     landRef.current.one = ranks.slice();
   }
   function openOne() {
+    const sim = simRef.current;
+    const land = landRef.current;
+    if (sim && land) {
+      const years = Math.max(0, Number(sim.sanctMed) || 0, Number(land.sanctMed) || 0);
+      sim.sanctMed = years;
+      land.sanctMed = years;
+    }
     oneHeld.current = modeRef.current === "play";
     if (oneHeld.current) setModeBoth("paused");
     setOneOpen(true);
@@ -4742,6 +4749,7 @@ export function SolarXGame() {
       {oneOpen && simRef.current ? (
         <TheOneShop
           sim={simRef.current}
+          land={landRef.current}
           tick={oneTick}
           askRef={oneAskRef}
           onBuy={(index) => {
@@ -6335,14 +6343,23 @@ const ONE_NOTES = [
   "How hard punches and kicks hit.",
   "How much hurt the bar can take.",
 ];
+function sanctArtName(name: string) {
+  if (name === "ice") return "Ice";
+  if (name === "ki") return "Ki";
+  if (name === "lightning") return "Lightning";
+  return "Fire";
+}
+
 function TheOneShop({
   sim,
+  land,
   tick,
   askRef,
   onBuy,
   onClose,
 }: {
   sim: Sim;
+  land: { sanctMed?: number; arts?: string[]; stars?: number; on?: boolean; place?: string } | null;
   tick: number;
   askRef: { current: null | { yes: () => void; no: () => void } };
   onBuy: (index: number) => void;
@@ -6350,6 +6367,25 @@ function TheOneShop({
 }) {
   const ranks = oneRanksOf(sim);
   const mana = sim.mana || 0;
+  const tracked = Math.max(0, Number(sim.sanctMed) || 0, Number(land?.sanctMed) || 0);
+  const due = nextSanctArt({
+    sanctMed: tracked,
+    arts: land?.arts && land.arts.length ? land.arts : sim.arts || ["push"],
+    stars: land?.stars || 0,
+    place: land?.on ? land.place || "" : "",
+  });
+  const nextName = due ? sanctArtName(due.name) : "";
+  const years = Math.max(tracked, due ? Math.max(0, due.need - due.left) : 0);
+  const fill = !due || due.left <= 0 ? 1 : Math.max(0, Math.min(1, years / Math.max(1, due.need)));
+  const yearNote = !due
+    ? "Every power is unlocked."
+    : due.left > 0
+      ? `${due.left.toLocaleString("en-US")} more years to unlock ${nextName}.`
+      : !due.starOk
+        ? `${nextName} needs a world of three stars or higher.`
+        : due.spent
+          ? `${nextName} is ready. This sanctuary has already given its power.`
+          : `${nextName} is ready. Meditate at a sanctuary to unlock it.`;
   const [ask, setAsk] = useState<number | null>(null);
   const pending = ask == null ? null : {
     index: ask,
@@ -6385,6 +6421,17 @@ function TheOneShop({
           </button>
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-white/80">You hold {compactAmount(mana, 12)} t. Each level is 50% stronger. Levels cost 100 t, then 1,000 t, then 10,000 t.</p>
+        <div className="mt-2 border-t border-white/10 pt-2">
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">Meditation</p>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-white">{years.toLocaleString("en-US")} years</p>
+            <p className="shrink-0 text-[11px] text-[#e8c56a]">{due ? nextName : "Complete"}</p>
+          </div>
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/15" aria-label={due ? `${Math.round(fill * 100)} percent toward ${nextName}` : "Every power unlocked"}>
+            <div className="h-full rounded-full bg-[#e8c56a]" style={{ width: `${Math.round(fill * 100)}%` }} />
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-white/65">{yearNote}</p>
+        </div>
         {ONE_UPS.map((name, index) => {
           const rank = ranks[index] ?? 0;
           const cost = oneManaCost(rank);
