@@ -3513,7 +3513,7 @@ export function SolarXGame() {
               onDone={(id) => setTicks((list) => list.filter((item) => item.id !== id))}
             />
           ))}
-          <div className={landed && mode === "play" ? "pointer-events-none absolute top-10 left-0 z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
+          <div className={landed && mode === "play" ? "pointer-events-none absolute top-10 left-[max(1.5rem,env(safe-area-inset-left))] z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
           <div className={mode === "play" ? (landed ? "pointer-events-none w-full" : phoneSide ? "pointer-events-none w-full" : "pointer-events-none mt-3 w-36 landscape:mt-1") : "hidden"}>
             {landed ? null : (
             <>
