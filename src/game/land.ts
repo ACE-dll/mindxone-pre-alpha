@@ -147,6 +147,8 @@ export function freshLand() {
 		dojoAsked: false,
 		tradePrompt: "" as string,
 		tradeCd: 0,
+		bankPrompt: "" as string,
+		bankCd: 0,
 		arkHold: false,
 		arkPull: 0,
 		arkStorm: 0,
@@ -2041,6 +2043,22 @@ function offerTrade(land) {
 	if (dist > 1.5) return;
 	land.tradePrompt = "offer";
 	folk.say = "Would you like to trade?";
+	folk.sayT = 2.8;
+	folk.sayCd = 4;
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+}
+function offerBank(land) {
+	if (!land || land.zone !== "vault" || land.bankPrompt || land.med > 0 || land.downed || land.dropping || land.veilPhase) return;
+	if ((land.bankCd || 0) > 0) return;
+	const folk = folks.find((one) => one.id === "banker" && one.hp > 0);
+	if (!folk) return;
+	const { cols, rows } = metrics("vault");
+	const dist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (dist > 1.6) return;
+	land.bankPrompt = "offer";
+	folk.say = "Deposit gold?";
 	folk.sayT = 2.8;
 	folk.sayCd = 4;
 	const dx = land.x - folk.x;
@@ -5721,13 +5739,21 @@ function stepFolks(land, dt) {
 	syncPods(land, dt);
 	refreshArk(land);
 	if ((land.tradeCd || 0) > 0) land.tradeCd = Math.max(0, land.tradeCd - dt);
+	if ((land.bankCd || 0) > 0) land.bankCd = Math.max(0, land.bankCd - dt);
 	if (land.zone === "lab" && land.tradePrompt) {
 		const keeper = folks.find((one) => one.id === "k-lab" && one.hp > 0);
 		const room = metrics("lab");
 		const away = !keeper || Math.hypot((land.x - keeper.x) * room.cols, (land.y - keeper.y) * room.rows) > 2.4;
 		if (away) land.tradePrompt = "";
 	}
+	if (land.zone === "vault" && land.bankPrompt) {
+		const teller = folks.find((one) => one.id === "banker" && one.hp > 0);
+		const room = metrics("vault");
+		const away = !teller || Math.hypot((land.x - teller.x) * room.cols, (land.y - teller.y) * room.rows) > 2.4;
+		if (away) land.bankPrompt = "";
+	} else if (land.zone !== "vault") land.bankPrompt = "";
 	offerTrade(land);
+	offerBank(land);
 	stepArkTale(land, dt);
 	const mind = (land.kit === 2 || land.kit === 5) && !peopleSprite(land.kit, 0, "m");
 	const { cols, rows } = metrics(land.zone);

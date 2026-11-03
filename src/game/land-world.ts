@@ -1011,7 +1011,6 @@ function buildProps(zone: Zone, kit = 0, door = 0): PropDef[] {
   }
   if (zone === "vault") {
     return [
-      { id: "counter", kind: "desk", c: 2, r: 5, cw: 9, ch: 1, block: "all", hp: 80, tall: 1.15, layer: "sort" },
       sign("sign-out", 8, 8, "Street"),
     ];
   }
@@ -2613,7 +2612,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
   }
   if (zone === "lab") {
     return [
-      at("lab", "k-lab", 6, 5, 0, { key: "lab", chat: ["Do not drink the blue one. Or the green one. The clear one is also a no.", "The instruments are here when you need them."] }),
+      at("lab", "k-lab", 6, 5, 0, { key: "lab", chat: ["Do not drink the blue one. Or the green one. The clear one is also a no.", "Ten tons of gold buy one ton of manna. The world notices, a little."] }),
       at("lab", "b1", 5, 2, 0, { chat: ["I labeled the jars. Then I labeled the labels.", "Please do not put the table through the wall."] }),
       at("lab", "b2", 7, 2, 0, { wander: true, chat: ["Science is just cooking with more apologies.", "If it glows, it is not soup."] }),
       at("lab", "b3", 2, 6, 2, { chat: ["I came for a measurement and stayed for the humming.", "The blue one looks like water. It is not water."] }),
@@ -2745,7 +2744,7 @@ export function folkSpots(zone: Zone, night: boolean, door: number, place: strin
     ];
   }
   if (zone === "vault") {
-    return [at("vault", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the vault of ${place || "this world"}.`, "The counter stays between us. The gold stays behind me.", "The door returns to the street. The houses are east."] })];
+    return [at("vault", "banker", 6, 3, 0, { role: "banker", wander: false, chat: [`I keep the books of ${place || "this world"}.`, "Leave gold with me. The world remembers the weight of it.", "The door returns to the street. The houses are east."] })];
   }
   if (zone === "scenic") {
     return [

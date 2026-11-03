@@ -47,6 +47,7 @@ export type Body = {
   prize?: boolean;
   weather?: string;
   folkEra?: number;
+  bank?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
 };
 
@@ -5637,6 +5638,40 @@ export function mintMana(sim, gold) {
 	sim.mana = (sim.mana || 0) + spend / 10;
 	return spend / 10;
 }
+function worldHere(sim, place) {
+	const name = String(place || "");
+	if (!name) return null;
+	return sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === name) || null;
+}
+function nudgeLife(body, sim, amount) {
+	if (!body || !(amount > 0)) return;
+	const cap = lifeCeiling(sim, body);
+	if (body.life >= cap) return;
+	body.life = Math.min(cap, body.life + amount);
+}
+export function depositGold(sim, place, gold) {
+	if (!sim || sim.ending || sim.over) return null;
+	const spend = Math.floor(Number(gold) / 10) * 10;
+	if (spend < 10 || sim.gold + 1e-6 < spend) return null;
+	const body = worldHere(sim, place);
+	if (!body || body.team !== 0) return null;
+	sim.gold -= spend;
+	body.bank = (Number(body.bank) || 0) + spend;
+	const rep = spend / 8000;
+	shiftProminence(sim, rep);
+	nudgeLife(body, sim, spend / 50000);
+	return { gold: spend, rep };
+}
+export function buyPlanetMana(sim, place, gold) {
+	if (!sim || sim.ending || sim.over) return null;
+	const spend = Math.floor(Number(gold) / 10) * 10;
+	if (spend < 10 || sim.gold + 1e-6 < spend) return null;
+	sim.gold -= spend;
+	const mana = spend / 10;
+	sim.mana = (sim.mana || 0) + mana;
+	nudgeLife(worldHere(sim, place), sim, spend / 140000);
+	return { gold: spend, mana };
+}
 export const ONE_UPS = ["Flight Speed", "Energy", "Charge Speed", "Defense", "Melee", "Health"];
 export function oneRanksOf(sim) {
 	const raw = sim && sim.one;
@@ -6573,9 +6608,10 @@ function growLife(sim, dt, events) {
 			const moonRate = 1 + moons * (.1 + .04 * (b.ranks?.[2] ?? 0));
 			const affinity = b.affinity === 3 ? 2 : b.affinity === 1 ? 1.15 : 1;
 			const growth = 1 + .12 * (b.ranks?.[0] ?? 0);
+			const banked = 1 + Math.min(0.28, (Number(b.bank) || 0) / 25000);
 			const empathy = empathyField(sim) ? 2 : 1;
 			const cap = lifeCeiling(sim, b);
-			b.life = Math.min(cap, b.life + dt * help * earth * nibiru * surge * starRate * moonRate * affinity * growth * empathy / tierDuration(b.life));
+			b.life = Math.min(cap, b.life + dt * help * earth * nibiru * surge * starRate * moonRate * affinity * growth * banked * empathy / tierDuration(b.life));
 			if (b.accursed && b.life >= 4) {
 				absolveWorld(sim, b);
 				events.push({ type: "fate", kind: "pardon", name: b.name || "A world" });
@@ -7461,7 +7497,8 @@ function dockMana(sim, ship, home, dt) {
 	steerShip(ship, star, tx, ty, dist > orbit + 70 ? pace : 150, dt);
 	if (dist < home.radius + 96) {
 		const stars = Math.max(1, Math.floor(home.life));
-		sim.mana = (sim.mana || 0) + dt * 0.012 * stars * stars;
+		const pace = 1 + Math.min(1, (Number(home.bank) || 0) / 20000);
+		sim.mana = (sim.mana || 0) + dt * 0.012 * stars * stars * pace;
 	}
 }
 function sacredPrey(sim) {

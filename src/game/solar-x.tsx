@@ -25,6 +25,8 @@ import {
   forgeWorld,
   worldQuote,
   mintMana,
+  depositGold,
+  buyPlanetMana,
   fillConsciousness,
   buyOne,
   buyFocus,
@@ -504,9 +506,14 @@ export function SolarXGame() {
   const [duelAsk, setDuelAsk] = useState<null | string>(null);
   const [tradeAsk, setTradeAsk] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
+  const [bankOpen, setBankOpen] = useState(false);
   const tradeAskRef = useRef(false);
   tradeAskRef.current = tradeAsk;
   const tradeHeld = useRef(false);
+  const [bankAsk, setBankAsk] = useState(false);
+  const bankAskRef = useRef(false);
+  bankAskRef.current = bankAsk;
+  const bankHeld = useRef(false);
   const duelAskRef = useRef<null | string>(null);
   duelAskRef.current = duelAsk;
   const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
@@ -569,7 +576,7 @@ export function SolarXGame() {
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
-  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || logOpen || mixOpen || account !== null;
+  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null;
   const healRef = useRef<() => void>(() => {});
   const metaSnapRef = useRef(false);
   const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
@@ -955,6 +962,10 @@ export function SolarXGame() {
     tradeAskRef.current = false;
     setTradeOpen(false);
     tradeHeld.current = false;
+    setBankAsk(false);
+    bankAskRef.current = false;
+    setBankOpen(false);
+    bankHeld.current = false;
     setMedHide(false);
     setMedShade(0);
     pushBanner("", 0, false);
@@ -976,6 +987,10 @@ export function SolarXGame() {
     tradeAskRef.current = false;
     setTradeOpen(false);
     tradeHeld.current = false;
+    setBankAsk(false);
+    bankAskRef.current = false;
+    setBankOpen(false);
+    bankHeld.current = false;
     wheelRef.current = false;
     setWheelOpen(false);
     joyRef.current = { ax: 0, ay: 0 };
@@ -1100,6 +1115,19 @@ export function SolarXGame() {
     land.tradeCd = 8;
     if (tradeHeld.current) {
       tradeHeld.current = false;
+      setModeBoth("play");
+    }
+  }
+
+  function closeBank() {
+    setBankOpen(false);
+    setBankAsk(false);
+    bankAskRef.current = false;
+    const land = landRef.current;
+    land.bankPrompt = "";
+    land.bankCd = 8;
+    if (bankHeld.current) {
+      bankHeld.current = false;
       setModeBoth("play");
     }
   }
@@ -2108,6 +2136,11 @@ export function SolarXGame() {
             tradeAskRef.current = trading;
             setTradeAsk(trading);
           }
+          const banking = landNow.bankPrompt === "offer";
+          if (banking !== bankAskRef.current) {
+            bankAskRef.current = banking;
+            setBankAsk(banking);
+          }
           if (landNow.iceSealed) {
             landNow.iceSealed = false;
             if (sim) {
@@ -2780,7 +2813,8 @@ export function SolarXGame() {
         if (forgeOpen) { setForgeOpen(false); return true; }
         if (affinityOpen) { setAffinityOpen(false); return true; }
         if (mintOpen) { closeMint(); return true; }
-        if (tradeOpen) { setTradeOpen(false); return true; }
+        if (tradeOpen) { closeTrade(); return true; }
+        if (bankOpen) { closeBank(); return true; }
         if (leaveAsk) { setLeaveAsk(false); return true; }
         if (medAsk) { setMedAsk(null); return true; }
         if (duelAsk) { pickDuel("no"); return true; }
@@ -2789,6 +2823,13 @@ export function SolarXGame() {
           landRef.current.tradeCd = 8;
           tradeAskRef.current = false;
           setTradeAsk(false);
+          return true;
+        }
+        if (bankAsk && !bankOpen) {
+          landRef.current.bankPrompt = "";
+          landRef.current.bankCd = 8;
+          bankAskRef.current = false;
+          setBankAsk(false);
           return true;
         }
         return false;
@@ -2838,6 +2879,26 @@ export function SolarXGame() {
           landRef.current.tradeCd = 8;
           tradeAskRef.current = false;
           setTradeAsk(false);
+          return true;
+        }
+        return true;
+      }
+      if (bankAsk && !bankOpen) {
+        if (e.code === "KeyY" || e.code === "Enter") {
+          landRef.current.bankPrompt = "";
+          landRef.current.bankCd = 8;
+          bankAskRef.current = false;
+          setBankAsk(false);
+          bankHeld.current = modeRef.current === "play";
+          if (bankHeld.current) setModeBoth("paused");
+          setBankOpen(true);
+          return true;
+        }
+        if (e.code === "KeyN") {
+          landRef.current.bankPrompt = "";
+          landRef.current.bankCd = 8;
+          bankAskRef.current = false;
+          setBankAsk(false);
           return true;
         }
         return true;
@@ -4478,6 +4539,46 @@ export function SolarXGame() {
         </div>
       ) : null}
 
+      {bankAsk && !bankOpen ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-2xl leading-tight text-white">Deposit gold?</h2>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => {
+                  landRef.current.bankPrompt = "";
+                  landRef.current.bankCd = 8;
+                  bankAskRef.current = false;
+                  setBankAsk(false);
+                  bankHeld.current = modeRef.current === "play";
+                  if (bankHeld.current) setModeBoth("paused");
+                  setBankOpen(true);
+                }}
+              >
+                Yes
+                <KeyHint k="Y" />
+              </button>
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => {
+                  landRef.current.bankPrompt = "";
+                  landRef.current.bankCd = 8;
+                  bankAskRef.current = false;
+                  setBankAsk(false);
+                }}
+              >
+                No
+                <KeyHint k="N" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {duelAsk ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
@@ -4543,16 +4644,36 @@ export function SolarXGame() {
       ) : null}
 
       {tradeOpen && simRef.current ? (
-        <TradeMana
+        <GoldCounter
           sim={simRef.current}
           place={landRef.current.place}
           tick={nameTick}
-          onBought={() => {
+          mode="mana"
+          onDone={(mana) => {
             ensureAudio().unlock();
             ensureAudio().play("upgrade");
+            showHint(`${compactAmount(mana, 12)} t manna. This world inches toward its next star.`);
             setNameTick((n) => n + 1);
           }}
           onClose={closeTrade}
+        />
+      ) : null}
+
+      {bankOpen && simRef.current ? (
+        <GoldCounter
+          sim={simRef.current}
+          place={landRef.current.place}
+          tick={nameTick}
+          mode="bank"
+          onDone={(gold) => {
+            const live = simRef.current;
+            if (live) landRef.current.prominence = live.prominence || 0;
+            ensureAudio().unlock();
+            ensureAudio().play("upgrade");
+            showHint(`The teller takes ${compactAmount(gold, 12)} t gold. This world thinks better of you.`);
+            setNameTick((n) => n + 1);
+          }}
+          onClose={closeBank}
         />
       ) : null}
 
@@ -4719,6 +4840,10 @@ export function SolarXGame() {
             tradeHeld.current = false;
             setTradeAsk(false);
             tradeAskRef.current = false;
+            setBankOpen(false);
+            bankHeld.current = false;
+            setBankAsk(false);
+            bankAskRef.current = false;
             setLogOpen(false);
             logHeld.current = false;
             setGuideOpen(false);
@@ -6644,34 +6769,66 @@ function EvolveShop({
   );
 }
 
-function TradeMana({
+function GoldCounter({
   sim,
   place,
   tick,
-  onBought,
+  mode,
+  onDone,
   onClose,
 }: {
   sim: Sim;
   place: string;
   tick: number;
-  onBought: () => void;
+  mode: "bank" | "mana";
+  onDone: (amount: number) => void;
   onClose: () => void;
 }) {
-  const body = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === place && b.team === 0);
+  const gold = sim.gold || 0;
+  const purse = Math.floor(gold / 10) * 10;
+  const packs = [100, 1000, 10000, purse].filter((n, i, all) => n >= 10 && n <= purse + 1e-6 && all.indexOf(n) === i);
+  const bank = mode === "bank";
+  function give(amount: number) {
+    if (bank) {
+      const got = depositGold(sim, place, amount);
+      if (got) onDone(got.gold);
+      return;
+    }
+    const got = buyPlanetMana(sim, place, amount);
+    if (got) onDone(got.mana);
+  }
   return (
     <div className="side-sheet absolute inset-0 z-[82] flex items-end justify-center bg-black/55 p-3 pb-[max(1rem,env(safe-area-inset-bottom))]" data-tick={tick}>
       <div className="w-full max-w-sm rounded-2xl bg-[#0c0d12]/95 p-5 ring-1 ring-[#e8c56a]/80">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">Trade</p>
-            <h2 className="font-display text-3xl leading-none text-white">{body?.name || "This world"}</h2>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">{bank ? "Teller" : "Scientist"}</p>
+            <h2 className="font-display text-3xl leading-none text-white">{bank ? "Deposit" : "Buy manna"}</h2>
           </div>
           <button type="button" className="min-h-11 px-2 text-sm text-white" onClick={onClose}>
             Close
           </button>
         </div>
-        <p className="mt-2 text-[11px] leading-snug text-white/80">Give this world manna. The next star ends the monks' hunt.</p>
-        {body ? <ConsciousnessOffer sim={sim} body={body} onBought={onBought} /> : <p className="mt-3 text-sm text-white">This world cannot take manna.</p>}
+        <p className="mt-2 text-[11px] leading-snug text-white/80">
+          {bank
+            ? "Leave gold with the teller. Your name on this world rises with the amount. The world grows a little faster, and manna comes in faster."
+            : "Ten tons of gold buy one ton of manna. This world moves toward its next star, less than a deposit at the bank."}
+        </p>
+        <p className="mt-2 text-[11px] text-white/75">You hold {compactAmount(gold, 12)} t gold{bank ? "" : ` · ${compactAmount(sim.mana || 0, 12)} t manna`}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {packs.map((amount) => (
+            <button
+              key={amount}
+              type="button"
+              className="rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              onClick={() => give(amount)}
+            >
+              {amount === purse ? `All · ${compactAmount(amount, 8)} t` : `${compactAmount(amount, 8)} t`}
+            </button>
+          ))}
+        </div>
+        {purse < 10 ? <p className="mt-2 text-[11px] text-[#ffb089]">You need at least 10 t gold.</p> : null}
       </div>
     </div>
   );
