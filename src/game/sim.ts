@@ -88,6 +88,7 @@ export type SimEvent =
   | { type: "collapse"; how: "hole" | "gamma" }
   | { type: "voice"; line: string; how: "hole" | "gamma" | "note" }
   | { type: "reborn" }
+  | { type: "holeMana"; amount: number }
   | { type: "sealed" };
 
 export type Input = { ax: number; ay: number; releaseEdge: boolean; absorbEdge: boolean; absorbChain?: boolean; flareEdge: boolean; pick: { x: number; y: number } | null; releasePower?: number };
@@ -3447,6 +3448,15 @@ function drinkLight(sim, star, dt, heavy) {
 		if (d < Math.max(8, star.radius * .55)) p.life = 0;
 	}
 }
+function holeManna(sim, planet) {
+	if (!sim || !planet || planet.holePaid || planet.kind !== "planet" || planet.team !== 0) return;
+	planet.holePaid = true;
+	const stars = Math.max(0, Math.floor(Number(planet.life) || 0));
+	if (stars <= 0) return;
+	const gain = stars * 10;
+	sim.mana = (sim.mana || 0) + gain;
+	sim.holeMana = (sim.holeMana || 0) + gain;
+}
 function pullInto(sim, star, dt) {
 	for (const b of sim.bodies) {
 		if (b.dead || b.kind === "star") continue;
@@ -3461,7 +3471,10 @@ function pullInto(sim, star, dt) {
 		b.vy = dy / d * speed;
 		b.radius = Math.max(.15, b.radius * (1 - dt * 1.8));
 		if (d < Math.max(24, star.radius * 1.1)) {
-			if (b.kind === "planet") markLost(sim, b);
+			if (b.kind === "planet") {
+				if (sim.rebirth === "hole") holeManna(sim, b);
+				markLost(sim, b);
+			}
 			burst(sim, b.x, b.y, "#fff6e4", 6, 40);
 			kill(b);
 		}
@@ -3542,6 +3555,11 @@ function playRebirth(sim, dt, events) {
 	keepLiving(sim.particles, (p) => p.life > 0);
 }
 function plantBrownDwarf(sim, events, line) {
+	if (sim.rebirth === "hole") {
+		for (const b of sim.bodies) if (!b.dead && b.kind === "planet") holeManna(sim, b);
+	}
+	const gained = sim.holeMana || 0;
+	sim.holeMana = 0;
 	const gold = sim.gold || 0;
 	const gems = sim.gems || 0;
 	const he3 = sim.he3 || 0;
@@ -3636,6 +3654,7 @@ function plantBrownDwarf(sim, events, line) {
 		how: "note"
 	});
 	events.push({ type: "reborn" });
+	if (gained > 0) events.push({ type: "holeMana", amount: gained });
 }
 export function acceptVoice(sim) {
 	if (!sim || sim.rebirthPhase !== "line") return;
@@ -5623,7 +5642,7 @@ export function oneRanksOf(sim) {
 }
 export function oneManaCost(rank) {
 	const n = Math.max(0, Math.min(2, Math.floor(Number(rank) || 0)));
-	return 10 * Math.pow(1.5, n);
+	return 100 * Math.pow(10, n);
 }
 export function buyOne(sim, index) {
 	if (!sim || index < 0 || index > 5) return false;

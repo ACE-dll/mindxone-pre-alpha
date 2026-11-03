@@ -1172,7 +1172,8 @@ export function SolarXGame() {
         setSealPose("");
         setOne("live");
         handToStar(2000);
-      } else if (e.type === "sealed") record("The black hole closed.");
+      } else if (e.type === "holeMana") record(`${compactAmount(e.amount, 12)} t manna from the worlds the hole swallowed.`);
+      else if (e.type === "sealed") record("The black hole closed.");
       else if (e.type === "alert") record(e.name.includes("maw") ? "Warships are circling a black hole." : e.name.includes("black hole") ? "A black hole is ahead." : `Scout report: ${e.name}.`);
       else if (e.type === "theft") record("A moon is being taken.");
       if (e.type === "capture") {
@@ -4084,7 +4085,7 @@ export function SolarXGame() {
           <div className="side-fit w-full max-w-sm rounded-2xl border border-border bg-surface p-5 text-center">
             <h2 className="font-display text-3xl text-fg side-title">Turn Star into Black Hole?</h2>
             <p className="mt-3 text-sm leading-snug text-muted">
-              The star squeezes shut. Every world and ship in this system is pulled in and destroyed.
+              The star squeezes shut. Every world and ship in this system is pulled in and destroyed. Each world leaves ten tons of manna for every star it had.
             </p>
             <button
               type="button"
@@ -5920,7 +5921,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
             <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
             <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
-            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong as the one before it, and costs half again as much. The first level of each is ten tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
+            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong. They cost 100 tons, then 1,000 tons, then 10,000 tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
           </GuideBlock>
           <GuideBlock title="The One">
             <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
@@ -5934,7 +5935,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>The thin rainbow bar is consciousness: the stars of every world still loyal to you, out of 42. Higher consciousness draws stronger enemies and stronger help.</p>
             <p>Pause opens the star menu. From there you save, load, create a planet, turn the camera, and read what you hold.</p>
             <p>Evolve, on your star, buys Hull, Gravity well, Drive, and Appetite. Hull soaks damage. Gravity reaches farther. Drive moves faster. Appetite gets more mass from what you swallow.</p>
-            <p>Black Hole needs a Brilliant Star or hotter. It asks first. Yes turns the star into a black hole. The system is squeezed in and destroyed, then The One wakes on a new brown dwarf. Gold, diamonds, helium-3, and manna stay.</p>
+            <p>Black Hole needs a Brilliant Star or hotter. It asks first. Yes turns the star into a black hole. The system is squeezed in and destroyed, then The One wakes on a new brown dwarf. Each world the hole swallows leaves ten tons of manna for every star it had. Gold, diamonds, helium-3, and the manna stay.</p>
             <p>At 90% of a singularity the Black Hole button becomes a gamma ray burst. It clears the sky. Your gold, diamonds, helium-3, and manna stay, and The One wakes on a new brown dwarf.</p>
             <p>Warp jumps to another part of the universe once it is charged. Black holes pull and do not give mass back. A hot enough star can climb out. Stand on the warning and close the hole.</p>
           </GuideBlock>
@@ -6349,7 +6350,7 @@ function TheOneShop({
             Close
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-white/80">You hold {compactAmount(mana, 12)} t. Each level is 50% stronger, and costs 50% more. First level is 10 t.</p>
+        <p className="mt-1.5 text-[11px] leading-snug text-white/80">You hold {compactAmount(mana, 12)} t. Each level is 50% stronger. Levels cost 100 t, then 1,000 t, then 10,000 t.</p>
         {ONE_UPS.map((name, index) => {
           const rank = ranks[index] ?? 0;
           const cost = oneManaCost(rank);
@@ -6375,7 +6376,7 @@ function TheOneShop({
                   style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                   onClick={() => onBuy(index)}
                 >
-                  {maxed ? "Maxed" : `Lv ${rank + 1} · ${mannaPrice(cost)} t`}
+                  {maxed ? "Maxed" : `Lv ${rank + 1} · ${compactAmount(cost, 8)} t`}
                 </button>
               </div>
             </div>
