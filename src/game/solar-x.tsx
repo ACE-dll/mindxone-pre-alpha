@@ -1352,6 +1352,7 @@ export function SolarXGame() {
 
   const evolveHeld = useRef(false);
   const oneHeld = useRef(false);
+  const oneAskRef = useRef<null | { yes: () => void; no: () => void }>(null);
   function applyOne(sim: Sim | null) {
     const ranks = oneRanksOf(sim);
     if (sim) sim.one = ranks;
@@ -2761,6 +2762,7 @@ export function SolarXGame() {
         if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
         if (guideOpen) { setGuideOpen(false); return true; }
         if (logOpen) { closeLog(); return true; }
+        if (oneAskRef.current) { oneAskRef.current.no(); return true; }
         if (oneOpen) { closeOne(); return true; }
         if (evolveOpen) { closeEvolve(); return true; }
         if (manageOpen) { setManageOpen(false); return true; }
@@ -2779,6 +2781,11 @@ export function SolarXGame() {
           return true;
         }
         return false;
+      }
+      if (oneAskRef.current) {
+        if (e.code === "KeyY" || e.code === "Enter") { oneAskRef.current.yes(); return true; }
+        if (e.code === "KeyN") { oneAskRef.current.no(); return true; }
+        return true;
       }
       if (leaveAsk) {
         if (e.code === "KeyY" || e.code === "Enter") { beginVeil(() => departWorld()); return true; }
@@ -4736,6 +4743,7 @@ export function SolarXGame() {
         <TheOneShop
           sim={simRef.current}
           tick={oneTick}
+          askRef={oneAskRef}
           onBuy={(index) => {
             const live = simRef.current;
             if (!live || !buyOne(live, index)) return;
@@ -6330,16 +6338,40 @@ const ONE_NOTES = [
 function TheOneShop({
   sim,
   tick,
+  askRef,
   onBuy,
   onClose,
 }: {
   sim: Sim;
   tick: number;
+  askRef: { current: null | { yes: () => void; no: () => void } };
   onBuy: (index: number) => void;
   onClose: () => void;
 }) {
   const ranks = oneRanksOf(sim);
   const mana = sim.mana || 0;
+  const [ask, setAsk] = useState<number | null>(null);
+  const pending = ask == null ? null : {
+    index: ask,
+    name: ONE_UPS[ask] || "This attribute",
+    cost: oneManaCost(ranks[ask] ?? 0),
+  };
+  useEffect(() => {
+    if (!pending) {
+      askRef.current = null;
+      return;
+    }
+    askRef.current = {
+      yes: () => {
+        onBuy(pending.index);
+        setAsk(null);
+      },
+      no: () => setAsk(null),
+    };
+    return () => {
+      askRef.current = null;
+    };
+  }, [ask, askRef, onBuy, pending]);
   return (
     <div className="side-sheet absolute inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/80 p-3" data-tick={tick}>
       <div className="side-fit my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-[#0c0d12] p-3.5 ring-1 ring-[#e8c56a]/80">
@@ -6376,7 +6408,7 @@ function TheOneShop({
                   disabled={maxed || !afford}
                   className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
                   style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                  onClick={() => onBuy(index)}
+                  onClick={() => setAsk(index)}
                 >
                   {maxed ? "Maxed" : `Lv ${rank + 1} · ${compactAmount(cost, 8)} t`}
                 </button>
@@ -6385,6 +6417,36 @@ function TheOneShop({
           );
         })}
       </div>
+      {pending ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-xs rounded-2xl bg-[#0c0d12] p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-3xl leading-none text-white">Upgrade?</h2>
+            <p className="mt-3 text-sm leading-snug text-white">{pending.name} costs {compactAmount(pending.cost, 12)} t manna.</p>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => {
+                  onBuy(pending.index);
+                  setAsk(null);
+                }}
+              >
+                Yes
+                <KeyHint k="Y" />
+              </button>
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => setAsk(null)}
+              >
+                No
+                <KeyHint k="N" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
