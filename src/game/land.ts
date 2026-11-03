@@ -245,6 +245,10 @@ var fireReleaseDown = null;
 var fireReleaseUp = null;
 var fireReleaseSide = null;
 var fireReleaseLeft = null;
+var fireTapDown = null;
+var fireTapUp = null;
+var fireTapSide = null;
+var fireTapLeft = null;
 var iceReleaseDown = null;
 var iceReleaseUp = null;
 var iceReleaseSide = null;
@@ -487,9 +491,9 @@ export function armLandArt() {
 		walkUpB = new Image();
 		walkUpB.src = "/land/one/walk-up-b.png?v=walk3";
 		walkSideA = new Image();
-		walkSideA.src = "/land/one/walk-side-a.png?v=walk3";
+		walkSideA.src = "/land/one/walk-side-a.png?v=walk4";
 		walkSideB = new Image();
-		walkSideB.src = "/land/one/walk-side-b.png?v=walk3";
+		walkSideB.src = "/land/one/walk-side-b.png?v=walk4";
 		powerDown = new Image();
 		powerDown.src = "/land/one/power-down.png?v=pow2";
 		powerUp = new Image();
@@ -542,6 +546,14 @@ export function armLandArt() {
 		fireReleaseSide.src = "/land/one/fire-release-side.png?v=fire9";
 		fireReleaseLeft = new Image();
 		fireReleaseLeft.src = "/land/one/fire-release-left.png?v=fire9";
+		fireTapDown = new Image();
+		fireTapDown.src = "/land/one/fire-tap-down.png?v=firetap1";
+		fireTapUp = new Image();
+		fireTapUp.src = "/land/one/fire-tap-up.png?v=firetap1";
+		fireTapSide = new Image();
+		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap1";
+		fireTapLeft = new Image();
+		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap1";
 		iceReleaseDown = new Image();
 		iceReleaseDown.src = "/land/one/ice-release-down.png?v=ice2";
 		iceReleaseUp = new Image();
@@ -6223,6 +6235,13 @@ function archiveBall(land) {
 	if (land.orbs.length > 14) land.orbs.shift();
 	land.ball = 0;
 }
+function fireTapImg(face) {
+	if (face === 0 && ready(fireTapDown)) return fireTapDown;
+	if (face === 3 && ready(fireTapUp)) return fireTapUp;
+	if (face === 1 && ready(fireTapLeft)) return fireTapLeft;
+	if (ready(fireTapSide)) return fireTapSide;
+	return null;
+}
 function launchBall(land, kind) {
 	archiveBall(land);
 	const speed = .72;
@@ -6235,21 +6254,25 @@ function launchBall(land, kind) {
 	const reachX = CHAR * .42;
 	const handY = CHAR * .8;
 	let planted = false;
-	if (kind === "fire" && ready(shotPose)) {
-		const img = stageOne(shotPose);
-		if (bitmapSize(img)) {
-			const { cols, rows } = metrics(land.zone);
-			const aw = cols * TILE;
-			const ah = rows * TILE;
-			const height = 768 * CHAR * 1.26;
-			const bodyW = spanOf(img, height);
-			const flip = land.face === 1;
-			const [hx, hy] = fireHand(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
-			const ang = heading(land.face);
-			const nudge = height * 0.14;
-			land.bx = (hx + Math.cos(ang) * nudge) / aw;
-			land.by = (hy + Math.sin(ang) * nudge) / ah;
-			planted = true;
+	if (kind === "fire") {
+		const posed = fireTapImg(land.face);
+		const src = posed || (ready(shotPose) ? shotPose : null);
+		if (src) {
+			const img = stageOne(src);
+			if (bitmapSize(img)) {
+				const { cols, rows } = metrics(land.zone);
+				const aw = cols * TILE;
+				const ah = rows * TILE;
+				const height = 768 * CHAR * 1.26;
+				const bodyW = spanOf(img, height);
+				const flip = !posed && land.face === 1;
+				const [hx, hy] = fireHand(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
+				const ang = heading(land.face);
+				const nudge = height * 0.14;
+				land.bx = (hx + Math.cos(ang) * nudge) / aw;
+				land.by = (hy + Math.sin(ang) * nudge) / ah;
+				planted = true;
+			}
 		}
 	}
 	if (!planted) {
@@ -6381,6 +6404,7 @@ function tapArt(land) {
 		land.pushTap = false;
 		land.hitDmg = Math.round(7 * rank.dmg);
 		launchBall(land, "fire");
+		land.shot = 0.36;
 		land.ball *= rank.range;
 		hear(land, "fire");
 	} else if (art === "ice") {
@@ -6786,6 +6810,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.pushTap = false;
 			land.hitDmg = Math.round(7 * rank.dmg);
 			launchBall(land, "fire");
+			land.shot = 0.36;
 			land.ball *= rank.range;
 			hear(land, "fire");
 		} else if (art === "ice" && charged) {
@@ -6854,6 +6879,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.hitDmg = Math.round(7 * rank.dmg);
 			land.pushTap = false;
 			launchBall(land, "fire");
+			land.shot = 0.36;
 			land.ball *= rank.range;
 			hear(land, "fire");
 		} else if (art === "ice") {
@@ -7861,6 +7887,16 @@ function pickOnePose(state) {
 		const old = state.face === 0 ? boltDown : state.face === 3 ? boltUp : state.face === 1 ? boltLeft : boltSide;
 		if (ready(old)) return { img: old, flip: false, mul: 1, beam: false };
 	}
+	if ((state.art || "") === "fire" && (state.shot || 0) > 0 && ready(fireTapDown)) {
+		const down = fireTapDown;
+		const up = fireTapUp;
+		const side = fireTapSide;
+		const left = fireTapLeft;
+		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(up)) return { img: up, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(left)) return { img: left, flip: false, mul: 1, beam: false };
+		if (ready(side)) return { img: side, flip: state.face === 1, mul: 1, beam: false };
+	}
 	if (ready(tapDown) && tapRelease(state)) {
 		const down = tapDown;
 		const up = tapUp;
@@ -7999,7 +8035,7 @@ function pickOnePose(state) {
 	};
 	if ((state.face === 1 || state.face === 2) && ready(walkSideA) && ready(walkSideB)) return {
 		img: pace ? walkSideB : walkSideA,
-		flip: state.face === 2,
+		flip: state.face === 1,
 		mul: 1,
 		beam: false
 	};
