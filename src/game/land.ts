@@ -10497,9 +10497,8 @@ function stampDim(ctx, img, cx, footY, dw, dh) {
 	ctx.drawImage(dimCanvas, cx - dw / 2, footY - dh, dw, dh);
 }
 const ROOF = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1 };
-const SKY_ZONE = { pad: 1, town: 1, homes: 1, sanctuary: 1, grounds: 1, fields: 1, meadow: 1, beach: 1, temple: 1, station: 1, base: 1, yard: 1 };
 function aboveGround(zone) {
-	return !!SKY_ZONE[zone];
+	return !!zone && !indoorZone(zone);
 }
 function skyWeather(land) {
 	if (!land || !aboveGround(land.zone)) return "fair";
@@ -10523,7 +10522,7 @@ function hotPixel(data, w, h, x, y) {
 	const r = data[i];
 	const g = data[i + 1];
 	const b = data[i + 2];
-	return r > 155 && r > g + 28 && r > b + 50 && b < 130 && g < 185;
+	return r > 190 && r > g + 70 && r > b + 100 && g < 130 && b < 80;
 }
 function cellLava(px, cols, rows, c, r) {
 	if (!px) return false;
@@ -10551,7 +10550,7 @@ function weatherCoat(land) {
 	const weather = skyWeather(land);
 	if (weather !== "snow" && weather !== "leaves") return null;
 	const kit = land.kit | 0;
-	const key = `${land.place}|${kit}|${land.zone}|${weather}|v3`;
+	const key = `${land.place}|${kit}|${land.zone}|${weather}|v4`;
 	const hit = weatherCache.get(key);
 	if (hit) return hit;
 	const field = pic(weather === "snow" ? "/land/weather/snow.jpg" : "/land/weather/leaves.png");
@@ -10591,6 +10590,8 @@ function weatherCoat(land) {
 		g.globalCompositeOperation = "destination-out";
 		for (let r = 0; r < rows; r++) {
 			for (let c = 0; c < cols; c++) {
+				const ch = groundAt(land.zone, c, r, kit);
+				if (ch === "p" || ch === "T" || ch === "S" || ch === "X") continue;
 				if (!cellLava(px, cols, rows, c, r)) continue;
 				const cx = (c + .5) * TILE;
 				const cy = (r + .5) * TILE;
@@ -10639,7 +10640,7 @@ function weatherCoat(land) {
 }
 var thawSheets = /* @__PURE__ */ new Map();
 function thawKey(land) {
-	return `${land.place}|${land.kit | 0}|${land.zone}|snow`;
+	return `${land.place}|${land.kit | 0}|${land.zone}|snow|v4`;
 }
 function snowSheet(land) {
 	const thawed = thawSheets.get(thawKey(land));
