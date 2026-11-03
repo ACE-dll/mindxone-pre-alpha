@@ -3584,6 +3584,7 @@ export function SolarXGame() {
             </div>
             ) : null}
             {landed ? (
+              <>
               <div className="mt-1.5" aria-label="Energy charge">
                 <p className="text-[10px] uppercase tracking-[0.16em] text-[#b6ffc9]">Energy</p>
                 <div className="mt-1 flex gap-0.5">
@@ -3612,6 +3613,7 @@ export function SolarXGame() {
                 The One
                 <KeyHint k="O" />
               </button>
+              </>
             ) : null}
             {!landed && hud.shieldShow ? (
               <div className="mt-1.5">
