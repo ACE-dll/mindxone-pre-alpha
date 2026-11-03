@@ -531,13 +531,13 @@ export function armLandArt() {
 		pushTapLeft = new Image();
 		pushTapLeft.src = "/land/one/push-tap-left.png?v=neo1";
 		fireChargeDown = new Image();
-		fireChargeDown.src = "/land/one/fire-charge-down.png?v=fire10";
+		fireChargeDown.src = "/land/one/fire-charge-down.png?v=fire11";
 		fireChargeUp = new Image();
-		fireChargeUp.src = "/land/one/fire-charge-up.png?v=fire10";
+		fireChargeUp.src = "/land/one/fire-charge-up.png?v=fire11";
 		fireChargeSide = new Image();
-		fireChargeSide.src = "/land/one/fire-charge-side.png?v=fire10";
+		fireChargeSide.src = "/land/one/fire-charge-side.png?v=fire11";
 		fireChargeLeft = new Image();
-		fireChargeLeft.src = "/land/one/fire-charge-left.png?v=fire10";
+		fireChargeLeft.src = "/land/one/fire-charge-left.png?v=fire11";
 		fireReleaseDown = new Image();
 		fireReleaseDown.src = "/land/one/fire-release-down.png?v=fire9";
 		fireReleaseUp = new Image();
@@ -547,13 +547,13 @@ export function armLandArt() {
 		fireReleaseLeft = new Image();
 		fireReleaseLeft.src = "/land/one/fire-release-left.png?v=fire9";
 		fireTapDown = new Image();
-		fireTapDown.src = "/land/one/fire-tap-down.png?v=firetap1";
+		fireTapDown.src = "/land/one/fire-tap-down.png?v=firetap2";
 		fireTapUp = new Image();
-		fireTapUp.src = "/land/one/fire-tap-up.png?v=firetap1";
+		fireTapUp.src = "/land/one/fire-tap-up.png?v=firetap2";
 		fireTapSide = new Image();
-		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap1";
+		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap2";
 		fireTapLeft = new Image();
-		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap1";
+		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap2";
 		iceReleaseDown = new Image();
 		iceReleaseDown.src = "/land/one/ice-release-down.png?v=ice2";
 		iceReleaseUp = new Image();
@@ -1646,6 +1646,11 @@ function paintDojoRoom(kit, cols, rows, grid) {
 }
 function propSprite(kit, kind) {
 	const own = ((kit % 64) + 64) % 64;
+	const style = styleOf(own);
+	if (style >= 10 && (kind === "house" || kind === "hall" || kind === "lab")) {
+		const built = pic(`/land/rebuild/${style}/house.png?v=style1`);
+		if (!built.complete || built.naturalWidth > 8) return built;
+	}
 	if (kind === "arch") {
 		const img = pic(`/land/arches/${own}.png?v=arch2`);
 		if (crystalWorld(own) && ready(img)) return crystalSprite(img, peopleById(own).hue || 200);
@@ -12359,7 +12364,7 @@ function paintMaster(kit, zone) {
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const v = file === "pad" ? "gate4" : "paint3";
+	const v = file === "pad" ? "gate5" : "paint4";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
 	let art = styled;
 	let own = true;
@@ -12384,6 +12389,10 @@ function paintMaster(kit, zone) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	g.drawImage(art, 0, 0, w, h);
+	if (style >= 10 && own) {
+		groundCache.set(key, cnv);
+		return cnv;
+	}
 	if (crystalWorld(kit)) crystalizeContext(g, w, h, peopleById(kit).hue || 200);
 	else {
 		if (!own && style !== 0) gradeFoliage(g, w, h, styleHue(style));
@@ -12393,7 +12402,7 @@ function paintMaster(kit, zone) {
 	return cnv;
 }
 function styleHue(style) {
-	return { 0: 118, 1: 205, 2: 28, 4: 8, 6: 42, 8: 232 }[style] ?? 118;
+	return { 0: 118, 1: 205, 2: 28, 4: 8, 6: 42, 8: 232, 10: 200, 11: 140, 12: 118, 13: 152, 14: 275, 15: 42, 16: 88, 17: 340 }[style] ?? 118;
 }
 function gradeFoliage(g, w, h, target) {
 	const img = g.getImageData(0, 0, w, h);
@@ -12431,14 +12440,11 @@ function gradeFoliage(g, w, h, target) {
 	}
 	g.putImageData(img, 0, 0);
 }
-function styleOf(kit) {
-	const n = ((kit % 64) + 64) % 64;
-	if (n === 1) return 1;
+function legacyStyle(n) {
 	if (n === 2 || n === 5) return 2;
 	if (n === 4) return 4;
 	if (n === 3 || n === 6) return 6;
 	if (n === 7 || n === 8) return 8;
-	if (n === 0) return 0;
 	const hue = ((peopleById(n).hue % 360) + 360) % 360;
 	if (hue < 25) return 4;
 	if (hue < 45) return 2;
@@ -12447,6 +12453,14 @@ function styleOf(kit) {
 	if (hue < 210) return 8;
 	if (hue < 250) return 1;
 	return 0;
+}
+function styleOf(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	if (n === 0) return 0;
+	if (n === 1) return 1;
+	// About one world in four keeps the older plates. Earth and Nibiru never move.
+	if (((n * 13 + 5) % 4) === 0) return legacyStyle(n);
+	return [10, 11, 12, 13, 14, 15, 16, 17][n % 8];
 }
 function stampRepeat(g, img, w, h, period) {
 	g.imageSmoothingEnabled = true;
@@ -12626,6 +12640,28 @@ function paintGround(kit: number, zone: Zone) {
   }
   if (indoor) {
     if (zone === "arena") return paintDojoRoom(kit, cols, rows, grid);
+    const style = styleOf(kit);
+    if (style >= 10 && zone === "house") {
+      const room = pic(`/land/paint/${style}/house.jpg?v=room1`);
+      if (!room.complete) return null;
+      if (room.naturalWidth > 8 && typeof document !== "undefined") {
+        const pkey = `${kit}:${zone}:style-room`;
+        const cached = groundCache.get(pkey);
+        if (cached) return cached;
+        const w = cols * TILE;
+        const h = rows * TILE;
+        const cnv = document.createElement("canvas");
+        cnv.width = w;
+        cnv.height = h;
+        const g = cnv.getContext("2d");
+        if (!g) return null;
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        g.drawImage(room, 0, 0, w, h);
+        groundCache.set(pkey, cnv);
+        return cnv;
+      }
+    }
     const plate = usablePlate(kit, zone);
     if (plate.complete && plate.naturalWidth > 8) {
       const pkey = `${kit}:${zone}:rooms`;
