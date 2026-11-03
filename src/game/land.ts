@@ -553,13 +553,13 @@ export function armLandArt() {
 		fireReleaseLeft = new Image();
 		fireReleaseLeft.src = "/land/one/fire-release-left.png?v=fire9";
 		fireTapDown = new Image();
-		fireTapDown.src = "/land/one/fire-tap-down.png?v=firetap2";
+		fireTapDown.src = "/land/one/fire-tap-down.png?v=firetap3";
 		fireTapUp = new Image();
-		fireTapUp.src = "/land/one/fire-tap-up.png?v=firetap2";
+		fireTapUp.src = "/land/one/fire-tap-up.png?v=firetap3";
 		fireTapSide = new Image();
-		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap2";
+		fireTapSide.src = "/land/one/fire-tap-side.png?v=firetap3";
 		fireTapLeft = new Image();
-		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap2";
+		fireTapLeft.src = "/land/one/fire-tap-left.png?v=firetap3";
 		iceTapDown = new Image();
 		iceTapDown.src = "/land/one/ice-tap-down.png?v=icetap1";
 		iceTapUp = new Image();

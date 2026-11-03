@@ -6,6 +6,7 @@ export type SaveSlot = {
   slot: number;
   label: string;
   updatedAt: string | null;
+  med: number;
 };
 
 const SLOTS = [0, 1, 2];
@@ -14,8 +15,13 @@ export const listSaves = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<SaveSlot[]> => {
     const sql = await getSql();
-    const rows = await sql<{ slot: number; label: string; updated_at: string }>`
-      select slot, label, updated_at from saves where user_id = ${context.userId}
+    const rows = await sql<{ slot: number; label: string; updated_at: string; med: number }>`
+      select slot, label, updated_at,
+        coalesce(
+          nullif(substring(payload from '"sanctMed"[[:space:]]*:[[:space:]]*([0-9]+(\\.[0-9]+)?)'), '')::double precision,
+          0
+        ) as med
+      from saves where user_id = ${context.userId}
     `;
     const bySlot = new Map(rows.map((row) => [row.slot, row]));
     return SLOTS.map((slot) => {
@@ -24,6 +30,7 @@ export const listSaves = createServerFn({ method: "GET" })
         slot,
         label: row?.label ?? "",
         updatedAt: row ? String(row.updated_at) : null,
+        med: row ? Math.max(0, Math.round(Number(row.med) || 0)) : 0,
       };
     });
   });

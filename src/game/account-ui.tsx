@@ -176,7 +176,7 @@ export function SavesDialog({
     <Vault title={mode === "save" ? "Save game" : "Load game"} onClose={onClose}>
       <div className="mt-4 grid gap-2">
         {[0, 1, 2].map((index) => {
-          const slot = slots?.[index] ?? { slot: index, label: "", updatedAt: null };
+          const slot = slots?.[index] ?? { slot: index, label: "", updatedAt: null, med: 0 };
           return (
             <button
               key={slot.slot}
@@ -187,13 +187,16 @@ export function SavesDialog({
               style={{ backgroundImage: "linear-gradient(90deg, rgba(0,0,0,0.72), rgba(0,0,0,0.45)), url(/ui/slot.jpg)" }}
             >
               <p className="text-[10px] uppercase tracking-[0.18em] text-[#e8c56a]">File {slot.slot + 1}</p>
-              <p className="mt-0.5 text-sm text-white">
-                {!slots
-                  ? "…"
-                  : slot.updatedAt
-                    ? slot.label || "Saved star"
-                    : "Empty"}
-              </p>
+              {!slots ? (
+                <p className="mt-0.5 text-sm text-white">…</p>
+              ) : slot.updatedAt ? (
+                <>
+                  <p className="mt-0.5 text-sm text-white">{slot.label || "Saved star"}</p>
+                  <p className="mt-0.5 text-[11px] text-[#e8c56a]">Meditation · {slot.med.toLocaleString("en-US")} years</p>
+                </>
+              ) : (
+                <p className="mt-0.5 text-sm text-white">Empty</p>
+              )}
             </button>
           );
         })}
@@ -216,6 +219,9 @@ export function SavesDialog({
           >
             <h3 className="font-display text-2xl">File {picked.slot + 1}</h3>
             <p className="mt-1 text-sm text-white/80">{picked.updatedAt ? picked.label || "Saved star" : "Empty"}</p>
+            {picked.updatedAt ? (
+              <p className="mt-1 text-xs text-[#e8c56a]">Meditation · {picked.med.toLocaleString("en-US")} years</p>
+            ) : null}
             <button
               type="button"
               disabled={busy}
