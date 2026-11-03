@@ -27,8 +27,11 @@ import {
   mintMana,
   fillConsciousness,
   buyOne,
+  buyFocus,
   oneRanksOf,
   oneManaCost,
+  focusRankOf,
+  medCapOf,
   ONE_UPS,
   flourishBody,
   shiftProminence,
@@ -858,7 +861,8 @@ export function SolarXGame() {
   function startMeditation(years: number, first: boolean) {
     const land = landRef.current;
     const sim = simRef.current;
-    const span = Math.max(100, Math.min(2160, years));
+    const cap = medCapOf(sim);
+    const span = Math.max(100, Math.min(first ? 2160 : cap, years));
     land.med = 0.01;
     land.medYears = span;
     land.medGrant = span;
@@ -878,7 +882,7 @@ export function SolarXGame() {
       const war = warFor(sim, land.place);
       if (!(war && war.active)) {
         const god = !!first || Math.random() < 0.5;
-        const chance = 0.05 + ((span - 100) / 2060) * 0.28;
+        const chance = Math.min(1, 0.05 + ((span - 100) / 2060) * 0.28);
         let invade = first || Math.random() < chance;
         if (stars >= 5 && !god) invade = false;
         if (invade) {
@@ -2812,9 +2816,10 @@ export function SolarXGame() {
         return true;
       }
       if (medAsk === "count") {
+        const cap = medCapOf(simRef.current);
         if (e.code === "ArrowLeft" || e.code === "ArrowDown") { setMedCount((n) => Math.max(100, n - 10)); return true; }
-        if (e.code === "ArrowRight" || e.code === "ArrowUp") { setMedCount((n) => Math.min(2160, n + 10)); return true; }
-        if (e.code === "Enter" || e.code === "KeyY") { startMeditation(Math.max(100, Math.min(2160, medCount)), false); return true; }
+        if (e.code === "ArrowRight" || e.code === "ArrowUp") { setMedCount((n) => Math.min(cap, n + 10)); return true; }
+        if (e.code === "Enter" || e.code === "KeyY") { startMeditation(Math.max(100, Math.min(cap, medCount)), false); return true; }
         return true;
       }
       if (tradeAsk && !tradeOpen) {
@@ -4380,7 +4385,7 @@ export function SolarXGame() {
             <h2 className="font-display text-3xl leading-none text-white">Years</h2>
             <p className="mt-4 font-display text-4xl tabular-nums text-white">{medCount}</p>
             <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/55">
-              Invasion {Math.round((0.05 + ((Math.max(100, Math.min(2160, medCount)) - 100) / 2060) * 0.28) * 100)}%
+              Invasion {Math.round(Math.min(1, 0.05 + ((Math.max(100, medCount) - 100) / 2060) * 0.28) * 100)}%
             </p>
             {(() => {
               const due = nextSanctArt(landRef.current);
@@ -4409,22 +4414,22 @@ export function SolarXGame() {
             <input
               type="range"
               min={100}
-              max={2160}
+              max={medCapOf(simRef.current)}
               step={10}
-              value={medCount}
+              value={Math.min(medCapOf(simRef.current), medCount)}
               onChange={(e) => setMedCount(Number(e.target.value))}
               className="mt-4 h-2 w-full cursor-pointer accent-[#e8c56a]"
               aria-label="Years"
             />
             <div className="mt-1 flex justify-between text-[10px] uppercase tracking-[0.16em] text-white/45">
               <span>100</span>
-              <span>2160</span>
+              <span>{medCapOf(simRef.current).toLocaleString("en-US")}</span>
             </div>
             <button
               type="button"
               className="relative mt-5 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-              onClick={() => startMeditation(Math.max(100, Math.min(2160, medCount)), false)}
+              onClick={() => startMeditation(Math.max(100, Math.min(medCapOf(simRef.current), medCount)), false)}
             >
               Begin
               <KeyHint k="Enter" />
@@ -4754,7 +4759,9 @@ export function SolarXGame() {
           askRef={oneAskRef}
           onBuy={(index) => {
             const live = simRef.current;
-            if (!live || !buyOne(live, index)) return;
+            if (!live) return;
+            const ok = index < 0 ? buyFocus(live) : buyOne(live, index);
+            if (!ok) return;
             applyOne(live);
             const audio = ensureAudio();
             audio.unlock();
@@ -6000,7 +6007,7 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             <p>You can still be hit while charging. Walking breaks the pose, but the bar keeps filling until he is flying. Flight spends it.</p>
           </GuideBlock>
           <GuideBlock title="Meditation">
-            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. At 27,000 years, Lightning joins, only on a world of three stars or higher. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt. Lightning is one bolt from the hand, or a rising storm and a flurry when the button is held.</p>
+            <p>Stand on the seat and meditate. The first time only, Yes does not ask how long. He sits for 2,160 years. The screen stays black while the words “2160 Years Later” are written, then the world fades back and Fire unlocks with the controls still hidden. That sanctuary will not grant another power. Every sitting after that brings the year slider back, from 100 to 2,160. Focus, bought with manna, raises that ceiling by 2,160 years, up to three times. The years add up across worlds. At 10,800 years, Ice can join the wheel, and at 16,200 years, Ki can, but only while sitting on a world of three stars or higher, only at a sanctuary that has not given a power yet, and only one power per sitting. At 27,000 years, Lightning joins, only on a world of three stars or higher. Every sitting changes the weather, and sometimes the day turns to night or the night turns back to day. When an art unlocks, a thin white circle closes on his forehead, he charges for three seconds, and a harmless ring of that energy leaves his body. Fire is a ball, or a short stream when charged. The stream only reaches full length at full Energy and a full Energy Attack charge. Ice is a small icicle, or a long pale beam when charged. Ki is a blue bolt. Lightning is one bolt from the hand, or a rising storm and a flurry when the button is held.</p>
           </GuideBlock>
           <GuideBlock title="Invasions">
             <p>The first meditation is the only one that sits for 2,160 years by itself. It always ends in an invasion. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black. Each one carries either a plasma rifle or a plasma sword, and they punch when they get close. Hoods still mark some of them. Marshal Ash Vant waits at the space station, south of the landing pad. Two soldiers and a hooded fighter stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
@@ -6366,6 +6373,7 @@ function TheOneShop({
   onClose: () => void;
 }) {
   const ranks = oneRanksOf(sim);
+  const focus = focusRankOf(sim);
   const mana = sim.mana || 0;
   const tracked = Math.max(0, Number(sim.sanctMed) || 0, Number(land?.sanctMed) || 0);
   const due = nextSanctArt({
@@ -6387,7 +6395,11 @@ function TheOneShop({
           ? `${nextName} is ready. This sanctuary has already given its power.`
           : `${nextName} is ready. Meditate at a sanctuary to unlock it.`;
   const [ask, setAsk] = useState<number | null>(null);
-  const pending = ask == null ? null : {
+  const pending = ask == null ? null : ask < 0 ? {
+    index: -1,
+    name: "Focus",
+    cost: oneManaCost(focus),
+  } : {
     index: ask,
     name: ONE_UPS[ask] || "This attribute",
     cost: oneManaCost(ranks[ask] ?? 0),
@@ -6422,7 +6434,7 @@ function TheOneShop({
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-white/80">You hold {compactAmount(mana, 12)} t. Each level is 50% stronger. Levels cost 100 t, then 1,000 t, then 10,000 t.</p>
         <div className="mt-2 border-t border-white/10 pt-2">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">Meditation</p>
+          <p className="text-lg font-bold tracking-[0.16em] text-[#e8c56a]">Meditation</p>
           <div className="mt-1 flex items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-white">{years.toLocaleString("en-US")} years</p>
             <p className="shrink-0 text-[11px] text-[#e8c56a]">{due ? nextName : "Complete"}</p>
@@ -6431,14 +6443,46 @@ function TheOneShop({
             <div className="h-full rounded-full bg-[#e8c56a]" style={{ width: `${Math.round(fill * 100)}%` }} />
           </div>
           <p className="mt-1 text-[11px] leading-snug text-white/65">{yearNote}</p>
+          {(() => {
+            const cost = oneManaCost(focus);
+            const maxed = focus >= 3;
+            const afford = mana + 1e-6 >= cost;
+            const cap = (2160 * (1 + focus)).toLocaleString("en-US");
+            return (
+              <div className="mt-2.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm font-medium text-white">Focus</p>
+                  <p className="shrink-0 text-[11px] text-[#e8c56a]">{cap} y</p>
+                </div>
+                <p className="text-[11px] leading-snug text-white/65">How long one sitting can last. Each level adds 2,160 years.</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="flex flex-1 gap-1" aria-label={`Focus, level ${focus} of 3`}>
+                    {[0, 1, 2].map((pip) => (
+                      <div key={pip} className={"h-1 flex-1 rounded-full " + (pip < focus ? "bg-[#e8c56a]" : "bg-white/15")} />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={maxed || !afford}
+                    className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1 text-[11px] font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    onClick={() => setAsk(-1)}
+                  >
+                    {maxed ? "Maxed" : `Lv ${focus + 1} · ${compactAmount(cost, 8)} t`}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
+        <div className="mx-1 mt-6 mb-1 h-px bg-[#e8c56a]/55" aria-hidden="true" />
         {ONE_UPS.map((name, index) => {
           const rank = ranks[index] ?? 0;
           const cost = oneManaCost(rank);
           const maxed = rank >= 3;
           const afford = mana + 1e-6 >= cost;
           return (
-            <div key={name} className="mt-2 border-t border-white/10 pt-2">
+            <div key={name} className={(index === 0 ? "mt-1" : "mt-2 border-t border-white/10") + " pt-2"}>
               <div className="flex items-baseline justify-between gap-2">
                 <p className="text-sm font-medium text-white">{name}</p>
                 <p className="shrink-0 text-[11px] text-[#e8c56a]">×{oneBoost(rank)}</p>

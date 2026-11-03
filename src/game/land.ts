@@ -1378,6 +1378,11 @@ function propArt(kit, p) {
 	}
 	if (typeof p.kind === "string" && p.kind.indexOf("crop-") === 0) {
 		const which = p.kind.slice(5);
+		const style = styleOf(kit);
+		if (style >= 10) {
+			const styled = pic(`/land/crops/${style}/${which}.png?v=crop2`);
+			if (ready(styled) || !styled.complete) return styled;
+		}
 		const cropKit = kit >= 0 && kit <= 8 ? kit : 0;
 		const img = pic(`/land/crops/${cropKit}/${which}.png`);
 		return img;
@@ -12547,11 +12552,11 @@ function paintMaster(kit, zone) {
 		ark: "ark", vista: "vista", pad: "pad", town: "town",
 		homes: "homes", sanctuary: "sanctuary", grounds: "grounds", fields: "fields",
 		meadow: "meadow", beach: "beach", temple: "temple", station: "station",
-		yard: "station", base: "base", cave: "cave"
+		yard: "station", base: "base", cave: "cave", bank: "homes"
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const v = file === "pad" ? "gate5" : "paint4";
+	const v = file === "pad" ? "gate5" : file === "fields" ? "farm2" : "paint4";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
 	let art = styled;
 	let own = true;
@@ -12560,10 +12565,6 @@ function paintMaster(kit, zone) {
 		own = false;
 	}
 	if (!art.complete) return null;
-	if (style >= 10) {
-		const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
-		if (!pathTex.complete) return null;
-	}
 	if (!(art.naturalWidth > 8) || typeof document === "undefined") return undefined;
 	const { cols, rows } = metrics(zone);
 	const rev = crystalWorld(kit) ? "gem3" : "flat";
@@ -12587,53 +12588,11 @@ function paintMaster(kit, zone) {
 			if (zone === "pad") gradePyramid(g, w, h, peopleById(kit).hue || 30);
 		}
 	}
-	if (style >= 10) gradePaths(g, w, h, style, zone);
 	groundCache.set(key, cnv);
 	return cnv;
 }
 function styleHue(style) {
 	return { 0: 118, 1: 205, 2: 28, 4: 8, 6: 42, 8: 232, 10: 200, 11: 140, 12: 118, 13: 152, 14: 275, 15: 42, 16: 88, 17: 340 }[style] ?? 118;
-}
-function gradePaths(g, w, h, style, zone) {
-	if (style < 10 || !g || w < 8 || h < 8) return;
-	if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "vault" || zone === "ark" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "station" || zone === "yard" || zone === "base" || zone === "tech") return;
-	let spec = null;
-	try { spec = metrics(zone); } catch (e) { spec = null; }
-	if (!spec || !spec.grid) return;
-	const tex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
-	if (!tex.complete || !(tex.naturalWidth > 8)) return;
-	const { cols, rows, grid } = spec;
-	const mask = cellMask(cols, rows, grid, (ch) => ch === "p", w, h, 12);
-	const mg = mask.getContext("2d");
-	if (!mg) return;
-	const md = mg.getImageData(0, 0, w, h).data;
-	const layer = document.createElement("canvas");
-	layer.width = w;
-	layer.height = h;
-	const lg = layer.getContext("2d");
-	if (!lg) return;
-	stampRepeat(lg, tex, w, h, TILE * 4);
-	const td = lg.getImageData(0, 0, w, h).data;
-	const base = g.getImageData(0, 0, w, h);
-	const d = base.data;
-	const n = w * h;
-	for (let p = 0, i = 0; p < n; p++, i += 4) {
-		const cover0 = md[i + 3] / 255;
-		if (cover0 < 0.05) continue;
-		const cover = cover0 > 0.78 ? 0.96 : cover0 * 0.92;
-		const br = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-		const tr = td[i] * 0.299 + td[i + 1] * 0.587 + td[i + 2] * 0.114;
-		let scale = br / Math.max(32, tr);
-		if (scale < 0.62) scale = 0.62;
-		if (scale > 1.28) scale = 1.28;
-		const rr = Math.max(0, Math.min(255, td[i] * scale));
-		const gg = Math.max(0, Math.min(255, td[i + 1] * scale));
-		const bb = Math.max(0, Math.min(255, td[i + 2] * scale));
-		d[i] = d[i] * (1 - cover) + rr * cover;
-		d[i + 1] = d[i + 1] * (1 - cover) + gg * cover;
-		d[i + 2] = d[i + 2] * (1 - cover) + bb * cover;
-	}
-	g.putImageData(base, 0, 0);
 }
 function gradeFoliage(g, w, h, target) {
 	const img = g.getImageData(0, 0, w, h);
@@ -12863,12 +12822,6 @@ function paintGround(kit: number, zone: Zone) {
       g.imageSmoothingQuality = "high";
       stampPlate(g, plate, kit, zone, w, h);
       if (kit === 1) nibiruBlue(g, w, h);
-      const style = styleOf(kit);
-      if (style >= 10) {
-        const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
-        if (!pathTex.complete) return null;
-        gradePaths(g, w, h, style, zone);
-      }
       paintMouths(g, kit, zone, cols, rows, grid);
       groundCache.set(pkey, cnv);
       return cnv;
@@ -12939,12 +12892,6 @@ function paintGround(kit: number, zone: Zone) {
       stampPlate(g, plate, kit, zone, w, h);
       if (zone === "pad") paintLanding(g, kit, cols, rows, grid);
       if (kit === 1) nibiruBlue(g, w, h);
-      const style = styleOf(kit);
-      if (style >= 10) {
-        const pathTex = pic(`/land/tiles/${style}/path.jpg?v=path3`);
-        if (!pathTex.complete) return null;
-        gradePaths(g, w, h, style, zone);
-      }
       paintMouths(g, kit, zone, cols, rows, grid);
       groundCache.set(pkey, cnv);
       return cnv;

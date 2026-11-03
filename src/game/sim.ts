@@ -136,6 +136,7 @@ export type Sim = {
   he3: number;
   mana: number;
   one?: number[];
+  focus?: number;
   consumed: number;
   swallows: number;
   ores?: number;
@@ -1269,6 +1270,7 @@ export function createSim(): Sim {
 		he3: 0,
 		mana: 0,
 		one: [0, 0, 0, 0, 0, 0],
+		focus: 0,
 		consumed: 0,
 		swallows: 0,
 		peak: 42,
@@ -5643,6 +5645,22 @@ export function oneRanksOf(sim) {
 export function oneManaCost(rank) {
 	const n = Math.max(0, Math.min(2, Math.floor(Number(rank) || 0)));
 	return 100 * Math.pow(10, n);
+}
+export function focusRankOf(sim) {
+	return Math.max(0, Math.min(3, Math.floor(Number(sim && sim.focus) || 0)));
+}
+export function medCapOf(sim) {
+	return 2160 + focusRankOf(sim) * 2160;
+}
+export function buyFocus(sim) {
+	if (!sim) return false;
+	const rank = focusRankOf(sim);
+	if (rank >= 3) return false;
+	const cost = oneManaCost(rank);
+	if ((sim.mana || 0) + 1e-6 < cost) return false;
+	sim.mana -= cost;
+	sim.focus = rank + 1;
+	return true;
 }
 export function buyOne(sim, index) {
 	if (!sim || index < 0 || index > 5) return false;
