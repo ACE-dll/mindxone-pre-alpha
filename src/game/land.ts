@@ -1728,11 +1728,81 @@ function launchPadFor(zone, rocket) {
 		taken: false
 	};
 }
+function towerQuota(zone) {
+	const major = { town: 2, homes: 2, pad: 2, sanctuary: 2, grounds: 2, fields: 2, meadow: 2, beach: 2, bank: 2, scenic: 2, base: 2, station: 2, yard: 2, temple: 2 };
+	if (major[zone]) return major[zone];
+	if (zone === "road" || zone === "lane" || zone === "side" || zone === "tech") return 1;
+	return 0;
+}
+function towerDry(land, c, r) {
+	const ch = groundAt(land.zone, c, r, land.kit);
+	if (ch !== "g" && ch !== "p" && ch !== "T" && ch !== "S") return false;
+	if (seatHere(land.zone, c, r)) return false;
+	const { cols, rows } = metrics(land.zone);
+	const spots = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]];
+	for (const [dx, dy] of spots) {
+		if (overWater(land, (c + dx) / cols, (r + dy) / rows)) return false;
+	}
+	return true;
+}
+function towerCrowded(list, c, r) {
+	for (const p of list) {
+		if (p.kind === "sign" || p.kind === "lamp" || p.kind === "fire" || p.kind === "spire") continue;
+		if (p.block === "none" && String(p.kind).indexOf("crop-") !== 0) continue;
+		if (c >= p.c - 1 && r >= p.r - 1 && c < p.c + (p.cw || 1) + 1 && r < p.r + (p.ch || 1) + 1) return true;
+	}
+	return false;
+}
+function layTowers(land) {
+	const want = towerQuota(land.zone);
+	props = props.filter((p) => p.kind !== "spire");
+	if (!want) return;
+	const { cols, rows } = metrics(land.zone);
+	const salt = kinHash(`${land.place}|${land.zone}|tower2`);
+	const spots = [];
+	for (let r = 2; r < rows - 2; r++) {
+		for (let c = 2; c < cols - 2; c++) {
+			if (!towerDry(land, c, r) || towerCrowded(props, c, r)) continue;
+			const ch = groundAt(land.zone, c, r, land.kit);
+			spots.push({ c, r, grass: ch === "g" ? 0 : 1, h: kinHash(`${salt}|${c}|${r}`) });
+		}
+	}
+	spots.sort((a, b) => a.grass - b.grass || a.h - b.h);
+	const picked = [];
+	const gap = want > 1 ? 7 : 4;
+	for (const spot of spots) {
+		if (picked.length >= want) break;
+		if (picked.some((held) => Math.hypot(held.c - spot.c, held.r - spot.r) < gap)) continue;
+		picked.push(spot);
+	}
+	picked.forEach((spot, i) => {
+		const id = `tower-${i}`;
+		const hp = 210;
+		props.push({
+			id,
+			kind: "spire",
+			c: spot.c,
+			r: spot.r,
+			cw: 1,
+			ch: 1,
+			block: "all",
+			hp,
+			tall: 3.5,
+			layer: "sort",
+			hpNow: broken.has(saveKey(land, id)) ? 0 : hp,
+			hurt: 0,
+			hit: -1,
+			num: 0,
+			numT: 0,
+			taken: false
+		});
+	});
+}
 function ensureProps(land) {
 	const door = land.door;
 	const kit = land.kit;
-	if (propKey && propPlace === land.place && propZone === land.zone && propKit === kit && propDoor === door) return;
-	const key = `${land.place}:${land.zone}:${kit}:${door}`;
+	const wetReady = !maskSrc(land) || !!ensureWater(land);
+	const key = `${land.place}:${land.zone}:${kit}:${door}:soak3:${wetReady ? 1 : 0}`;
 	if (propKey === key) {
 		propPlace = land.place;
 		propZone = land.zone;
@@ -1745,15 +1815,20 @@ function ensureProps(land) {
 	propZone = land.zone;
 	propKit = kit;
 	propDoor = door;
-	props = propsFor(land.zone, land.kit, land.door | 0).map((p) => ({
+	const SOAK = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1, rocket: 1, arch: 1, spire: 1, ufo: 1 };
+	props = propsFor(land.zone, land.kit, land.door | 0).map((p) => {
+		const hp = SOAK[p.kind] ? p.hp * 3 : p.hp;
+		return {
 		...p,
-		hpNow: p.hp === 0 ? 0 : broken.has(saveKey(land, p.id)) ? 0 : p.hp,
+		hp,
+		hpNow: hp === 0 ? 0 : broken.has(saveKey(land, p.id)) ? 0 : hp,
 		hurt: 0,
 		hit: -1,
 		num: 0,
 		numT: 0,
 		taken: looted.has(saveKey(land, p.id))
-	}));
+		};
+	});
 	if (land.zone === "town") {
 		const plant = titanPlant(land.place);
 		if (plant) {
@@ -1791,6 +1866,7 @@ function ensureProps(land) {
 		}
 		props.push(...pads);
 	}
+	layTowers(land);
 	blockDirty = true;
 }
 function lootAmount(kind) {
@@ -2793,7 +2869,8 @@ function hurtFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
-		if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
+		if (folk.role === "general" && !(land.swing >= 4000)) queueProminence(land, 0.5);
+		else if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 		return;
 	}
@@ -2890,7 +2967,8 @@ function scorchFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
-		if (folk.playerBurn && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
+		if (folk.role === "general" && folk.playerBurn) queueProminence(land, 0.5);
+		else if (folk.playerBurn && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 	}
 }
@@ -4157,7 +4235,7 @@ function lightsOut(land) {
 	if (!land?.place) return false;
 	return arkWrath.has(land.place) || broken.has(`${land.place}:ark:ark`);
 }
-const HEAL_REACH = 2.7;
+const HEAL_REACH = 4.05;
 function mendAtSpire(land, dt) {
 	if (!(land.hp > 0) || land.hp >= 1 || !dt || lightsOut(land)) return;
 	const zone = land.zone;
@@ -10046,25 +10124,6 @@ function archOpenFrac(img) {
 	archOpenCache.set(src, open);
 	return open;
 }
-function drawSeatMark(ctx, land) {
-	if (!land || land.zone !== "sanctuary") return;
-	if (land.place && broken.has(`${land.place}:sanctuary:seat-arch`)) return;
-	const x = 24 * TILE;
-	const y = 16 * TILE;
-	const pulse = 0.78 + 0.22 * Math.sin((land.clock || 0) * 1.7);
-	const rad = TILE * 1.2;
-	const glow = ctx.createRadialGradient(x, y, rad * 0.08, x, y, rad);
-	glow.addColorStop(0, `rgba(255, 220, 120, ${0.36 * pulse})`);
-	glow.addColorStop(0.7, `rgba(226, 170, 48, ${0.2 * pulse})`);
-	glow.addColorStop(0.88, `rgba(255, 214, 110, ${0.08 * pulse})`);
-	glow.addColorStop(1, "rgba(200, 140, 30, 0)");
-	ctx.save();
-	ctx.fillStyle = glow;
-	ctx.beginPath();
-	ctx.arc(x, y, rad, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.restore();
-}
 function ready(img) {
 	return !!bitmapSize(img);
 }
@@ -11000,6 +11059,83 @@ function drawTempleDoor(ctx, land) {
 	ctx.fill();
 	ctx.restore();
 }
+function drawRankStar(ctx, x, y, outer) {
+	const r = outer || 8;
+	const inner = r * 0.42;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.fillStyle = "#e8c56a";
+	ctx.strokeStyle = "#fff6e4";
+	ctx.lineWidth = Math.max(1, r * 0.12);
+	ctx.beginPath();
+	for (let i = 0; i < 10; i++) {
+		const ang = -Math.PI / 2 + i * Math.PI / 5;
+		const rad = i % 2 ? inner : r;
+		const px = Math.cos(ang) * rad;
+		const py = Math.sin(ang) * rad;
+		if (i === 0) ctx.moveTo(px, py);
+		else ctx.lineTo(px, py);
+	}
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+function stationEdge(land) {
+	const zone = land.zone;
+	const door = land.door | 0;
+	if (zone === "road") return door === 2 ? "w" : "e";
+	if (zone === "lane") return door === 4 ? "s" : "n";
+	const edge = {
+		tech: "s", pad: "s", side: "s", town: "s", scenic: "s", sanctuary: "s",
+		homes: "e", bank: "e", vault: "s", grounds: "w", fields: "n", meadow: "e",
+		beach: "n", vista: "n", yard: "w", depot: "n", bridge: "s", base: "s",
+		temple: "n", cave: "e", crystal: "s", stalag: "s", maze: "s", house: "s",
+		hall: "s", lab: "s", arena: "s", ark: "s"
+	};
+	return edge[zone] || "";
+}
+function drawWarArrow(ctx, land, w, h, cam) {
+	if (!land || !land.war || land.warFlee) return;
+	if (gone.has(`${land.place}:vant-general`)) return;
+	let wx = cam.aw * 0.5;
+	let wy = cam.ah * 0.5;
+	const general = folks.find((folk) => folk.boss && folk.camp === "vant" && folk.hp > 0);
+	if (general) {
+		wx = general.x * cam.aw;
+		wy = general.y * cam.ah;
+	} else if (land.zone !== "station") {
+		const edge = stationEdge(land);
+		if (!edge) return;
+		if (edge === "n") wy = 0;
+		else if (edge === "s") wy = cam.ah;
+		else if (edge === "w") wx = 0;
+		else wx = cam.aw;
+		if (edge === "n" || edge === "s") wx = cam.aw * 0.5;
+		else wy = cam.ah * 0.5;
+	} else return;
+	const sx = (wx - cam.camX) * cam.scale;
+	const sy = (wy - cam.camY) * cam.scale;
+	const ax = w * 0.5;
+	const ay = Math.max(28, h * 0.07);
+	const ang = Math.atan2(sy - ay, sx - ax);
+	ctx.save();
+	ctx.translate(ax, ay);
+	ctx.rotate(ang);
+	ctx.fillStyle = "rgba(8, 10, 16, 0.72)";
+	ctx.beginPath();
+	ctx.arc(0, 0, 13, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "#e8c56a";
+	ctx.beginPath();
+	ctx.moveTo(9, 0);
+	ctx.lineTo(-6, 5.5);
+	ctx.lineTo(-3, 0);
+	ctx.lineTo(-6, -5.5);
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
 export function renderLand(ctx, w, h, land) {
 	ensureProps(land);
 	ensureFolks(land);
@@ -11050,7 +11186,6 @@ export function renderLand(ctx, w, h, land) {
 	const coat = weatherCoat(land);
 	if (coat) ctx.drawImage(coat, 0, 0);
 	drawGroundFx(ctx, aw, ah);
-	drawSeatMark(ctx, land);
 	drawPadArkLight(ctx, land);
 	drawTempleDoor(ctx, land);
 	ctx.imageSmoothingEnabled = false;
@@ -11625,6 +11760,9 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillStyle = "#e11d2e";
 			ctx.fillRect(fx - bw / 2, by, bw * (folk.hp / folk.max), bh);
 		}
+		if (folk.boss && folk.camp === "vant" && folk.hp > 0 && land.war) {
+			drawRankStar(ctx, fx, fy - head - charPx * (folk.hp < folk.max ? 0.46 : 0.28), charPx * 0.22);
+		}
 		if (folk.role === "god" && folk.hp > 0) {
 			const label = String(folk.title || folk.god || "GOD").toUpperCase();
 			const aloft = folk.gear === "fly" || folk.gear === "hover";
@@ -11674,6 +11812,7 @@ export function renderLand(ctx, w, h, land) {
 	drawWeatherAir(ctx, land, camX, camY, viewW, viewH);
 	drawHeliumBooms(ctx, land);
 	ctx.restore();
+	drawWarArrow(ctx, land, w, h, cam);
 	if ((land.veil || 0) > .01) {
 		ctx.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, land.veil))})`;
 		ctx.fillRect(0, 0, w, h);

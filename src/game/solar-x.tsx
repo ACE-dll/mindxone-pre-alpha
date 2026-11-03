@@ -2277,7 +2277,7 @@ export function SolarXGame() {
             const kind = landNow.warEnd;
             landNow.warEnd = "";
             endPlanetWar(sim, landNow.place, kind === "hero");
-            shiftProminence(sim, 0.16);
+            shiftProminence(sim, 0.5);
             landNow.prominence = sim.prominence || 0;
             if (kind === "hero") showHint("The Marshal has fallen. This world names you a hero.");
             else showHint("The invaders break. This world is too wounded to call you a hero.");
