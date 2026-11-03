@@ -491,9 +491,9 @@ export function armLandArt() {
 		walkUpB = new Image();
 		walkUpB.src = "/land/one/walk-up-b.png?v=walk3";
 		walkSideA = new Image();
-		walkSideA.src = "/land/one/walk-side-a.png?v=walk4";
+		walkSideA.src = "/land/one/walk-side-a.png?v=walk5";
 		walkSideB = new Image();
-		walkSideB.src = "/land/one/walk-side-b.png?v=walk4";
+		walkSideB.src = "/land/one/walk-side-b.png?v=walk5";
 		powerDown = new Image();
 		powerDown.src = "/land/one/power-down.png?v=pow2";
 		powerUp = new Image();
