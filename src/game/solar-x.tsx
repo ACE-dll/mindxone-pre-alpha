@@ -4,7 +4,7 @@ import { AudioEngine } from "./audio";
 import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId, aimPoint } from "./render";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
-import { isUnlockId, loadSeen, saveSeen, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
+import { HintBook, isUnlockId, loadHintsOn, loadSeen, saveHintsOn, saveSeen, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
 import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
@@ -459,6 +459,7 @@ export function SolarXGame() {
   const mixOpenRef = useRef(false);
   mixOpenRef.current = mixOpen;
   const [guideOpen, setGuideOpen] = useState(false);
+  const [hintsOpen, setHintsOpen] = useState(false);
   const [affinityOpen, setAffinityOpen] = useState(false);
   const [upgradeFx, setUpgradeFx] = useState<{ id: number; label: string } | null>(null);
   const [flareAsk, setFlareAsk] = useState(false);
@@ -578,12 +579,16 @@ export function SolarXGame() {
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
   const seenUnlocks = useRef(loadSeen());
+  const [acquired, setAcquired] = useState<UnlockId[]>(() => [...seenUnlocks.current]);
+  const [hintsOn, setHintsOn] = useState(loadHintsOn);
+  const hintsOnRef = useRef(true);
+  hintsOnRef.current = hintsOn;
   const unlockQueue = useRef<UnlockId[]>([]);
   const cueRef = useRef<UnlockId | null>(null);
   const unlockWatchRef = useRef<(events: SimEvent[] | null, snap: Hud | null) => void>(() => {});
   const [cue, setCue] = useState<UnlockId | null>(null);
   const [cueWaiting, setCueWaiting] = useState(0);
-  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null || cue !== null;
+  uiLock.current = forgeOpen || manageOpen || guideOpen || hintsOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null || cue !== null;
   const healRef = useRef<() => void>(() => {});
   const metaSnapRef = useRef(false);
   const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
@@ -1064,17 +1069,42 @@ export function SolarXGame() {
       seenUnlocks.current.add(id);
       changed = true;
     }
-    if (changed) saveSeen(seenUnlocks.current);
+    if (changed) {
+      saveSeen(seenUnlocks.current);
+      setAcquired([...seenUnlocks.current]);
+    }
+  }
+
+  function tuckQueued() {
+    if (unlockQueue.current.length === 0) return;
+    const ids = unlockQueue.current.splice(0);
+    rememberUnlocks(ids);
+    setCueWaiting(0);
+  }
+
+  function setHintsLive(on: boolean) {
+    hintsOnRef.current = on;
+    setHintsOn(on);
+    saveHintsOn(on);
+    if (!on) tuckQueued();
   }
 
   function offerUnlock(id: UnlockId) {
     if (seenUnlocks.current.has(id)) return;
+    if (!hintsOnRef.current) {
+      rememberUnlocks([id]);
+      return;
+    }
     if (cueRef.current === id || unlockQueue.current.includes(id)) return;
     unlockQueue.current.push(id);
     setCueWaiting(unlockQueue.current.length);
   }
 
   function offerFront(ids: UnlockId[]) {
+    if (!hintsOnRef.current) {
+      rememberUnlocks(ids);
+      return;
+    }
     for (let i = ids.length - 1; i >= 0; i--) {
       const id = ids[i]!;
       if (seenUnlocks.current.has(id)) continue;
@@ -1112,9 +1142,13 @@ export function SolarXGame() {
   }
 
   function presentUnlock() {
+    if (!hintsOnRef.current) {
+      tuckQueued();
+      return;
+    }
     if (cueRef.current || riteRef.current || modeRef.current !== "play") return;
     if (flareAskRef.current || gammaAskRef.current) return;
-    if (forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null) return;
+    if (forgeOpen || manageOpen || guideOpen || hintsOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null) return;
     if (landRef.current.on && !groundSettled()) return;
     const onLand = landRef.current.on;
     const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand, groundSettled()));
@@ -1139,7 +1173,7 @@ export function SolarXGame() {
     if (was === "pauseMenu" && modeRef.current === "paused") setModeBoth("play");
     const onLand = landRef.current.on;
     let next: UnlockId | null = null;
-    if (!all && modeRef.current === "play" && !riteRef.current) {
+    if (!all && hintsOnRef.current && modeRef.current === "play" && !riteRef.current) {
       const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand, groundSettled()));
       if (index >= 0) {
         next = unlockQueue.current.splice(index, 1)[0] ?? null;
@@ -2989,6 +3023,7 @@ export function SolarXGame() {
       if (e.code === "Escape") {
         if (mixOpen) { setMixOpen(false); return true; }
         if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
+        if (hintsOpen) { setHintsOpen(false); return true; }
         if (guideOpen) { setGuideOpen(false); return true; }
         if (logOpen) { closeLog(); return true; }
         if (oneAskRef.current) { oneAskRef.current.no(); return true; }
@@ -3538,13 +3573,24 @@ export function SolarXGame() {
 
       {guideOpen ? (
         <GuideBook
+          onHints={() => setHintsOpen(true)}
           onClose={() => {
+            setHintsOpen(false);
             setGuideOpen(false);
             if (guideHeld.current) {
               guideHeld.current = false;
               setModeBoth("play");
             }
           }}
+        />
+      ) : null}
+
+      {hintsOpen ? (
+        <HintBook
+          ids={acquired}
+          live={hintsOn}
+          onToggle={() => setHintsLive(!hintsOn)}
+          onClose={() => setHintsOpen(false)}
         />
       ) : null}
 
@@ -6239,7 +6285,7 @@ function AffinityWindow({
   );
 }
 
-function GuideBook({ onClose }: { onClose: () => void }) {
+function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => void }) {
   return (
     <div className="side-sheet absolute inset-0 z-[60] flex items-end justify-center bg-black/75 p-3 sm:items-center">
       <div className="side-fit flex max-h-[88%] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
@@ -6250,9 +6296,19 @@ function GuideBook({ onClose }: { onClose: () => void }) {
             </p>
             <h2 className="font-display text-3xl leading-none text-white side-title">Guide</h2>
           </div>
-          <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="rounded-full bg-cover bg-center px-3 py-1 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              onClick={onHints}
+            >
+              Hints
+            </button>
+            <button type="button" className="rounded-full px-3 py-1 text-sm text-white ring-1 ring-white/30" onClick={onClose}>
+              Close
+            </button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[15px] leading-snug text-white/90">
           <GuideBlock title="Star Lord controls">
