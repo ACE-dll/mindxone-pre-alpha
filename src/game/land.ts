@@ -2737,7 +2737,13 @@ function ensureFolks(land) {
 			master.god = deity.id;
 			master.title = deity.title;
 			master.gender = deity.gender;
-			master.chat = [`I am ${deity.title}. This mat is mine.`, deity.line];
+			master.chat = [
+				`I am ${deity.title}. This mat is mine.`,
+				deity.line,
+				"I am the guardian of this planet. State your business.",
+				"Most bow in my presence. The rest have perished.",
+				"I sense something special about you…"
+			];
 		}
 	}
 	if (masterOut) spots = spots.filter((spot) => spot.id !== "dojo-master");
@@ -2811,6 +2817,20 @@ function ensureFolks(land) {
 	}
 	if (land.mark && !folks.some((folk) => folk.id === land.mark && folk.hp > 0)) land.mark = "";
 }
+function wrapSay(ctx, text, maxW) {
+	const words = String(text || "").split(" ");
+	const lines = [];
+	let cur = "";
+	for (let i = 0; i < words.length; i++) {
+		const next = cur ? cur + " " + words[i] : words[i];
+		if (cur && ctx.measureText(next).width > maxW) {
+			lines.push(cur);
+			cur = words[i];
+		} else cur = next;
+	}
+	if (cur) lines.push(cur);
+	return lines.length ? lines.slice(0, 3) : [""];
+}
 function folkLine(land, folk) {
 	if (String(folk.id).indexOf("grove-monk") === 0) {
 		const lines = folk.chat && folk.chat.length ? folk.chat : TITAN_GRUDGE;
@@ -2822,6 +2842,23 @@ function folkLine(land, folk) {
 	}
 	const lines = folk.chat.length ? folk.chat : [`Welcome to ${land.place || "this world"}.`];
 	return lines[Math.floor(Math.random() * lines.length)];
+}
+const GOD_GREET = [
+	"I am the guardian of this planet. State your business.",
+	"Most bow in my presence. The rest have perished.",
+	"I sense something special about you…",
+	"You walk where gods stand. Few do.",
+	"Name yourself, or kneel."
+];
+function maybeGodSpeak(folk, land, distTiles) {
+	if (!folk || folk.hp <= 0 || distTiles > 7.2) return;
+	if (land.dropping || land.med > 0 || (land.veil || 0) > 0.4) return;
+	if ((folk.sayCd || 0) > 0 || (folk.jab || 0) > 0.05) return;
+	const own = folk.chat && folk.chat.length ? folk.chat : [];
+	const bag = folk.camp === "siege" ? (own.length ? own : ["This world was promised."]) : GOD_GREET.concat(own);
+	folk.say = bag[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % bag.length];
+	folk.sayT = 3.8;
+	folk.sayCd = 5.8;
 }
 function hurtFolk(folk, land, amount) {
 	if (folk.hp <= 0 || folk.hit === land.swing) return;
@@ -4463,6 +4500,8 @@ function stepWarGod(folk, land, dt, cols, rows) {
 		if (folk.hp <= 0) gone.add(`${land.place}:${folk.id}`);
 		return;
 	}
+	const seen = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	maybeGodSpeak(folk, land, seen);
 	const invade = folk.camp === "siege";
 	const mark = invade ? invadeMark(folk, land, cols, rows) : defendMark(folk, cols, rows);
 	if (!mark) {
@@ -5959,6 +5998,9 @@ function stepFolks(land, dt) {
 			folk.step = 0;
 			folk.gear = folk.hover ? "hover" : "walk";
 			folk.pose = "stand";
+			const nearGod = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+			if (nearGod < 7.2) faceFolk(folk, land, cols, rows);
+			maybeGodSpeak(folk, land, nearGod);
 			continue;
 		}
 		if (folk.vow) {
@@ -6068,11 +6110,16 @@ function stepFolks(land, dt) {
 				folk.sayCd = 6;
 			}
 		}
-		if (!folk.ai && distTiles < 1.25 && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0 && land.med <= 0) {
-			folk.say = folkLine(land, folk);
-			folk.sayT = 2.8;
-			folk.sayCd = 4.2;
-			if (folk.role !== "commander" && folk.role !== "chief" && folk.role !== "greeter") folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		if (!folk.ai && distTiles < (folk.god ? 6.4 : 1.25) && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0 && land.med <= 0) {
+			if (folk.god) {
+				maybeGodSpeak(folk, land, distTiles);
+				faceFolk(folk, land, cols, rows);
+			} else {
+				folk.say = folkLine(land, folk);
+				folk.sayT = 2.8;
+				folk.sayCd = 4.2;
+				if (folk.role !== "commander" && folk.role !== "chief" && folk.role !== "greeter") folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+			}
 		}
 		if (!folk.ai) {
 			if (!folk.wander || folk.pose !== "stand") {
@@ -6264,6 +6311,9 @@ function noticeGod(land) {
 		if (dist > 8.5) continue;
 		godGreeted = true;
 		land.godLine = "You… you seem familiar…";
+		folk.say = GOD_GREET[Math.abs(kinHash(folk.id)) % 3];
+		folk.sayT = 4.2;
+		folk.sayCd = 6;
 		return;
 	}
 }
@@ -11790,22 +11840,33 @@ export function renderLand(ctx, w, h, land) {
 		if (folk.sayT > 0 && folk.say && folk.hp > 0) {
 			const scream = folk.say === "HOLY CRAP!";
 			const picked = land.mark === folk.id;
+			const named = folk.role === "god";
+			const aloft = named && (folk.gear === "fly" || folk.gear === "hover");
+			const bob = aloft ? Math.sin((land.clock || 0) * 7) * charPx * .05 : 0;
 			ctx.font = `bold ${Math.round(charPx * (scream ? .4 : .26))}px sans-serif`;
 			ctx.textAlign = "center";
-			const tw = Math.min(ctx.measureText(folk.say).width, charPx * (scream ? 8.2 : 5.4));
-			const pad = charPx * (scream ? .2 : .14);
-			const bh = charPx * (scream ? .56 : .42);
+			const maxW = charPx * (scream ? 8.2 : 4.8);
+			const lines = scream ? [folk.say] : wrapSay(ctx, folk.say, maxW);
+			let tw = 0;
+			for (let i = 0; i < lines.length; i++) tw = Math.max(tw, Math.min(maxW, ctx.measureText(lines[i]).width));
+			const pad = charPx * (scream ? .2 : .16);
+			const lineH = charPx * (scream ? .5 : .32);
+			const bh = lineH * lines.length + charPx * .1;
 			const jx = scream ? Math.sin((land.clock || 0) * 46) * charPx * .045 : 0;
 			const jy = scream ? Math.cos((land.clock || 0) * 37) * charPx * .03 : 0;
 			const bx = fx - tw / 2 - pad + jx;
-			const by = (picked && !scream ? fy + Math.max(10, head * 0.06) + 24 : fy - head - charPx * (scream ? .96 : .72)) + jy;
-			ctx.fillStyle = scream ? "rgba(42,8,8,0.82)" : "rgba(8,10,16,0.6)";
+			const by = (picked && !scream
+				? fy + Math.max(10, head * 0.06) + 24
+				: named
+					? fy - bob - head - charPx * .5 - bh
+					: fy - head - charPx * (scream ? .96 : .72) - (lines.length - 1) * lineH) + jy;
+			ctx.fillStyle = scream ? "rgba(42,8,8,0.82)" : "rgba(8,10,16,0.72)";
 			ctx.fillRect(bx, by, tw + pad * 2, bh);
 			ctx.strokeStyle = scream ? "rgba(255,214,64,0.95)" : "rgba(232,197,106,0.7)";
 			ctx.lineWidth = scream ? 3 : 2;
 			ctx.strokeRect(bx, by, tw + pad * 2, bh);
 			ctx.fillStyle = scream ? "#ffe566" : "#fff6e4";
-			ctx.fillText(folk.say, fx + jx, by + bh * .72, tw);
+			for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], fx + jx, by + charPx * .28 + i * lineH, tw);
 		}
 	}
 	drawArkStorm(ctx, land, aw, ah);

@@ -2107,7 +2107,7 @@ export function godVisit(place: string, zone: Zone, first = false): FolkSpot[] {
     wander: false,
     hover,
     scale: 1.08,
-    chat: [],
+    chat: [god.line],
   });
   const n = 2 + ((roll >>> 12) & 1);
   const monks: FolkSpot[] = [];
