@@ -1092,6 +1092,25 @@ export function SolarXGame() {
     return !!(land.on && !land.dropping && !veil.on && !veil.hidUi);
   }
 
+  function dropHands() {
+    joyRef.current = { ax: 0, ay: 0 };
+    keysRef.current.clear();
+    absorbDownRef.current = false;
+    absorbLiveRef.current = false;
+    absorbAccRef.current = 0;
+    absorbChainRef.current = 0;
+    releaseDownRef.current = false;
+    releaseLiveRef.current = false;
+    releaseAccRef.current = 0;
+    chargeDownRef.current = false;
+    attackDownRef.current = false;
+    dashRef.current = false;
+    flareDownRef.current = false;
+    flareLiveRef.current = false;
+    arkHoldRef.current = false;
+    pickRef.current = null;
+  }
+
   function presentUnlock() {
     if (cueRef.current || riteRef.current || modeRef.current !== "play") return;
     if (uiLock.current || flareAskRef.current || gammaAskRef.current) return;
@@ -1104,8 +1123,7 @@ export function SolarXGame() {
     if (id === "pauseMenu") setModeBoth("paused");
     setCue(id ?? null);
     setCueWaiting(unlockQueue.current.length);
-    joyRef.current = { ax: 0, ay: 0 };
-    keysRef.current.clear();
+    dropHands();
   }
 
   function dismissUnlock(all: boolean) {
@@ -1130,10 +1148,7 @@ export function SolarXGame() {
     if (next === "pauseMenu") setModeBoth("paused");
     setCue(next);
     setCueWaiting(unlockQueue.current.length);
-    if (next) {
-      joyRef.current = { ax: 0, ay: 0 };
-      keysRef.current.clear();
-    }
+    dropHands();
   }
 
   function silenceUnlocks(sim: Sim) {
@@ -4350,6 +4365,7 @@ export function SolarXGame() {
         <OneVoice
           key={voice.id}
           line={voice.line}
+          held={!!cue}
           onDone={() => finishVoice(voice.id)}
         />
       ) : null}
@@ -5670,20 +5686,33 @@ function Opening({
   );
 }
 
-function OneVoice({ line, onDone }: { line: string; onDone: () => void }) {
+function OneVoice({ line, onDone, held }: { line: string; onDone: () => void; held: boolean }) {
   const [shown, setShown] = useState("");
   const [alpha, setAlpha] = useState(1);
   const doneRef = useRef(onDone);
+  const heldRef = useRef(held);
   doneRef.current = onDone;
+  heldRef.current = held;
   useEffect(() => {
     const full = line.toUpperCase();
     const type = Math.min(1.7, Math.max(0.55, full.length * 0.055));
     const hold = 3.05;
     const out = 0.42;
     const start = performance.now();
+    let pausedAt = 0;
+    let lost = 0;
     let raf = 0;
     const tick = (now: number) => {
-      const t = (now - start) / 1000;
+      if (heldRef.current) {
+        if (!pausedAt) pausedAt = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (pausedAt) {
+        lost += now - pausedAt;
+        pausedAt = 0;
+      }
+      const t = (now - start - lost) / 1000;
       if (t < type) {
         setShown(full.slice(0, Math.max(1, Math.ceil(full.length * (t / type)))));
         setAlpha(1);
