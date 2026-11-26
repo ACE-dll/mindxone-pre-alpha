@@ -120,6 +120,7 @@ export type Sim = {
   flareCool: number;
   flareCap: number;
   once: string[];
+  taught?: string[];
   gamma: number;
   gammaAng: number;
   rebirth: "" | "hole" | "gamma" | "burn";

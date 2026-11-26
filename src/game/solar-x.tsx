@@ -4,6 +4,7 @@ import { AudioEngine } from "./audio";
 import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId, aimPoint } from "./render";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
+import { isUnlockId, loadSeen, saveSeen, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
 import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
@@ -576,7 +577,13 @@ export function SolarXGame() {
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
-  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null;
+  const seenUnlocks = useRef(loadSeen());
+  const unlockQueue = useRef<UnlockId[]>([]);
+  const cueRef = useRef<UnlockId | null>(null);
+  const unlockWatchRef = useRef<(events: SimEvent[] | null, snap: Hud | null) => void>(() => {});
+  const [cue, setCue] = useState<UnlockId | null>(null);
+  const [cueWaiting, setCueWaiting] = useState(0);
+  uiLock.current = forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null || cue !== null;
   const healRef = useRef<() => void>(() => {});
   const metaSnapRef = useRef(false);
   const [oreOpen, setOreOpen] = useState<OreKind | "manna" | null>(null);
@@ -789,6 +796,12 @@ export function SolarXGame() {
       arkHoldRef.current = false;
     }
     const was = modeRef.current;
+    if ((next === "menu" || next === "dead") && cueRef.current) {
+      unlockQueue.current.unshift(cueRef.current);
+      cueRef.current = null;
+      setCue(null);
+      setCueWaiting(unlockQueue.current.length);
+    }
     modeRef.current = next;
     if (next === "paused" && was !== "paused" && simRef.current) {
       const sim = simRef.current;
@@ -1044,6 +1057,134 @@ export function SolarXGame() {
     setHint(text);
   }
 
+  function rememberUnlocks(ids: Iterable<UnlockId>) {
+    let changed = false;
+    for (const id of ids) {
+      if (seenUnlocks.current.has(id)) continue;
+      seenUnlocks.current.add(id);
+      changed = true;
+    }
+    if (changed) saveSeen(seenUnlocks.current);
+  }
+
+  function offerUnlock(id: UnlockId) {
+    if (seenUnlocks.current.has(id)) return;
+    if (cueRef.current === id || unlockQueue.current.includes(id)) return;
+    unlockQueue.current.push(id);
+    setCueWaiting(unlockQueue.current.length);
+  }
+
+  function presentUnlock() {
+    if (cueRef.current || riteRef.current || modeRef.current !== "play") return;
+    if (uiLock.current || flareAskRef.current || gammaAskRef.current) return;
+    const onLand = landRef.current.on;
+    const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand));
+    if (index < 0) return;
+    const [id] = unlockQueue.current.splice(index, 1);
+    cueRef.current = id ?? null;
+    setCue(id ?? null);
+    setCueWaiting(unlockQueue.current.length);
+    joyRef.current = { ax: 0, ay: 0 };
+    keysRef.current.clear();
+  }
+
+  function dismissUnlock(all: boolean) {
+    const gone: UnlockId[] = [];
+    if (cueRef.current) gone.push(cueRef.current);
+    if (all) {
+      gone.push(...unlockQueue.current);
+      unlockQueue.current = [];
+    }
+    rememberUnlocks(gone);
+    const onLand = landRef.current.on;
+    let next: UnlockId | null = null;
+    if (!all && modeRef.current === "play" && !riteRef.current) {
+      const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand));
+      if (index >= 0) {
+        next = unlockQueue.current.splice(index, 1)[0] ?? null;
+      }
+    }
+    cueRef.current = next;
+    setCue(next);
+    setCueWaiting(unlockQueue.current.length);
+    if (next) {
+      joyRef.current = { ax: 0, ay: 0 };
+      keysRef.current.clear();
+    }
+  }
+
+  function silenceUnlocks(sim: Sim) {
+    const ids: UnlockId[] = [];
+    const taught = (sim as Sim & { taught?: string[] }).taught;
+    if (Array.isArray(taught)) {
+      for (const id of taught) if (isUnlockId(id)) ids.push(id);
+    }
+    const bodies = sim.bodies || [];
+    if (bodies.some((b) => !b.dead && b.kind === "planet" && b.team === 0 && b.life >= 1)) ids.push("land");
+    const rich = sim.gold > 0.05 || sim.gems > 1 || sim.he3 > 1 || (sim.mana || 0) > 0.05;
+    if (rich) ids.push("gold", "evolve");
+    if ((sim.mana || 0) > 0.05) ids.push("manna");
+    if (bodies.some((b) => !b.dead && b.kind === "planet" && b.name === "Earth" && b.team === 0 && !!b.bound && b.life >= 4)) ids.push("warp");
+    if (massReadout(sim.mass).layer >= 2) ids.push("flare");
+    if ((sim.realm || 0) > 0 || (sim.haven || 0) > 0) ids.push("friendly");
+    if (bodies.some((b) => !b.dead && b.kind === "rival")) ids.push("hostile");
+    if (bodies.some((b) => !b.dead && b.kind === "ship" && b.look === 12)) ids.push("guest");
+    rememberUnlocks(ids);
+    unlockQueue.current = unlockQueue.current.filter((id) => !seenUnlocks.current.has(id));
+    if (cueRef.current && seenUnlocks.current.has(cueRef.current)) {
+      cueRef.current = null;
+      setCue(null);
+    }
+    setCueWaiting(unlockQueue.current.length);
+  }
+
+  unlockWatchRef.current = (events, snap) => {
+    if (riteRef.current || !simRef.current || simRef.current.preview) return;
+    if (events) {
+      for (const e of events) {
+        if (e.type === "life" && e.stage >= 1) offerUnlock("land");
+        else if (e.type === "rival") offerUnlock("hostile");
+        else if (e.type === "guest") offerUnlock("guest");
+        else if (e.type === "sealed") offerUnlock("sealed");
+        else if (e.type === "warp" && ((simRef.current.realm || 0) <= 1 || e.place === "Pleiades")) offerUnlock("friendly");
+        else if (e.type === "ore" && e.kind === "gold" && e.amount > 0) {
+          offerUnlock("gold");
+          offerUnlock("evolve");
+        }
+      }
+    }
+    if (snap && modeRef.current === "play") {
+      if (snap.lifeLine !== "No stars yet" && snap.lifeLine !== "No minds yet") offerUnlock("land");
+      if (snap.gold > 0.05) {
+        offerUnlock("gold");
+        offerUnlock("evolve");
+      }
+      if (snap.mana > 0.05) offerUnlock("manna");
+      if (snap.canWarp) offerUnlock("warp");
+      if (snap.flareReady) offerUnlock("flare");
+    }
+    presentUnlock();
+  };
+
+  useEffect(() => {
+    if (!cue || landRef.current.on) return;
+    const sim = simRef.current;
+    if (!sim) return;
+    if (cue === "land") {
+      const planet = sim.bodies.find((b) => !b.dead && b.kind === "planet" && b.team === 0 && b.life >= 1);
+      if (planet) {
+        sim.selectedId = planet.id;
+        setSelectedId(planet.id);
+      }
+    } else if (cue === "evolve") {
+      const star = starOf(sim);
+      sim.selectedId = star.id;
+      setSelectedId(star.id);
+    } else if (cue === "hostile") {
+      sim.enemySeen = Math.max(sim.enemySeen || 0, 12);
+    }
+  }, [cue]);
+
   function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
@@ -1158,6 +1299,7 @@ export function SolarXGame() {
   }
 
   function onEvents(events: SimEvent[]) {
+    unlockWatchRef.current(events, null);
     const audio = audioRef.current;
     let punch: string | null = null;
     for (const e of events) {
@@ -1484,6 +1626,7 @@ export function SolarXGame() {
     clone.sanctMed = land.sanctMed || 0;
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
+    clone.taught = [...seenUnlocks.current];
     const guide = guideSanctuary();
     if (guide.place) clone.guideSanct = guide.place;
     else delete clone.guideSanct;
@@ -1884,7 +2027,7 @@ export function SolarXGame() {
       if (modeNow === "menu" && !riteRef.current) audioRef.current?.startScore();
       else if (modeNow === "play") audioRef.current?.easeGame();
       audioRef.current?.tick(frameDt, threatHold.current > 0);
-      if (modeNow !== "paused" && w > 2) {
+      if (modeNow !== "paused" && !cueRef.current && w > 2) {
         let releaseEdge = false;
         let absorbEdge = false;
         let absorbChain = false;
@@ -2569,6 +2712,7 @@ export function SolarXGame() {
         hudClock.current = 0;
         healRef.current();
         const snap = snapshotHud(simRef.current);
+        unlockWatchRef.current(null, snap);
         if (modeRef.current === "play" && snap.score > bestRef.current) {
           bestRef.current = snap.score;
           setBest(snap.score);
@@ -3320,6 +3464,10 @@ export function SolarXGame() {
         </div>
       ) : null}
 
+      {cue && mode === "play" ? (
+        <UnlockCard id={cue} waiting={cueWaiting} onClose={() => dismissUnlock(false)} onSkip={() => dismissUnlock(true)} />
+      ) : null}
+
       {logOpen ? (
         <div className="side-sheet absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/75 p-3">
           <div className="side-fit flex max-h-[min(78%,100dvh-1.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
@@ -3410,7 +3558,7 @@ export function SolarXGame() {
               </div>
               )}
               {!phoneSide && !landed && hud.place ? (
-                <p className="mt-1 text-center text-[10px] uppercase tracking-[0.28em] text-[#b7dcff]">{hud.place}</p>
+                <p data-unlock="place" className="mt-1 text-center text-[10px] uppercase tracking-[0.28em] text-[#b7dcff]">{hud.place}</p>
               ) : null}
             </div>
             {landed && mode === "play" ? (
@@ -3436,7 +3584,7 @@ export function SolarXGame() {
                   <span className="tabular-nums text-fg">{yearLabel(hud.years)} Years</span>
                   <span className="mx-1 text-border">·</span>
                   {hud.score.toLocaleString()}
-                  {hud.place ? <span className="text-[#b7dcff]"> · {hud.place}</span> : null}
+                  {hud.place ? <span data-unlock="place" className="text-[#b7dcff]"> · {hud.place}</span> : null}
                 </p>
               </div>
             ) : null}
@@ -3563,6 +3711,7 @@ export function SolarXGame() {
                   bare={mode === "paused"}
                   hud={hud}
                   onMint={kind === "gold" ? openMint : undefined}
+                  mark={kind === "gold" ? "gold" : undefined}
                   buttonRef={(node) => {
                     oreRefs.current[kind] = node;
                   }}
@@ -3578,6 +3727,7 @@ export function SolarXGame() {
               buttonRef={(node) => {
                 manaRef.current = node;
               }}
+              mark="manna"
               onToggle={() => setOreOpen((cur) => (cur === "manna" ? null : "manna"))}
               hint="4"
             />
@@ -3718,6 +3868,7 @@ export function SolarXGame() {
               type="button"
               disabled={hud.sealing}
               className={(phoneSide ? "pointer-events-auto relative w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-auto relative mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80") + (hud.sealing ? " opacity-70" : "")}
+            data-unlock="seal"
               onClick={pressSeal}
             >
               <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#ffb089]">
@@ -3731,7 +3882,7 @@ export function SolarXGame() {
               <KeyHint k="B" />
             </button>
           ) : !landed && mode === "play" && (hud.superNear || hud.enemySeen) ? (
-            <div className={phoneSide ? "pointer-events-none w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-none mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80"}>
+            <div data-unlock="hostile" className={phoneSide ? "pointer-events-none w-fit rounded-full bg-black/75 px-2 py-1 ring-1 ring-[#ff6a2a]/80" : "pointer-events-none mt-3 w-fit rounded-full bg-black/75 px-3 py-1.5 ring-1 ring-[#ff6a2a]/80"}>
               <p className={"flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] " + (hud.superNear ? "text-[#ff2a2a]" : "text-[#ffb089]")}>
                 <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden="true">
                   <path d="M12 2.4 22.1 21H1.9L12 2.4Z" fill="#c1121f" stroke="#ffb4b4" strokeWidth="1.15" />
@@ -3747,6 +3898,7 @@ export function SolarXGame() {
               type="button"
               className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              data-unlock="evolve"
               onClick={() => openEvolve(hud.focusId)}
             >
               Evolve
@@ -3757,6 +3909,7 @@ export function SolarXGame() {
               type="button"
               className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+              data-unlock="land"
               onClick={() => {
                 const sim = simRef.current;
                 const body = sim?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
@@ -3775,6 +3928,7 @@ export function SolarXGame() {
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               disabled={!hud.warpReady}
               aria-label={hud.warpReady ? "Warp to another part of the universe" : "Warp cooling down"}
+              data-unlock="warp"
               onClick={pressWarp}
             >
               {hud.warpCharging ? "Warping" : "Warp"}
@@ -3899,6 +4053,7 @@ export function SolarXGame() {
                       (hud.flareReady || hud.gammaReady ? "" : "opacity-50")
                     }
                     style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    data-unlock="flare"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -4764,6 +4919,7 @@ export function SolarXGame() {
               }
               simRef.current = next;
               applyOne(next);
+              silenceUnlocks(next);
               setNotes([...(next.chronicle || [])]);
               setSelectedId(typeof next.selectedId === "number" ? next.selectedId : -1);
               clearLandMemory();
@@ -4987,6 +5143,7 @@ export function SolarXGame() {
             setOpening(false);
             riteRef.current = false;
             setBorn(true);
+            presentUnlock();
             if (!spokeRef.current) {
               spokeRef.current = true;
               setOne("live");
@@ -7344,6 +7501,7 @@ function OreDock({
   hud,
   onToggle,
   onMint,
+  mark,
   buttonRef,
   bare = false,
   hint,
@@ -7354,6 +7512,7 @@ function OreDock({
   hud: Hud;
   onToggle: () => void;
   onMint?: () => void;
+  mark?: string;
   buttonRef: (node: HTMLButtonElement | null) => void;
   bare?: boolean;
   hint?: string;
@@ -7391,6 +7550,7 @@ function OreDock({
       <button
         ref={buttonRef}
         type="button"
+        data-unlock={mark}
         aria-label={copy.title}
         aria-expanded={open}
         className={
@@ -7411,6 +7571,7 @@ function ManaDock({
   open,
   hang,
   onToggle,
+  mark,
   buttonRef,
   bare = false,
   hint,
@@ -7419,6 +7580,7 @@ function ManaDock({
   open: boolean;
   hang: Hang;
   onToggle: () => void;
+  mark?: string;
   buttonRef?: (node: HTMLButtonElement | null) => void;
   bare?: boolean;
   hint?: string;
@@ -7441,6 +7603,7 @@ function ManaDock({
       <button
         ref={buttonRef}
         type="button"
+        data-unlock={mark}
         aria-label="Manna"
         aria-expanded={open}
         className={"relative z-10 grid size-8 shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-[#e8c56a] transition " + (open ? "opacity-100" : "opacity-90")}
