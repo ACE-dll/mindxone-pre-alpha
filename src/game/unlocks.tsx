@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export const UNLOCK_IDS = [
   "land",
@@ -11,6 +11,11 @@ export const UNLOCK_IDS = [
   "sealed",
   "warp",
   "flare",
+  "feet",
+  "bars",
+  "fight",
+  "one",
+  "pauseMenu",
 ] as const;
 
 export type UnlockId = (typeof UNLOCK_IDS)[number];
@@ -68,6 +73,31 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
     body: "The button under the log is live. It asks before it turns this star into a black hole. At the edge of collapse it becomes a gamma ray burst instead.",
     target: "flare",
   },
+  feet: {
+    title: "On the ground",
+    body: "The stick walks. Hold a direction and you fly. After a few seconds you break the sound barrier. Let go and you stop.\nLeave, at the top, asks before you return to the sky. It is the L key.",
+    target: "feet",
+  },
+  bars: {
+    title: "This world",
+    body: "The name at the top is the world under you. Under it are the year and your score.\nThe rainbow bar is consciousness. On the ground it is your health. The green bar is Energy.\nGold, diamonds, helium-3, and manna sit in the docks. They are the same stores as the sky.",
+    target: "bars",
+  },
+  fight: {
+    title: "Fighting",
+    body: "Energy is the center button, the Q key. Hold it while you stand still to fill the green bar. A short tap opens the art wheel and time stops.\nEnergy Attack is the large button, F or Space. A tap fires. Hold it to charge, then let go.\nMelee is the round button, the E key. Loot, or Eat, appears above Energy when you are close. It is the R key.\nThe line under those buttons is the event log. Tap it, or press J.",
+    target: "fight",
+  },
+  one: {
+    title: "The One",
+    body: "The One sits under the Energy bar. The O key opens it.\nManna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health.",
+    target: "one",
+  },
+  pauseMenu: {
+    title: "Pause",
+    body: "This is the pause menu. Pause is the round button at the top, the P key.\nGuide explains the world. Save keeps this visit. Manage can Land, Destroy, or Evolve.\nVolume is beside Pause. Resume continues. In the sky, pause also has Create Planet.",
+    target: "pauseMenu",
+  },
 };
 
 export function isUnlockId(value: string): value is UnlockId {
@@ -94,12 +124,12 @@ export function saveSeen(seen: Set<UnlockId>) {
   }
 }
 
-export function unlockReady(id: UnlockId, onLand: boolean) {
+export function unlockReady(id: UnlockId, onLand: boolean, settled = true) {
+  const ground = id === "feet" || id === "bars" || id === "fight" || id === "one" || id === "pauseMenu";
+  if (ground) return onLand && settled;
   if (!onLand) return true;
   return id === "gold" || id === "manna";
 }
-
-type Spot = { left: number; top: number; width: number; height: number };
 
 export function UnlockCard({
   id,
@@ -113,26 +143,18 @@ export function UnlockCard({
   onSkip: () => void;
 }) {
   const copy = UNLOCKS[id];
-  const [spot, setSpot] = useState<Spot | null>(null);
   useEffect(() => {
     let marked: Element[] = [];
     const read = () => {
       for (const node of marked) node.classList.remove("unlock-ring");
       marked = [];
       const nodes = document.querySelectorAll(`[data-unlock="${copy.target}"]`);
-      let found: Spot | null = null;
       for (const node of nodes) {
         const rect = node.getBoundingClientRect();
         if (rect.width <= 2 || rect.height <= 2) continue;
         node.classList.add("unlock-ring");
         marked.push(node);
-        if (!found) found = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
       }
-      setSpot((prev) => {
-        if (!found && !prev) return prev;
-        if (found && prev && Math.abs(found.top - prev.top) < 1 && Math.abs(found.left - prev.left) < 1 && Math.abs(found.width - prev.width) < 1) return prev;
-        return found;
-      });
     };
     read();
     const timer = window.setInterval(read, 200);
@@ -153,26 +175,21 @@ export function UnlockCard({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
-  const tall = typeof window !== "undefined" ? window.innerHeight : 800;
-  const mid = spot ? spot.top + spot.height / 2 : 0;
-  const pinTop = !!spot && mid > tall * 0.52;
+  const lines = copy.body.split("\n").filter(Boolean);
   return (
     <>
       <div className="absolute inset-0 z-[15] bg-black/45" />
       <div className="absolute inset-0 z-[70]" />
-      <div
-        className={
-          "absolute inset-x-0 z-[85] flex justify-center px-4 " +
-          (pinTop
-            ? "top-[max(0.75rem,env(safe-area-inset-top))]"
-            : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]")
-        }
-      >
-        <div className="w-full max-w-sm rounded-3xl bg-[#0c0d12]/95 p-5 text-white ring-1 ring-[#e8c56a] shadow-2xl">
+      <div className="absolute inset-0 z-[85] flex items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="flex max-h-full w-full max-w-sm flex-col rounded-3xl bg-[#0c0d12]/95 p-5 text-white ring-1 ring-[#e8c56a] shadow-2xl">
           <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">New</p>
           <h2 className="mt-1 font-display text-3xl leading-none">{copy.title}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-white/85">{copy.body}</p>
-          <div className={waiting > 0 ? "mt-4 grid grid-cols-2 gap-2" : "mt-4"}>
+          <div className="mt-3 min-h-0 overflow-y-auto">
+            {lines.map((line) => (
+              <p key={line} className="mt-2 text-sm leading-relaxed text-white/85 first:mt-0">{line}</p>
+            ))}
+          </div>
+          <div className={waiting > 0 ? "mt-4 grid shrink-0 grid-cols-2 gap-2" : "mt-4 shrink-0"}>
             <button
               type="button"
               className="min-h-11 rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
