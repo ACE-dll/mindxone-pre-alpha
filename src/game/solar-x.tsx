@@ -3474,29 +3474,29 @@ export function SolarXGame() {
       {born && hud.ending !== "hole" && !hud.gammaOn ? (
         <div className={"absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex flex-col items-start gap-1.5 transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0")}>
           {mode === "paused" && !flareAsk && !gammaAsk ? (
-            <button
-              type="button"
-              data-unlock="pauseMenu"
-              className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-              onClick={() => setGuideOpen(true)}
-            >
-              Guide
-              <KeyHint k="G" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-unlock="pauseMenu"
+                className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                onClick={() => setGuideOpen(true)}
+              >
+                Guide
+                <KeyHint k="G" />
+              </button>
+              <button
+                type="button"
+                data-unlock="pauseMenu"
+                className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                onClick={pressSave}
+              >
+                Save
+                <KeyHint k="K" />
+              </button>
+            </div>
           ) : mode === "play" ? (
             <button
               type="button"
-              className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-              onClick={pressSave}
-            >
-              Save
-              <KeyHint k="K" />
-            </button>
-          ) : null}
-          {landed && mode === "paused" && !flareAsk ? (
-            <button
-              type="button"
-              data-unlock="pauseMenu"
               className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               onClick={pressSave}
             >
@@ -3554,39 +3554,19 @@ export function SolarXGame() {
             <div className={"pointer-events-none absolute inset-x-0 z-30 flex justify-center " + (landed ? "top-[4.15rem]" : "top-[2.15rem]")}>
               <ProminenceBar value={hud.prominence || 0} />
             </div>
-            {mode === "paused" && !flareAsk && !landed ? (
-              <div
-                className={
-                  "absolute z-40 flex flex-col items-start gap-1.5 " +
-                  (phoneSide ? "top-0 left-[4.6rem]" : "top-0 left-0")
-                }
-              >
-                {phoneSide ? null : <div className="size-10 shrink-0" aria-hidden />}
-                {!phoneSide && offCenter ? (
-                  <div className="invisible px-3 py-1.5 text-[11px]" aria-hidden>Center</div>
-                ) : null}
+            {mode === "paused" && !flareAsk && !gammaAsk && !landed ? (
+              <div className={"pointer-events-auto absolute inset-x-0 z-40 flex justify-center " + (phoneSide ? "top-[3.2rem]" : "top-[3.45rem]")}>
                 <button
                   type="button"
                   className={
                     "relative rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
-                    (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
+                    (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs")
                   }
                   style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                   onClick={() => setForgeOpen(true)}
                 >
                   Create Planet
                   <KeyHint k="C" />
-                </button>
-                <button
-                  type="button"
-                  className={
-                    "relative rounded-full bg-black/55 font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " +
-                    (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs")
-                  }
-                  onClick={pressSave}
-                >
-                  Save
-                  <KeyHint k="K" />
                 </button>
               </div>
             ) : null}
@@ -3619,7 +3599,7 @@ export function SolarXGame() {
                 </p>
               </div>
             ) : !landed ? (
-              <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
+              <div className={"pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center " + (mode === "paused" ? "px-[7.5rem]" : "px-16")}>
                 <p className="h-4 leading-none" aria-label="MindXOne">
                   <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
                 </p>
