@@ -2436,6 +2436,7 @@ export class AudioEngine {
     else if (type === "launch") this.launchChime();
     else if (type === "invasion") this.invasionAlert();
     else if (type === "upgrade") this.upgradeChime();
+    else if (type === "level-up") this.levelUpSting();
     else if (type === "level") this.levelBass();
   }
 
@@ -2566,6 +2567,19 @@ export class AudioEngine {
     wail(9, 0.03);
     this.tone(58, dur, "sine", 0.045, 14, 0, bus);
     this.noiseSweep(dur * 0.9, 0.02, 160, 720, 0.8, "bandpass", 0.02, bus);
+  }
+
+  private levelUpSting() {
+    const bus = this.sfx;
+    if (!this.ctx || !bus || this.muted) return;
+    this.tone(98, 0.22, "sine", 0.12, -18, 0, bus);
+    this.noiseSweep(0.18, 0.04, 220, 2400, 0.7, "bandpass", 0, bus);
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      this.tone(freq, 0.42, "sine", 0.09, 8, 0.05 + i * 0.045, bus);
+      this.tone(freq * 2, 0.16, "triangle", 0.03, 12, 0.08 + i * 0.045, bus);
+    });
+    this.tone(1568, 0.7, "sine", 0.04, 4, 0.22, bus);
   }
 
   private upgradeChime() {

@@ -6,7 +6,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, loadSeen, saveHintsOn, saveSeen, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
@@ -521,6 +521,7 @@ export function SolarXGame() {
   const [press, setPress] = useState({ absorb: 0, release: 0, flare: 0 });
   const [evolveOpen, setEvolveOpen] = useState(false);
   const [oneOpen, setOneOpen] = useState(false);
+  const [leveling, setLeveling] = useState(false);
   const [oneTick, setOneTick] = useState(0);
   const [mintOpen, setMintOpen] = useState(false);
   const [mintBloom, setMintBloom] = useState(false);
@@ -1993,6 +1994,10 @@ export function SolarXGame() {
         return;
       }
       if (typing(e) || fieldFocused() || uiLock.current) return;
+      if (landRef.current.levelUp) {
+        e.preventDefault();
+        return;
+      }
       if (modeRef.current === "play") {
         if (
           e.code === "Space" ||
@@ -2068,6 +2073,29 @@ export function SolarXGame() {
     const frame = (now: number) => {
       const frameDt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const landUp = landRef.current;
+      if (landUp.on && landUp.levelUp) {
+        stepLevelUp(landUp, frameDt);
+        const audioUp = audioRef.current;
+        if (audioUp) {
+          audioUp.setPower(landUp.levelPhase === "burst" ? 0 : 0.35 + (landUp.energy || 0) * 0.65, false);
+          const cues = landUp.cues as string[] | undefined;
+          if (cues && cues.length) {
+            for (const name of cues) audioUp.play(name);
+            cues.length = 0;
+          }
+        }
+        const energyNow = landUp.energy || 0;
+        if (Math.abs(energyNow - energyFillRef.current) > 0.012) {
+          energyFillRef.current = energyNow;
+          setEnergyFill(energyNow);
+        }
+        if (landUp.levelDone) {
+          landUp.levelDone = false;
+          audioRef.current?.setPower(0, false);
+          setLeveling(false);
+        }
+      }
       const veil = veilRef.current;
       if (veil.on) {
         veil.t += frameDt;
@@ -3552,7 +3580,7 @@ export function SolarXGame() {
 
       {born && hud.ending !== "hole" && !hud.gammaOn ? (
         <div className={"absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex flex-col items-start gap-1.5 transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0")}>
-          {mode === "paused" && !flareAsk && !gammaAsk ? (
+          {mode === "paused" && !flareAsk && !gammaAsk && !leveling ? (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -3730,7 +3758,7 @@ export function SolarXGame() {
               </button>
               <KeyHint k="M" />
               </div>
-              {mode !== "dead" && (
+              {mode !== "dead" && !leveling && (
                 <div className="relative">
                 <button
                   type="button"
@@ -3777,7 +3805,7 @@ export function SolarXGame() {
                 <KeyHint k="C" />
               </button>
             ) : null}
-            {mode === "paused" && !flareAsk ? (
+            {mode === "paused" && !flareAsk && !leveling ? (
               <button
                 type="button"
                 data-unlock="pauseMenu"
@@ -5161,15 +5189,16 @@ export function SolarXGame() {
           land={landRef.current}
           tick={oneTick}
           askRef={oneAskRef}
+          hidden={leveling}
           onBuy={(index) => {
             const live = simRef.current;
-            if (!live) return;
+            const land = landRef.current;
+            if (!live || !land.on || land.levelUp) return;
             const ok = index < 0 ? buyFocus(live) : buyOne(live, index);
             if (!ok) return;
             applyOne(live);
-            const audio = ensureAudio();
-            audio.unlock();
-            audio.play("upgrade");
+            ensureAudio().unlock();
+            if (beginLevelUp(land)) setLeveling(true);
             setOneTick((n) => n + 1);
           }}
           onClose={closeOne}
@@ -6790,6 +6819,7 @@ function TheOneShop({
   land,
   tick,
   askRef,
+  hidden,
   onBuy,
   onClose,
 }: {
@@ -6797,6 +6827,7 @@ function TheOneShop({
   land: { sanctMed?: number; arts?: string[]; stars?: number; on?: boolean; place?: string } | null;
   tick: number;
   askRef: { current: null | { yes: () => void; no: () => void } };
+  hidden?: boolean;
   onBuy: (index: number) => void;
   onClose: () => void;
 }) {
@@ -6849,7 +6880,7 @@ function TheOneShop({
     };
   }, [ask, askRef, onBuy, pending]);
   return (
-    <div className="side-sheet absolute inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/80 p-3" data-tick={tick}>
+    <div className={"side-sheet absolute inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/80 p-3 " + (hidden ? "invisible pointer-events-none" : "")} data-tick={tick} aria-hidden={hidden || undefined}>
       <div className="side-fit my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-[#0c0d12] p-3.5 ring-1 ring-[#e8c56a]/80">
         <div className="flex items-start justify-between gap-3">
           <div>

@@ -6337,6 +6337,116 @@ function hear(land, name) {
 	if (!land.cues) land.cues = [];
 	land.cues.push(name);
 }
+export function beginLevelUp(land) {
+	if (!land || !land.on || land.levelUp) return false;
+	land.levelSaved = land.energy || 0;
+	land.levelUp = 0.001;
+	land.levelT = 0;
+	land.levelPhase = "charge";
+	land.levelDone = false;
+	land.levelBits = null;
+	land.levelPip2 = 0;
+	land.levelPip3 = 0;
+	land.powering = true;
+	land.powerStill = true;
+	land.posing = false;
+	land.charging = false;
+	land.firing = 0;
+	land.shot = 0;
+	land.boltArmed = false;
+	land.jab = 0;
+	land.energy = 0;
+	land.energyFilled = false;
+	land.stance = 0;
+	land.shock = 0;
+	land.quake = 0;
+	hear(land, "charge1");
+	return true;
+}
+function seedLevelBits() {
+	const bits = [];
+	for (let i = 0; i < 52; i++) {
+		const a = Math.random() * Math.PI * 2;
+		const streak = i < 18;
+		const sp = 36 + Math.random() * 150;
+		const bit = {
+			ox: Math.cos(a) * (6 + Math.random() * 16),
+			oy: Math.sin(a) * (5 + Math.random() * 12) - 8,
+			vx: Math.cos(a) * sp * (streak ? 0.22 : 0.62),
+			vy: -70 - Math.random() * (streak ? 210 : 120),
+			life: 0.8 + Math.random() * 0.75,
+			max: 0,
+			streak,
+			w: Math.random()
+		};
+		bit.max = bit.life;
+		bits.push(bit);
+	}
+	return bits;
+}
+export function stepLevelUp(land, dt) {
+	if (!land || !(land.levelUp > 0)) return false;
+	const step = Math.min(0.05, Math.max(0, dt || 0));
+	land.clock = (land.clock || 0) + step;
+	land.levelT = (land.levelT || 0) + step;
+	const t = land.levelT;
+	const charge = 1.55;
+	const total = 3.6;
+	if (t < charge) {
+		land.levelPhase = "charge";
+		land.powering = true;
+		land.powerStill = true;
+		land.posing = false;
+		land.stance = 0;
+		land.shock = 0;
+		land.energy = Math.min(1, t / charge);
+		if (!land.levelPip2 && t >= charge * 0.42) {
+			land.levelPip2 = 1;
+			hear(land, "charge2");
+		}
+		if (!land.levelPip3 && t >= charge * 0.78) {
+			land.levelPip3 = 1;
+			hear(land, "charge3");
+		}
+	} else if (t < total) {
+		if (land.levelPhase !== "burst") {
+			land.levelPhase = "burst";
+			land.powering = false;
+			land.powerStill = false;
+			land.energy = 1;
+			land.energyFilled = true;
+			land.stance = 1.2;
+			land.shock = 0;
+			land.quake = 0;
+			land.levelBits = seedLevelBits();
+			hear(land, "level-up");
+		}
+		land.levelU = (t - charge) / (total - charge);
+		const bits = land.levelBits;
+		if (bits) {
+			for (const bit of bits) {
+				bit.ox += bit.vx * step;
+				bit.oy += bit.vy * step;
+				bit.vx *= 0.985;
+				bit.life -= step;
+			}
+		}
+	} else {
+		land.levelUp = 0;
+		land.levelT = 0;
+		land.levelPhase = "";
+		land.levelU = 0;
+		land.powering = false;
+		land.powerStill = false;
+		land.stance = 0;
+		land.energy = land.levelSaved || 0;
+		land.energyFilled = (land.energy || 0) >= 0.999;
+		land.levelBits = null;
+		land.shock = 0;
+		land.levelDone = true;
+	}
+	return true;
+}
 function spendEnergy(land, amount) {
 	if (!land || !(amount > 0)) return;
 	land.energy = Math.max(0, (land.energy || 0) - amount);
@@ -9707,6 +9817,83 @@ function drawChargeRocks(ctx, x, y, height, time, energy, front, kit, zone, mat)
 	}
 	ctx.restore();
 }
+function drawLevelUp(ctx, hx, hy, height, land) {
+	if (!(land.levelUp > 0)) return;
+	const time = land.clock || 0;
+	ctx.save();
+	ctx.translate(hx, hy - height * 0.46);
+	ctx.globalCompositeOperation = "lighter";
+	if (land.levelPhase !== "burst") {
+		const energy = land.energy || 0;
+		const rad = height * (0.5 + energy * 0.9);
+		const glow = ctx.createRadialGradient(0, 0, height * 0.04, 0, 0, rad);
+		glow.addColorStop(0, `rgba(255, 248, 220, ${0.16 + energy * 0.3})`);
+		glow.addColorStop(0.42, `rgba(232, 197, 106, ${0.1 + energy * 0.18})`);
+		glow.addColorStop(1, "rgba(232, 197, 106, 0)");
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(0, 0, rad, 0, Math.PI * 2);
+		ctx.fill();
+		for (let i = 0; i < 12; i++) {
+			const phase = time * (0.65 + (i % 3) * 0.12) + i * 0.85;
+			const rise = phase - Math.floor(phase);
+			const x = Math.sin(i * 1.7) * height * (0.12 + energy * 0.38);
+			const y = height * 0.32 - rise * height * (0.85 + energy * 0.7);
+			ctx.globalAlpha = (1 - rise) * (0.22 + energy * 0.6);
+			ctx.strokeStyle = i % 2 ? "#fff6d2" : "#e8c56a";
+			ctx.lineWidth = 1.2 + energy * 1.8;
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x * 0.35, y - height * (0.12 + energy * 0.1));
+			ctx.stroke();
+		}
+	} else {
+		const u = Math.max(0, Math.min(1, land.levelU || 0));
+		const fade = 1 - u;
+		const radius = height * (0.35 + u * 3.6);
+		ctx.globalAlpha = 0.9 * fade;
+		ctx.strokeStyle = "#ffe7a8";
+		ctx.lineWidth = Math.max(2, 16 * fade);
+		ctx.beginPath();
+		ctx.arc(0, 0, radius, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.globalAlpha = 0.55 * fade;
+		ctx.strokeStyle = "#fffaf0";
+		ctx.lineWidth = Math.max(1, 6 * fade);
+		ctx.beginPath();
+		ctx.arc(0, 0, Math.max(4, radius * 0.7), 0, Math.PI * 2);
+		ctx.stroke();
+		const wash = ctx.createRadialGradient(0, 0, radius * 0.08, 0, 0, radius);
+		wash.addColorStop(0, `rgba(255, 250, 230, ${0.62 * fade})`);
+		wash.addColorStop(0.35, `rgba(232, 197, 106, ${0.32 * fade})`);
+		wash.addColorStop(1, "rgba(160, 100, 16, 0)");
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = wash;
+		ctx.beginPath();
+		ctx.arc(0, 0, radius, 0, Math.PI * 2);
+		ctx.fill();
+		const bits = land.levelBits || [];
+		for (const bit of bits) {
+			if (bit.life <= 0) continue;
+			const alpha = Math.max(0, bit.life / (bit.max || 1));
+			ctx.globalAlpha = alpha;
+			if (bit.streak) {
+				ctx.strokeStyle = "#ffe9a8";
+				ctx.lineWidth = 1.6 + bit.w * 1.4;
+				ctx.beginPath();
+				ctx.moveTo(bit.ox, bit.oy);
+				ctx.lineTo(bit.ox * 0.25, bit.oy - 16 - bit.w * 28);
+				ctx.stroke();
+			} else {
+				ctx.fillStyle = bit.w > 0.66 ? "#fff8e4" : "#e8c56a";
+				ctx.beginPath();
+				ctx.arc(bit.ox, bit.oy, 1.4 + bit.w * 2.4, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+	}
+	ctx.restore();
+}
 function drawShock(ctx, x, y, age, art) {
 	const dur = .95;
 	const t = Math.min(1, age / dur);
@@ -11546,6 +11733,7 @@ export function renderLand(ctx, w, h, land) {
 			drawKame(ctx, bx, by, ang, land.beamLen * aw, charPx * .42, land.beamTravel);
 		}
 		paint(ctx, pose.img, hx, hy - lift, height, pose.flip, hurt);
+		if (land.levelUp) drawLevelUp(ctx, hx, hy - lift, height, land);
 		if (land.flightGlow) drawFlightRadiance(ctx, land.flightGlow, hx, hy - lift - height * 0.46, height, land.clock || 0);
 		if ((land.art || "") === "lightning" && land.boltArmed) drawBodyArc(ctx, hx, hy - lift - height * 0.46, land.clock || 0, height);
 		if ((land.art || "") === "lightning" && land.firing > 0 && bodyW > 0) {
