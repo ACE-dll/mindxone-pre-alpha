@@ -11,11 +11,33 @@ export const UNLOCK_IDS = [
   "sealed",
   "warp",
   "flare",
+  "move",
+  "leave",
+  "name",
+  "mind",
+  "energy",
+  "stores",
+  "melee",
+  "charge",
+  "attack",
+  "log",
+  "one",
+  "pauseMenu",
   "feet",
   "bars",
   "fight",
-  "one",
-  "pauseMenu",
+  "hall",
+  "lab",
+  "dojo",
+  "station",
+  "command",
+  "fuel",
+  "sanctuary",
+  "bank",
+  "temple",
+  "maze",
+  "ark",
+  "barracks",
 ] as const;
 
 export type UnlockId = (typeof UNLOCK_IDS)[number];
@@ -77,17 +99,67 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   feet: {
     title: "On the ground",
     body: "The stick walks. Hold a direction and you fly. After a few seconds you break the sound barrier. Let go and you stop.\nLeave, at the top, asks before you return to the sky. It is the L key.",
-    target: "feet",
+    target: "move",
   },
   bars: {
     title: "This world",
     body: "The name at the top is the world under you. Under it are the year and your score.\nThe rainbow bar is consciousness. On the ground it is your health. The green bar is Energy.\nGold, diamonds, helium-3, and manna sit in the docks. They are the same stores as the sky.",
-    target: "bars",
+    target: "name",
   },
   fight: {
     title: "Fighting",
-    body: "Energy is the center button, the Q key. Hold it while you stand still to fill the green bar. A short tap opens the art wheel and time stops.\nEnergy Attack is the large button, F or Space. A tap fires. Hold it to charge, then let go.\nMelee is the round button, the E key. Loot, or Eat, appears above Energy when you are close. It is the R key.\nThe line under those buttons is the event log. Tap it, or press J.",
-    target: "fight",
+    body: "Energy is the center button, the Q key. Hold it while you stand still to fill the green bar. A short tap opens the art wheel and time stops.\nEnergy Attack is the large button, F or Space. A tap fires. Hold it to charge, then let go.\nMelee is the round button, the E key.\nThe line under those buttons is the event log. Tap it, or press J.",
+    target: "charge",
+  },
+  move: {
+    title: "Move",
+    body: "The stick walks. Hold a direction and you fly. After a few seconds you break the sound barrier. Let go and you stop.",
+    target: "move",
+  },
+  leave: {
+    title: "Leave",
+    body: "Leave, at the top, asks before you return to the sky. It is the L key. Yes is Y or Enter. No is N.",
+    target: "leave",
+  },
+  name: {
+    title: "This world",
+    body: "The name at the top is the world under you. Under it are the year and your score.",
+    target: "name",
+  },
+  mind: {
+    title: "Consciousness",
+    body: "The rainbow bar is consciousness. On the ground it is your health. It empties when you are hit.",
+    target: "mind",
+  },
+  energy: {
+    title: "Energy bar",
+    body: "The green bar is Energy. It is split into three. Hold the center Energy button while you stand still to fill it.",
+    target: "energy",
+  },
+  stores: {
+    title: "Stores",
+    body: "Gold, diamonds, helium-3, and manna sit in the docks. They are the same stores as the sky.",
+    target: "stores",
+  },
+  melee: {
+    title: "Melee",
+    body: "Melee is the upper round button, the E key. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way you are facing.",
+    target: "melee",
+  },
+  charge: {
+    title: "Energy",
+    body: "Energy is the center button, the Q key. Hold it while you stand still to fill the green bar. A short tap opens the art wheel and time stops.",
+    target: "charge",
+  },
+  attack: {
+    title: "Energy Attack",
+    body: "Energy Attack is the large button, F or Space. A tap fires the equipped art. Hold it to charge, then let go.",
+    target: "attack",
+  },
+  log: {
+    title: "Events",
+    body: "The line under the buttons is the event log. Tap it, or press J, for the history.",
+    target: "log",
   },
   one: {
     title: "The One",
@@ -98,6 +170,66 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
     title: "Pause",
     body: "This is the pause menu. Pause is the round button at the top, the P key.\nGuide explains the world. Hints, inside the Guide, keeps every note you have earned.\nSave keeps this visit. Manage can Land, Destroy, or Evolve.\nVolume is beside Pause. Resume continues. In the sky, pause also has Create Planet.",
     target: "pauseMenu",
+  },
+  hall: {
+    title: "Hall",
+    body: "This is the town hall. Talk to the people inside. The hall, the lab, and the dojo are the heart of this world. Destroy all three and it falls to one star. Destroy the station as well and it goes barren.",
+    target: "",
+  },
+  lab: {
+    title: "Lab",
+    body: "The keeper trades. Stand close and say yes. Ten tons of gold buy one ton of manna.",
+    target: "",
+  },
+  dojo: {
+    title: "Dojo",
+    body: "Talk to the keeper to duel the master or a student. A duel ends in a tap-out, not a death. Students sit and watch. What the master learns stays on this world.",
+    target: "",
+  },
+  station: {
+    title: "Space station",
+    body: "The rockets stand on the pads. The command hall is the long building. Its door is on the south face. Fuel is the road east.",
+    target: "",
+  },
+  command: {
+    title: "Command hall",
+    body: "The Space Commander keeps this deck. The screens stay on. The door returns to the pads. Helium-3 is east, past the rockets.",
+    target: "",
+  },
+  fuel: {
+    title: "Fuel",
+    body: "The chief keeps the helium-3. The silos outside are the tanks. This room is the valves.",
+    target: "",
+  },
+  sanctuary: {
+    title: "Sanctuary",
+    body: "The seat is the open center, just north of the arch. Stand on it to meditate. The first sit lasts 2,160 years and unlocks Fire. Each sanctuary grants one power. Break the arch and the seat goes quiet.",
+    target: "",
+  },
+  bank: {
+    title: "Bank",
+    body: "The banker stands behind the counter. Step close to deposit gold.",
+    target: "",
+  },
+  temple: {
+    title: "Temple",
+    body: "This is the old temple. A door in the stone opens into the labyrinth.",
+    target: "",
+  },
+  maze: {
+    title: "Labyrinth",
+    body: "Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays the most. Loot appears when you are close.",
+    target: "",
+  },
+  ark: {
+    title: "The Ark",
+    body: "This is the gold room under the pyramid. Hold Loot on the Ark. It counts down from ten seconds. Letting go stops the pull.",
+    target: "",
+  },
+  barracks: {
+    title: "Barracks",
+    body: "The Major General keeps the command barracks. The ranks stand outside and do not break until dismissed.",
+    target: "",
   },
 };
 
@@ -141,26 +273,53 @@ export function saveHintsOn(on: boolean) {
   }
 }
 
+const GROUND_HINTS = new Set<UnlockId>([
+  "move",
+  "leave",
+  "name",
+  "mind",
+  "energy",
+  "stores",
+  "melee",
+  "charge",
+  "attack",
+  "log",
+  "one",
+  "pauseMenu",
+  "feet",
+  "bars",
+  "fight",
+  "hall",
+  "lab",
+  "dojo",
+  "station",
+  "command",
+  "fuel",
+  "sanctuary",
+  "bank",
+  "temple",
+  "maze",
+  "ark",
+  "barracks",
+]);
+
 export function unlockReady(id: UnlockId, onLand: boolean, settled = true) {
-  const ground = id === "feet" || id === "bars" || id === "fight" || id === "one" || id === "pauseMenu";
-  if (ground) return onLand && settled;
+  if (GROUND_HINTS.has(id)) return onLand && settled;
   if (!onLand) return true;
   return id === "gold" || id === "manna";
 }
 
 export function UnlockCard({
   id,
-  waiting,
   onClose,
-  onSkip,
 }: {
   id: UnlockId;
-  waiting: number;
   onClose: () => void;
-  onSkip: () => void;
 }) {
   const copy = UNLOCKS[id];
   const [armed, setArmed] = useState(false);
+  const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
+  const [mask, setMask] = useState({ w: 800, h: 800 });
   const armedRef = useRef(false);
   useEffect(() => {
     armedRef.current = false;
@@ -176,13 +335,35 @@ export function UnlockCard({
     const read = () => {
       for (const node of marked) node.classList.remove("unlock-ring");
       marked = [];
-      const nodes = document.querySelectorAll(`[data-unlock="${copy.target}"]`);
-      for (const node of nodes) {
-        const rect = node.getBoundingClientRect();
-        if (rect.width <= 2 || rect.height <= 2) continue;
-        node.classList.add("unlock-ring");
-        marked.push(node);
+      const next: { x: number; y: number; w: number; h: number }[] = [];
+      if (copy.target) {
+        const pad = 10;
+        const nodes = document.querySelectorAll(`[data-unlock~="${copy.target}"]`);
+        for (const node of nodes) {
+          const rect = node.getBoundingClientRect();
+          if (rect.width <= 2 || rect.height <= 2) continue;
+          node.classList.add("unlock-ring");
+          marked.push(node);
+          next.push({
+            x: rect.left - pad,
+            y: rect.top - pad,
+            w: rect.width + pad * 2,
+            h: rect.height + pad * 2,
+          });
+        }
       }
+      setSpots((prev) => {
+        if (
+          prev.length === next.length &&
+          prev.every((spot, i) => spot.x === next[i]!.x && spot.y === next[i]!.y && spot.w === next[i]!.w && spot.h === next[i]!.h)
+        ) {
+          return prev;
+        }
+        return next;
+      });
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setMask((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
     read();
     const timer = window.setInterval(read, 200);
@@ -207,7 +388,24 @@ export function UnlockCard({
   const lines = copy.body.split("\n").filter(Boolean);
   return (
     <>
-      <div className="unlock-note absolute inset-0 z-[110] bg-black/45" />
+      <svg className="unlock-note pointer-events-none absolute inset-0 z-[110] h-full w-full" aria-hidden>
+        <defs>
+          <mask id="hint-dim" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width={mask.w} height={mask.h}>
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            {spots.map((spot, i) => (
+              <rect key={i} x={spot.x} y={spot.y} width={spot.w} height={spot.h} rx="18" fill="black" />
+            ))}
+          </mask>
+        </defs>
+        <rect x="0" y="0" width="100%" height="100%" fill="rgba(0,0,0,0.62)" mask="url(#hint-dim)" />
+      </svg>
+      {spots.map((spot, i) => (
+        <div
+          key={i}
+          className="unlock-note pointer-events-none absolute z-[116] rounded-2xl ring-2 ring-[#e8c56a] shadow-[0_0_18px_rgba(232,197,106,0.9)]"
+          style={{ left: spot.x, top: spot.y, width: spot.w, height: spot.h }}
+        />
+      ))}
       <div className="unlock-note absolute inset-0 z-[120]" />
       <div className="unlock-note absolute inset-0 z-[130] flex items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="pointer-events-auto flex max-h-full w-full max-w-sm flex-col rounded-3xl bg-[#0c0d12]/95 p-5 text-white ring-1 ring-[#e8c56a] shadow-2xl">
@@ -218,24 +416,15 @@ export function UnlockCard({
               <p key={line} className="mt-2 text-sm leading-relaxed text-white/85 first:mt-0">{line}</p>
             ))}
           </div>
-          <div className={waiting > 0 ? "mt-4 grid shrink-0 grid-cols-2 gap-2" : "mt-4 shrink-0"}>
+          <div className="mt-4 shrink-0">
             <button
               type="button"
-              className="min-h-11 rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+              className="min-h-11 w-full rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
               onClick={() => { if (armed) onClose(); }}
             >
-              Close
+              Done
             </button>
-            {waiting > 0 ? (
-              <button
-                type="button"
-                className="min-h-11 rounded-full bg-black/55 px-4 py-2.5 text-sm text-white ring-1 ring-white/30"
-                onClick={() => { if (armed) onSkip(); }}
-              >
-                Skip {waiting} more
-              </button>
-            ) : null}
           </div>
         </div>
       </div>

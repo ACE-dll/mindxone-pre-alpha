@@ -376,6 +376,36 @@ function storedMix() {
   }
 }
 
+const GROUND_UI: UnlockId[] = [
+  "move",
+  "leave",
+  "name",
+  "mind",
+  "energy",
+  "stores",
+  "melee",
+  "charge",
+  "attack",
+  "log",
+  "one",
+  "pauseMenu",
+];
+
+const PLACE_HINT: Record<string, UnlockId> = {
+  hall: "hall",
+  lab: "lab",
+  arena: "dojo",
+  station: "station",
+  bridge: "command",
+  depot: "fuel",
+  sanctuary: "sanctuary",
+  vault: "bank",
+  temple: "temple",
+  maze: "maze",
+  ark: "ark",
+  base: "barracks",
+};
+
 export function SolarXGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -585,6 +615,8 @@ export function SolarXGame() {
   hintsOnRef.current = hintsOn;
   const unlockQueue = useRef<UnlockId[]>([]);
   const cueRef = useRef<UnlockId | null>(null);
+  const zoneHintRef = useRef("");
+  const placeHintRef = useRef<(zone: string) => void>(() => {});
   const unlockWatchRef = useRef<(events: SimEvent[] | null, snap: Hud | null) => void>(() => {});
   const [cue, setCue] = useState<UnlockId | null>(null);
   const [cueWaiting, setCueWaiting] = useState(0);
@@ -1211,6 +1243,14 @@ export function SolarXGame() {
     setCueWaiting(unlockQueue.current.length);
   }
 
+  placeHintRef.current = (zone) => {
+    if (!zone || zone === zoneHintRef.current) return;
+    const id = PLACE_HINT[zone];
+    if (id && !groundSettled()) return;
+    zoneHintRef.current = zone;
+    if (id) offerFront([id]);
+  };
+
   unlockWatchRef.current = (events, snap) => {
     if (!simRef.current || simRef.current.preview) return;
     const hold = riteRef.current;
@@ -1236,6 +1276,9 @@ export function SolarXGame() {
       if (snap.mana > 0.05) offerUnlock("manna");
       if (snap.canWarp) offerUnlock("warp");
       if (snap.flareReady) offerUnlock("flare");
+    }
+    if (landRef.current.on && groundSettled()) {
+      for (const id of GROUND_UI) offerUnlock(id);
     }
     if (!hold) presentUnlock();
   };
@@ -1296,7 +1339,7 @@ export function SolarXGame() {
     oneHeld.current = false;
     showHint(`Landed on ${body.name || "a world"}.`);
     if (modeRef.current !== "play") setModeBoth("play");
-    offerFront(["feet", "bars", "fight", "one", "pauseMenu"]);
+    offerFront(GROUND_UI);
     if (cursedNow) showHint("This world names you The Accursed One. They attack on sight, and the seat will not open before four stars.");
   }
 
@@ -2215,6 +2258,7 @@ export function SolarXGame() {
             asking || landRef.current.downed || veiled ? false : firing,
           );
           const landNow = landRef.current;
+          if (landNow.on) placeHintRef.current(landNow.zone || "");
           const audioNow = audioRef.current;
           if (audioNow) {
             const onLand = modeNow === "play" && landNow.on;
@@ -3543,7 +3587,7 @@ export function SolarXGame() {
       ) : null}
 
       {cue && (mode === "play" || mode === "paused") ? (
-        <UnlockCard id={cue} waiting={cueWaiting} onClose={() => dismissUnlock(false)} onSkip={() => dismissUnlock(true)} />
+        <UnlockCard id={cue} onClose={() => dismissUnlock(false)} />
       ) : null}
 
       {logOpen ? (
@@ -3631,7 +3675,7 @@ export function SolarXGame() {
               ) : null}
             </div>
             {landed && mode === "play" ? (
-              <div data-unlock="bars" className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
+              <div data-unlock="name" className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
                 <p className="h-4 leading-none" aria-label="MindXOne">
                   <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
                 </p>
@@ -3713,7 +3757,7 @@ export function SolarXGame() {
             {landed && mode === "play" ? (
               <button
                 type="button"
-                data-unlock="feet"
+                data-unlock="leave"
                 className={"relative rounded-full bg-cover bg-center font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " + (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1 text-xs")}
                 style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                 onClick={() => setLeaveAsk(true)}
@@ -3751,7 +3795,6 @@ export function SolarXGame() {
             </div>
           </header>
           <div
-            data-unlock="bars"
             className={
               "pointer-events-auto absolute z-20 " +
               "flex flex-nowrap items-start " +
@@ -3785,7 +3828,7 @@ export function SolarXGame() {
                   bare={mode === "paused"}
                   hud={hud}
                   onMint={kind === "gold" ? openMint : undefined}
-                  mark={kind === "gold" ? "gold" : undefined}
+                  mark={kind === "gold" ? "gold stores" : "stores"}
                   buttonRef={(node) => {
                     oreRefs.current[kind] = node;
                   }}
@@ -3801,7 +3844,7 @@ export function SolarXGame() {
               buttonRef={(node) => {
                 manaRef.current = node;
               }}
-              mark="manna"
+              mark="manna stores"
               onToggle={() => setOreOpen((cur) => (cur === "manna" ? null : "manna"))}
               hint="4"
             />
@@ -3867,7 +3910,7 @@ export function SolarXGame() {
             </>
             )}
             {landed || hud.mindStars > 0 ? (
-            <div className="mt-1.5" data-unlock="bars">
+            <div className="mt-1.5" data-unlock="mind">
               <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-[0.16em] text-[#f4e2a8]">
                 <span className="flex min-w-0 items-center gap-1">
                   {landed ? null : <GoldPip />}
@@ -3889,7 +3932,7 @@ export function SolarXGame() {
             ) : null}
             {landed ? (
               <>
-              <div className="mt-1.5" aria-label="Energy charge" data-unlock="bars">
+              <div className="mt-1.5" aria-label="Energy charge" data-unlock="energy">
                 <p className="text-[10px] uppercase tracking-[0.16em] text-[#b6ffc9]">Energy</p>
                 <div className="mt-1 flex gap-0.5">
                   {[0, 1, 2].map((section) => {
@@ -4022,7 +4065,7 @@ export function SolarXGame() {
 
           {mode === "play" && (
               <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
-                <div data-unlock="feet" className={landed ? "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]" : "ml-2.5 -translate-y-4"}>
+                <div data-unlock="move" className={landed ? "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]" : "ml-2.5 -translate-y-4"}>
                   <Joystick joy={joyRef} compact={phoneSide || !wide} boost={!landed} />
                 </div>
                 <div className="pointer-events-auto flex min-w-0 flex-col items-center gap-1.5 pb-1">
@@ -4070,7 +4113,7 @@ export function SolarXGame() {
                   {landed ? (
                     <button
                       type="button"
-                      data-unlock="fight"
+                      data-unlock="charge"
                       aria-label="Energy"
                       className="relative w-full overflow-hidden rounded-full bg-cover bg-center px-3 py-2 text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/80"
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
@@ -4156,7 +4199,7 @@ export function SolarXGame() {
                   </div>
                   <button
                     type="button"
-                    data-unlock="fight"
+                    data-unlock="log"
                     className={"relative mx-auto w-full max-w-[11rem] truncate rounded-md bg-black/80 px-2 py-1 text-center text-[10px] leading-tight ring-1 ring-white/30 " + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
                     onClick={openLog}
                   >
@@ -4169,7 +4212,7 @@ export function SolarXGame() {
                     {press.absorb > 0 ? <span key={press.absorb} className="gold-act-ring pointer-events-none absolute -inset-1.5 rounded-full" /> : null}
                     <button
                       type="button"
-                      data-unlock="fight"
+                      data-unlock="melee"
                       aria-label={landed ? "Melee" : hud.absorb === "—" ? "Absorb, nothing captive" : `Absorb ${hud.absorb}`}
                       className={
                         "relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/70 " +
@@ -4202,7 +4245,7 @@ export function SolarXGame() {
                     {press.release > 0 ? <span key={press.release} className="gold-act-ring pointer-events-none absolute -inset-1.5 rounded-full" /> : null}
                     <button
                       type="button"
-                      data-unlock="fight"
+                      data-unlock="attack"
                       aria-label="Energy Attack"
                       className={
                         "release-btn relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 " +
