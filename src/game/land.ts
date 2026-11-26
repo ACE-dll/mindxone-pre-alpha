@@ -221,6 +221,8 @@ var walkUpA = null;
 var walkUpB = null;
 var walkSideA = null;
 var walkSideB = null;
+var walkRight = [];
+var walkLeft = [];
 var powerDown = null;
 var powerUp = null;
 var powerSide = null;
@@ -500,6 +502,16 @@ export function armLandArt() {
 		walkSideA.src = "/land/one/walk-side-a.png?v=walk5";
 		walkSideB = new Image();
 		walkSideB.src = "/land/one/walk-side-b.png?v=walk5";
+		walkRight = [];
+		walkLeft = [];
+		for (let i = 0; i < 7; i++) {
+			const right = new Image();
+			right.src = `/land/one/walk-right-${i}.png?v=walk7`;
+			walkRight.push(right);
+			const left = new Image();
+			left.src = `/land/one/walk-left-${i}.png?v=walk7`;
+			walkLeft.push(left);
+		}
 		powerDown = new Image();
 		powerDown.src = "/land/one/power-down.png?v=pow2";
 		powerUp = new Image();
@@ -2293,8 +2305,11 @@ function ramFolks(land) {
 		if ((folk.ramAt || 0) > now - 0.42) continue;
 		folk.ramAt = now;
 		const tiles = 8;
-		folk.kx = dc * (tiles / cols * 3.1 + 0.2);
-		folk.ky = dr * (tiles / rows * 3.1 + 0.2);
+		const alongX = tiles / cols * 3.1 + 0.2;
+		const alongY = tiles / rows * 3.1 + 0.2;
+		const half = (v) => v * 0.5 + 0.09;
+		folk.kx = dc * half(alongX);
+		folk.ky = dr * half(alongY);
 		folk.tx = folk.x;
 		folk.ty = folk.y;
 	}
@@ -7213,6 +7228,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.x = Math.min(0.999, Math.max(0.0008, land.x));
 			land.y = Math.min(0.999, Math.max(0.0008, land.y));
 			if (land.sonic) ramFolks(land);
+			if (land.gear === "walk") land.walkAnim = (land.walkAnim || 0) + dt;
+			else land.walkAnim = 0;
 			land.skim = (land.gear === "fly" || land.skim) && overWater(land, land.x, land.y);
 			if (land.skim) {
 				land.gear = "fly";
@@ -7263,6 +7280,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.pose = "walk";
 			land.step = 0;
 			land.anim = 0;
+			land.walkAnim = 0;
 			door(land);
 		}
 	} else {
@@ -8219,6 +8237,16 @@ function pickOnePose(state) {
 		if (ready(side)) return { img: side, flip: sonic && state.face === 1, mul: 1, beam: false };
 	}
 	const pace = state.step % 2;
+	const sideCycle = walkRight.length === 7 && walkLeft.length === 7 && walkRight.every(ready) && walkLeft.every(ready);
+	if ((state.face === 1 || state.face === 2) && sideCycle) {
+		const i = Math.floor(((state.walkAnim || 0) * 8) % 7);
+		return {
+			img: state.face === 1 ? walkLeft[i] : walkRight[i],
+			flip: false,
+			mul: 1,
+			beam: false
+		};
+	}
 	if (state.face === 0 && ready(walkDownA) && ready(walkDownB)) return {
 		img: pace ? walkDownB : walkDownA,
 		flip: false,
@@ -11433,6 +11461,7 @@ export function renderLand(ctx, w, h, land) {
 				face: folk.face,
 				side: folk.side || 1,
 				step: Math.floor(folk.step * 8) % 4,
+				walkAnim: folk.gait ? folk.step : 0,
 				med: 0,
 				posing: false
 			});
