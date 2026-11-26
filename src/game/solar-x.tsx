@@ -1113,7 +1113,8 @@ export function SolarXGame() {
 
   function presentUnlock() {
     if (cueRef.current || riteRef.current || modeRef.current !== "play") return;
-    if (uiLock.current || flareAskRef.current || gammaAskRef.current) return;
+    if (flareAskRef.current || gammaAskRef.current) return;
+    if (forgeOpen || manageOpen || guideOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null) return;
     if (landRef.current.on && !groundSettled()) return;
     const onLand = landRef.current.on;
     const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand, groundSettled()));
@@ -1167,7 +1168,6 @@ export function SolarXGame() {
     if ((sim.realm || 0) > 0 || (sim.haven || 0) > 0) ids.push("friendly");
     if (bodies.some((b) => !b.dead && b.kind === "rival")) ids.push("hostile");
     if (bodies.some((b) => !b.dead && b.kind === "ship" && b.look === 12)) ids.push("guest");
-    if (sim.land?.on || sim.land?.place) ids.push("feet", "bars", "fight", "one", "pauseMenu");
     rememberUnlocks(ids);
     unlockQueue.current = unlockQueue.current.filter((id) => !seenUnlocks.current.has(id));
     if (cueRef.current && seenUnlocks.current.has(cueRef.current)) {
@@ -1178,7 +1178,8 @@ export function SolarXGame() {
   }
 
   unlockWatchRef.current = (events, snap) => {
-    if (riteRef.current || !simRef.current || simRef.current.preview) return;
+    if (!simRef.current || simRef.current.preview) return;
+    const hold = riteRef.current;
     if (events) {
       for (const e of events) {
         if (e.type === "life" && e.stage >= 1) offerUnlock("land");
@@ -1202,7 +1203,7 @@ export function SolarXGame() {
       if (snap.canWarp) offerUnlock("warp");
       if (snap.flareReady) offerUnlock("flare");
     }
-    presentUnlock();
+    if (!hold) presentUnlock();
   };
 
   useEffect(() => {
@@ -3229,9 +3230,9 @@ export function SolarXGame() {
     <div
       ref={shellRef}
       className={
-        "fixed inset-x-0 top-0 h-dvh touch-none overflow-hidden bg-bg text-fg [&>*:not(canvas):not(.med-shade):not(.one-mark)]:transition-opacity [&>*:not(canvas):not(.med-shade):not(.one-mark)]:duration-500 " +
+        "fixed inset-x-0 top-0 h-dvh touch-none overflow-hidden bg-bg text-fg [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:transition-opacity [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:duration-500 " +
         (medHide || uiGone
-          ? "[&>*:not(canvas):not(.med-shade):not(.one-mark)]:pointer-events-none [&>*:not(canvas):not(.med-shade):not(.one-mark)]:opacity-0 "
+          ? "[&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:pointer-events-none [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:opacity-0 "
           : "")
       }
     >

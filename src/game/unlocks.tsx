@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const UNLOCK_IDS = [
   "land",
@@ -20,7 +20,7 @@ export const UNLOCK_IDS = [
 
 export type UnlockId = (typeof UNLOCK_IDS)[number];
 
-const SEEN_KEY = "mindxone-unlocks";
+const SEEN_KEY = "mindxone-unlocks-2";
 
 export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: string }> = {
   land: {
@@ -143,6 +143,17 @@ export function UnlockCard({
   onSkip: () => void;
 }) {
   const copy = UNLOCKS[id];
+  const [armed, setArmed] = useState(false);
+  const armedRef = useRef(false);
+  useEffect(() => {
+    armedRef.current = false;
+    setArmed(false);
+    const timer = window.setTimeout(() => {
+      armedRef.current = true;
+      setArmed(true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [id]);
   useEffect(() => {
     let marked: Element[] = [];
     const read = () => {
@@ -167,6 +178,7 @@ export function UnlockCard({
   }, [copy.target]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!armedRef.current) return;
       if (event.code !== "Escape" && event.code !== "Enter") return;
       event.preventDefault();
       event.stopPropagation();
@@ -178,10 +190,10 @@ export function UnlockCard({
   const lines = copy.body.split("\n").filter(Boolean);
   return (
     <>
-      <div className="absolute inset-0 z-[15] bg-black/45" />
-      <div className="absolute inset-0 z-[70]" />
-      <div className="absolute inset-0 z-[85] flex items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex max-h-full w-full max-w-sm flex-col rounded-3xl bg-[#0c0d12]/95 p-5 text-white ring-1 ring-[#e8c56a] shadow-2xl">
+      <div className="unlock-note absolute inset-0 z-[110] bg-black/45" />
+      <div className="unlock-note absolute inset-0 z-[120]" />
+      <div className="unlock-note absolute inset-0 z-[130] flex items-center justify-center px-4 py-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className="pointer-events-auto flex max-h-full w-full max-w-sm flex-col rounded-3xl bg-[#0c0d12]/95 p-5 text-white ring-1 ring-[#e8c56a] shadow-2xl">
           <p className="text-[10px] uppercase tracking-[0.22em] text-[#e8c56a]">New</p>
           <h2 className="mt-1 font-display text-3xl leading-none">{copy.title}</h2>
           <div className="mt-3 min-h-0 overflow-y-auto">
@@ -194,7 +206,7 @@ export function UnlockCard({
               type="button"
               className="min-h-11 rounded-full bg-cover bg-center px-4 py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
               style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-              onClick={onClose}
+              onClick={() => { if (armed) onClose(); }}
             >
               Close
             </button>
@@ -202,7 +214,7 @@ export function UnlockCard({
               <button
                 type="button"
                 className="min-h-11 rounded-full bg-black/55 px-4 py-2.5 text-sm text-white ring-1 ring-white/30"
-                onClick={onSkip}
+                onClick={() => { if (armed) onSkip(); }}
               >
                 Skip {waiting} more
               </button>
