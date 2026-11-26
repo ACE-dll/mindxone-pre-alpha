@@ -4057,8 +4057,8 @@ export function SolarXGame() {
 
           <div className="flex-1" />
 
-          {mode === "play" && !landed ? (
-            <p className={"pointer-events-none absolute inset-x-0 z-30 text-center text-[10px] leading-tight text-muted " + (phoneSide ? "top-[7.5rem] mx-auto max-w-[13rem] px-2" : "top-32 mx-auto max-w-[16rem] px-8")}>
+          {mode === "play" && !landed && hint ? (
+            <p className="pointer-events-none z-30 mx-auto mb-2 max-w-[20rem] rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] leading-snug text-[#f4efe4] ring-1 ring-white/15">
               {hint}
             </p>
           ) : null}
