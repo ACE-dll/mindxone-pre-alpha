@@ -57,8 +57,8 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
     target: "gold",
   },
   evolve: {
-    title: "Upgrades",
-    body: "Select your star and press Evolve. Pause, then Manage, does the same for a planet. Gold, diamonds, and helium-3 pay the cost.",
+    title: "Evolve",
+    body: "Select a body then press the Evolve button to upgrade that body. Works on Stars and Planets.",
     target: "evolve",
   },
   manna: {
