@@ -304,6 +304,7 @@ const GROUND_HINTS = new Set<UnlockId>([
 ]);
 
 export function unlockReady(id: UnlockId, onLand: boolean, settled = true) {
+  if (id === "move" || id === "name" || id === "pauseMenu") return false;
   if (GROUND_HINTS.has(id)) return onLand && settled;
   if (!onLand) return true;
   return id === "gold" || id === "manna";
