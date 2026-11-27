@@ -155,6 +155,7 @@ export function freshLand() {
 		arkReady: false,
 		arkTale: "" as string,
 		arkTaleT: 0,
+		arkDoomAt: 0,
 		arkFlash: 0,
 		arkHitX: 0,
 		arkHitY: 0,
@@ -5557,10 +5558,6 @@ function stepArkTale(land, dt) {
 			gone.add(`${land.place}:ark-guard`);
 			folkHp.set(`${land.place}:ark-guard`, 0);
 		}
-		if (land.arkTale && land.arkTale !== "done") {
-			land.arkTale = "";
-			land.arkTaleT = 0;
-		}
 		if (!land.arkHold) {
 			land.arkPull = 0;
 			land.arkStorm = 0;
@@ -5593,6 +5590,7 @@ function stepArkTale(land, dt) {
 			folkKey = "";
 			land.arkTale = "wait";
 			land.arkTaleT = 0;
+			land.arkDoomAt = 0;
 			return;
 		}
 	}
@@ -5610,6 +5608,7 @@ function stepArkTale(land, dt) {
 	if (!veiled && (!land.arkTale || land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout")) {
 		land.arkTale = "chase";
 		land.arkTaleT = 0.35;
+		land.arkDoomAt = 0;
 		seatArkChase(land);
 	} else if (veiled && (land.arkTale === "wait" || land.arkTale === "pursue" || land.arkTale === "shout" || !land.arkTale)) {
 		land.arkTaleT = 0;
@@ -5752,8 +5751,17 @@ function stepArkFolk(folk, land, dt, cols, rows) {
 		const dx = (spot.x - folk.x) * cols;
 		const dy = (spot.y - folk.y) * rows;
 		const dist = Math.hypot(dx, dy);
-		if (dist < 1.72 || ((land.arkTaleT || 0) > 2.8 && dist < 3.4)) {
-			boltThief(land, folk);
+		const seen = land.arkTaleT || 0;
+		const touching = dist < 1.72 || (seen > 2.8 && dist < 3.4);
+		if (touching) {
+			if (!(land.arkDoomAt > 0)) land.arkDoomAt = Math.max(seen, 0.01);
+			faceTiles(folk, spot.x, spot.y, cols, rows);
+			if (seen >= land.arkDoomAt + 3) {
+				boltThief(land, folk);
+				return true;
+			}
+			folk.gait = true;
+			folk.step += dt * 2.2;
 			return true;
 		}
 		moveFolk(folk, land, dx / dist, dy / dist, 3.1, dt, cols, rows);
