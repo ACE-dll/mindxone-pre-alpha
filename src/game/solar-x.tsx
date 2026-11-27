@@ -377,9 +377,7 @@ function storedMix() {
 }
 
 const GROUND_UI: UnlockId[] = [
-  "move",
   "leave",
-  "name",
   "mind",
   "energy",
   "stores",
@@ -388,7 +386,6 @@ const GROUND_UI: UnlockId[] = [
   "attack",
   "log",
   "one",
-  "pauseMenu",
 ];
 
 const PLACE_HINT: Record<string, UnlockId> = {
