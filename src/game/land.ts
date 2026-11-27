@@ -221,8 +221,6 @@ var walkUpA = null;
 var walkUpB = null;
 var walkSideA = null;
 var walkSideB = null;
-var walkRight = [];
-var walkLeft = [];
 var powerDown = null;
 var powerUp = null;
 var powerSide = null;
@@ -502,16 +500,6 @@ export function armLandArt() {
 		walkSideA.src = "/land/one/walk-side-a.png?v=walk5";
 		walkSideB = new Image();
 		walkSideB.src = "/land/one/walk-side-b.png?v=walk5";
-		walkRight = [];
-		walkLeft = [];
-		for (let i = 0; i < 7; i++) {
-			const right = new Image();
-			right.src = `/land/one/walk-right-${i}.png?v=walk7`;
-			walkRight.push(right);
-			const left = new Image();
-			left.src = `/land/one/walk-left-${i}.png?v=walk7`;
-			walkLeft.push(left);
-		}
 		powerDown = new Image();
 		powerDown.src = "/land/one/power-down.png?v=pow2";
 		powerUp = new Image();
@@ -8347,16 +8335,6 @@ function pickOnePose(state) {
 		if (ready(side)) return { img: side, flip: sonic && state.face === 1, mul: 1, beam: false };
 	}
 	const pace = state.step % 2;
-	const sideCycle = walkRight.length === 7 && walkLeft.length === 7 && walkRight.every(ready) && walkLeft.every(ready);
-	if ((state.face === 1 || state.face === 2) && sideCycle) {
-		const i = Math.floor(((state.walkAnim || 0) * 8) % 7);
-		return {
-			img: state.face === 1 ? walkLeft[i] : walkRight[i],
-			flip: false,
-			mul: 1,
-			beam: false
-		};
-	}
 	if (state.face === 0 && ready(walkDownA) && ready(walkDownB)) return {
 		img: pace ? walkDownB : walkDownA,
 		flip: false,

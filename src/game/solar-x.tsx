@@ -4085,12 +4085,6 @@ export function SolarXGame() {
 
           <div className="flex-1" />
 
-          {mode === "play" && !landed && hint ? (
-            <p className="pointer-events-none z-30 mx-auto mb-2 max-w-[20rem] rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] leading-snug text-[#f4efe4] ring-1 ring-white/15">
-              {hint}
-            </p>
-          ) : null}
-
           {mode === "play" && (
               <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
                 <div data-unlock="move" className={landed ? "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]" : "ml-2.5 -translate-y-4"}>
@@ -4332,6 +4326,11 @@ export function SolarXGame() {
                 </div>
               </div>
           )}
+        {mode === "play" && hint ? (
+          <p className={"pointer-events-none absolute inset-x-3 z-40 mx-auto max-w-[20rem] rounded-full bg-black/80 px-3 py-1.5 text-center text-[12px] leading-snug text-[#f4efe4] ring-1 ring-[#e8c56a]/80 " + (phoneSide ? "bottom-[4.75rem]" : "bottom-[11rem]")}>
+            {hint}
+          </p>
+        ) : null}
         </div>
       )}
 
