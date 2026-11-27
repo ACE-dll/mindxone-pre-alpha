@@ -470,7 +470,6 @@ export function SolarXGame() {
   const lessonRef = useRef(0);
   const hintText = useRef(HINTS[0]);
   const hintHold = useRef(0);
-  const lessonSpin = useRef(0);
   const bestRef = useRef(0);
   const hudClock = useRef(0);
 
@@ -584,18 +583,6 @@ export function SolarXGame() {
     const timer = window.setTimeout(() => setUpgradeFx(null), 1150);
     return () => window.clearTimeout(timer);
   }, [upgradeFx]);
-  useEffect(() => {
-    if (mode !== "play") return;
-    const id = window.setInterval(() => {
-      if (performance.now() < hintHold.current) return;
-      lessonSpin.current = (lessonSpin.current + 1) % HINTS.length;
-      const text = HINTS[lessonSpin.current] ?? HINTS[0]!;
-      hintText.current = text;
-      hintHold.current = performance.now() + 10000;
-      setHint(text);
-    }, 11000);
-    return () => window.clearInterval(id);
-  }, [mode]);
   const signedIn = Boolean(user && !user.isDevFallback);
   useEffect(() => {
     if (authPending || !signedIn) return;
@@ -4325,11 +4312,6 @@ export function SolarXGame() {
                 </div>
               </div>
           )}
-        {mode === "play" && !landed && !cue && hint ? (
-          <p className={"pointer-events-none absolute inset-x-3 z-40 mx-auto max-w-[20rem] rounded-full bg-black/80 px-3 py-1.5 text-center text-[12px] leading-snug text-[#f4efe4] ring-1 ring-[#e8c56a]/80 " + (phoneSide ? "bottom-[4.75rem]" : "bottom-[11rem]")}>
-            {hint}
-          </p>
-        ) : null}
         </div>
       )}
 
