@@ -4,7 +4,7 @@ import { AudioEngine } from "./audio";
 import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId, aimPoint } from "./render";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
-import { HintBook, isUnlockId, loadHintsOn, loadSeen, saveHintsOn, saveSeen, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
+import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
 import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
@@ -596,8 +596,8 @@ export function SolarXGame() {
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
   const uiLock = useRef(false);
-  const seenUnlocks = useRef(loadSeen());
-  const [acquired, setAcquired] = useState<UnlockId[]>(() => [...seenUnlocks.current]);
+  const seenUnlocks = useRef<Set<UnlockId>>(new Set());
+  const [acquired, setAcquired] = useState<UnlockId[]>([]);
   const [hintsOn, setHintsOn] = useState(loadHintsOn);
   const hintsOnRef = useRef(true);
   hintsOnRef.current = hintsOn;
@@ -1083,6 +1083,21 @@ export function SolarXGame() {
     setHint(text);
   }
 
+  function adoptUnlocks(ids: Iterable<string>) {
+    const next = new Set<UnlockId>();
+    for (const id of ids) if (isUnlockId(id)) next.add(id);
+    seenUnlocks.current = next;
+    setAcquired([...next]);
+    unlockQueue.current = [];
+    if (cueRef.current) {
+      cueRef.current = null;
+      setCue(null);
+    }
+    setCueWaiting(0);
+    groundHintArmed.current = false;
+    zoneHintRef.current = "";
+  }
+
   function rememberUnlocks(ids: Iterable<UnlockId>) {
     let changed = false;
     for (const id of ids) {
@@ -1090,10 +1105,7 @@ export function SolarXGame() {
       seenUnlocks.current.add(id);
       changed = true;
     }
-    if (changed) {
-      saveSeen(seenUnlocks.current);
-      setAcquired([...seenUnlocks.current]);
-    }
+    if (changed) setAcquired([...seenUnlocks.current]);
   }
 
   function tuckQueued() {
@@ -1208,17 +1220,8 @@ export function SolarXGame() {
   }
 
   function silenceUnlocks(sim: Sim) {
-    const ids: UnlockId[] = [];
-    if ((sim.hintRev || 0) >= 3 && Array.isArray(sim.taught)) {
-      for (const id of sim.taught) if (isUnlockId(id)) ids.push(id);
-    }
-    rememberUnlocks(ids);
-    unlockQueue.current = unlockQueue.current.filter((id) => !seenUnlocks.current.has(id));
-    if (cueRef.current && seenUnlocks.current.has(cueRef.current)) {
-      cueRef.current = null;
-      setCue(null);
-    }
-    setCueWaiting(unlockQueue.current.length);
+    const ids = (sim.hintRev || 0) >= 4 && Array.isArray(sim.taught) ? sim.taught : [];
+    adoptUnlocks(ids);
   }
 
   placeHintRef.current = (zone) => {
@@ -1731,7 +1734,7 @@ export function SolarXGame() {
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
     clone.taught = [...seenUnlocks.current];
-    clone.hintRev = 3;
+    clone.hintRev = 4;
     const guide = guideSanctuary();
     if (guide.place) clone.guideSanct = guide.place;
     else delete clone.guideSanct;
@@ -1782,6 +1785,9 @@ export function SolarXGame() {
     audio.setMuted(muted);
     if (!silent) audio.beginPlayScore();
     simRef.current = freshSim();
+    simRef.current.taught = [];
+    simRef.current.hintRev = 4;
+    adoptUnlocks([]);
     applyOne(simRef.current);
     resetArkWatch();
     accRef.current = 0;
