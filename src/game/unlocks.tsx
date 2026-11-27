@@ -118,7 +118,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   leave: {
     title: "Leave",
-    body: "Leave, at the top, asks before you return to the sky. It is the L key. Yes is Y or Enter. No is N.",
+    body: "Press this button to leave the planet.",
     target: "leave",
   },
   name: {
@@ -128,17 +128,17 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   mind: {
     title: "Consciousness",
-    body: "The rainbow bar is consciousness. On the ground it is your health. It empties when you are hit.",
+    body: "This is your level of awareness. Take too much damage and The One will lose consciousness.",
     target: "mind",
   },
   energy: {
     title: "Energy bar",
-    body: "The green bar is Energy. It is split into three. Hold the center Energy button while you stand still to fill it.",
+    body: "The Energy bar is used for special attacks and flying faster. The more full the bar the more powerful the attack.",
     target: "energy",
   },
   stores: {
-    title: "Stores",
-    body: "Gold, diamonds, helium-3, and manna sit in the docks. They are the same stores as the sky.",
+    title: "Collectibles",
+    body: "Collectibles can be acquired and traded. Manna is the most lucrative.",
     target: "stores",
   },
   melee: {
@@ -148,12 +148,12 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   charge: {
     title: "Energy",
-    body: "Energy is the center button, the Q key. Hold it while you stand still to fill the green bar. A short tap opens the art wheel and time stops.",
+    body: "Tap to select between energy types. Hold to charge the Energy Bar.",
     target: "charge",
   },
   attack: {
     title: "Energy Attack",
-    body: "Energy Attack is the large button, F or Space. A tap fires the equipped art. Hold it to charge, then let go.",
+    body: "Tap or hold to fire Energy attacks. Holding releases a charged energy attack with more power.",
     target: "attack",
   },
   log: {
@@ -163,7 +163,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   one: {
     title: "The One",
-    body: "The One sits under the Energy bar. The O key opens it.\nManna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health.",
+    body: "Press this button to upgrade The One's abilities. It costs Manna to upgrade.",
     target: "one",
   },
   pauseMenu: {
