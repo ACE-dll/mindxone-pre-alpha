@@ -48,7 +48,7 @@ const HINTS_ON_KEY = "mindxone-hints-live";
 export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: string }> = {
   land: {
     title: "Landing",
-    body: "This world has life. Select it, then press Land. The joystick moves you. Leave returns you to the sky.",
+    body: "You have a planet with life. Rule from a distance or grow relations with its inhabitants. There may be places to visit for The One to grow more powerful and maybe regain some memories.",
     target: "land",
   },
   gold: {
