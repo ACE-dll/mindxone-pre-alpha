@@ -53,7 +53,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   gold: {
     title: "Gold",
-    body: "Gold is in the dock. Open it, then press Manna. Ten tons of gold make one ton of manna.",
+    body: "Collect gold from objects in space. Gold can be used for upgrading stars, planets, and more.",
     target: "gold",
   },
   evolve: {
