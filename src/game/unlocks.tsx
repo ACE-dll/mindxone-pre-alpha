@@ -42,7 +42,7 @@ export const UNLOCK_IDS = [
 
 export type UnlockId = (typeof UNLOCK_IDS)[number];
 
-const SEEN_KEY = "mindxone-unlocks-2";
+const SEEN_KEY = "mindxone-unlocks-3";
 const HINTS_ON_KEY = "mindxone-hints-live";
 
 export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: string }> = {

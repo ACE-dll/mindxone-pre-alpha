@@ -616,6 +616,7 @@ export function SolarXGame() {
   hintsOnRef.current = hintsOn;
   const unlockQueue = useRef<UnlockId[]>([]);
   const cueRef = useRef<UnlockId | null>(null);
+  const groundHintArmed = useRef(false);
   const zoneHintRef = useRef("");
   const placeHintRef = useRef<(zone: string) => void>(() => {});
   const unlockWatchRef = useRef<(events: SimEvent[] | null, snap: Hud | null) => void>(() => {});
@@ -1221,20 +1222,9 @@ export function SolarXGame() {
 
   function silenceUnlocks(sim: Sim) {
     const ids: UnlockId[] = [];
-    const taught = (sim as Sim & { taught?: string[] }).taught;
-    if (Array.isArray(taught)) {
-      for (const id of taught) if (isUnlockId(id)) ids.push(id);
+    if ((sim.hintRev || 0) >= 3 && Array.isArray(sim.taught)) {
+      for (const id of sim.taught) if (isUnlockId(id)) ids.push(id);
     }
-    const bodies = sim.bodies || [];
-    if (bodies.some((b) => !b.dead && b.kind === "planet" && b.team === 0 && b.life >= 1)) ids.push("land");
-    const rich = sim.gold > 0.05 || sim.gems > 1 || sim.he3 > 1 || (sim.mana || 0) > 0.05;
-    if (rich) ids.push("gold", "evolve");
-    if ((sim.mana || 0) > 0.05) ids.push("manna");
-    if (bodies.some((b) => !b.dead && b.kind === "planet" && b.name === "Earth" && b.team === 0 && !!b.bound && b.life >= 4)) ids.push("warp");
-    if (massReadout(sim.mass).layer >= 2) ids.push("flare");
-    if ((sim.realm || 0) > 0 || (sim.haven || 0) > 0) ids.push("friendly");
-    if (bodies.some((b) => !b.dead && b.kind === "rival")) ids.push("hostile");
-    if (bodies.some((b) => !b.dead && b.kind === "ship" && b.look === 12)) ids.push("guest");
     rememberUnlocks(ids);
     unlockQueue.current = unlockQueue.current.filter((id) => !seenUnlocks.current.has(id));
     if (cueRef.current && seenUnlocks.current.has(cueRef.current)) {
@@ -1268,7 +1258,8 @@ export function SolarXGame() {
         }
       }
     }
-    if (snap && modeRef.current === "play") {
+    if (snap && modeRef.current === "play" && simRef.current) {
+      const live = simRef.current;
       if (snap.lifeLine !== "No stars yet" && snap.lifeLine !== "No minds yet") offerUnlock("land");
       if (snap.gold > 0.05) {
         offerUnlock("gold");
@@ -1277,9 +1268,16 @@ export function SolarXGame() {
       if (snap.mana > 0.05) offerUnlock("manna");
       if (snap.canWarp) offerUnlock("warp");
       if (snap.flareReady) offerUnlock("flare");
+      if (live.bodies.some((b) => !b.dead && b.kind === "rival")) offerUnlock("hostile");
+      if ((live.realm || 0) > 0 || (live.haven || 0) > 0) offerUnlock("friendly");
+      if (live.bodies.some((b) => !b.dead && b.kind === "ship" && b.look === 12)) offerUnlock("guest");
     }
-    if (landRef.current.on && groundSettled()) {
-      for (const id of GROUND_UI) offerUnlock(id);
+    const feetDown = landRef.current.on && groundSettled();
+    if (feetDown && !groundHintArmed.current) {
+      groundHintArmed.current = true;
+      offerFront(GROUND_UI);
+    } else if (!landRef.current.on) {
+      groundHintArmed.current = false;
     }
     if (!hold) presentUnlock();
   };
@@ -1746,6 +1744,7 @@ export function SolarXGame() {
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
     clone.taught = [...seenUnlocks.current];
+    clone.hintRev = 3;
     const guide = guideSanctuary();
     if (guide.place) clone.guideSanct = guide.place;
     else delete clone.guideSanct;
@@ -4326,7 +4325,7 @@ export function SolarXGame() {
                 </div>
               </div>
           )}
-        {mode === "play" && hint ? (
+        {mode === "play" && !landed && !cue && hint ? (
           <p className={"pointer-events-none absolute inset-x-3 z-40 mx-auto max-w-[20rem] rounded-full bg-black/80 px-3 py-1.5 text-center text-[12px] leading-snug text-[#f4efe4] ring-1 ring-[#e8c56a]/80 " + (phoneSide ? "bottom-[4.75rem]" : "bottom-[11rem]")}>
             {hint}
           </p>
