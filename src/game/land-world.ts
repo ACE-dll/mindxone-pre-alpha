@@ -1258,53 +1258,6 @@ export function propsFor(zone: Zone, kit = 0, door = 0) {
   return all;
 }
 
-/** Lamps sit on the curb beside the painted street, never in the roadway. */
-const CURB_LAMPS: Record<string, Array<[number, number]>> = {
-	"1:town": [[4,2],[17,2],[26,2],[40,2],[8,3],[12,6],[45,6],[27,7],[33,7],[2,10],[6,10],[9,10],[15,10],[19,10],[26,10],[29,10],[35,10],[38,10],[41,10],[3,13],[7,15],[13,15],[27,15],[40,15],[2,20],[6,20],[9,20],[15,20],[26,20],[29,20],[35,20],[41,20],[3,23],[17,23],[18,26],[26,26],[18,29],[26,32]],
-	"4:pad": [[31,2],[40,2],[31,20],[40,20],[8,23],[16,23],[24,23],[41,23],[49,23],[57,23],[64,24],[8,26],[23,26],[52,26],[41,27],[62,27],[20,29],[28,29],[31,29],[47,29],[51,29],[40,33],[31,37],[40,41]],
-	"4:town": [[17,2],[26,2],[40,2],[4,5],[41,5],[8,6],[30,6],[11,7],[27,7],[33,7],[44,7],[2,10],[8,10],[14,10],[19,10],[26,10],[29,10],[35,10],[38,10],[41,10],[3,13],[6,13],[12,15],[43,15],[15,16],[26,17],[40,17],[2,20],[6,20],[9,20],[15,20],[27,20],[33,20],[39,20],[45,20],[3,23],[17,23],[26,23],[18,26],[18,29],[26,29]],
-	"8:town": [[17,2],[26,2],[43,2],[7,3],[39,3],[3,6],[30,6],[10,7],[27,7],[33,7],[44,7],[2,10],[6,10],[9,10],[15,10],[19,10],[26,10],[29,10],[35,10],[38,10],[41,10],[3,13],[8,15],[16,15],[43,15],[11,16],[26,17],[40,17],[2,20],[6,20],[9,20],[15,20],[27,20],[33,20],[39,20],[45,20],[3,23],[17,23],[26,23],[18,26],[18,29],[26,29]],
-	"base:base": [[17,1],[22,2],[16,4],[24,8],[35,9],[16,11],[21,11],[24,11],[38,11],[13,13],[18,20]],
-	"base:beach": [[20,2],[24,2]],
-	"base:fields": [[20,2]],
-	"base:grounds": [[20,2],[25,2],[40,10],[2,11],[10,11],[18,11],[30,11],[2,16],[10,16],[18,16],[32,16],[40,16],[25,23]],
-	"base:homes": [[20,2],[6,7],[5,10],[8,10],[34,11],[31,12],[14,14],[36,14],[2,15],[22,15],[41,15],[16,18],[6,19],[2,20],[10,20],[19,20],[26,20],[29,20],[37,20],[45,20],[25,29]],
-	"base:lane": [[5,1],[10,1],[5,8],[10,8],[5,15],[10,15],[5,22],[10,22],[5,29],[10,29]],
-	"base:pad": [[31,2],[40,2],[31,20],[40,20],[8,23],[16,23],[24,23],[41,23],[49,23],[57,23],[64,24],[8,26],[42,27],[63,27],[20,29],[30,29],[49,29],[53,29],[40,30],[44,30],[56,30],[31,32],[40,38],[31,40]],
-	"base:road": [[1,4],[8,4],[15,4],[22,4],[29,4],[1,9],[8,9],[15,9],[22,9],[29,9]],
-	"base:sanctuary": [[17,14],[27,14],[18,18],[17,22],[26,22]],
-	"base:scenic": [[6,1],[11,1],[6,8],[11,8],[6,15],[11,15],[6,22],[11,22],[6,29],[11,29]],
-	"base:side": [[8,1],[13,1],[8,8],[13,8],[8,15],[13,15],[8,22],[13,22],[8,29],[13,29]],
-	"base:station": [[31,2],[40,2],[32,10],[35,11],[43,11],[51,11],[59,11],[67,11],[75,11],[31,13],[38,16],[46,16],[49,16],[52,16],[60,16],[68,16],[71,16],[52,19],[60,19],[68,19],[51,23],[54,24],[62,24],[70,24],[16,29],[24,29],[32,29],[40,29],[48,29],[56,29],[64,29],[68,30],[15,32],[18,34],[26,34],[34,34],[42,34],[50,34],[58,34],[66,34],[14,43],[49,43]],
-	"base:tech": [[8,1],[15,1],[8,8],[16,8],[8,15],[15,15],[8,22],[16,22]],
-	"base:town": [[5,2],[17,2],[26,2],[40,2],[8,3],[44,3],[10,7],[27,7],[33,7],[2,10],[6,10],[9,10],[15,10],[19,10],[26,10],[29,10],[35,10],[38,10],[41,10],[3,13],[7,15],[13,15],[27,15],[40,15],[17,16],[2,20],[6,20],[9,20],[15,20],[26,20],[29,20],[35,20],[41,20],[3,23],[17,23],[18,26],[26,26],[18,29],[26,32]],
-	"base:vista": [[10,1],[15,1],[10,8],[15,8]],
-	"base:yard": [[1,6]],
-};
-
-function paintStyle(kit: number) {
-	const n = ((kit % 64) + 64) % 64;
-	if (n === 1) return 1;
-	if (n === 2 || n === 5) return 2;
-	if (n === 4) return 4;
-	if (n === 3 || n === 6) return 6;
-	if (n === 7 || n === 8) return 8;
-	if (n === 0) return 0;
-	const hue = ((peopleById(n).hue % 360) + 360) % 360;
-	if (hue < 25) return 4;
-	if (hue < 45) return 2;
-	if (hue < 90) return 6;
-	if (hue < 150) return 0;
-	if (hue < 210) return 8;
-	if (hue < 250) return 1;
-	return 0;
-}
-
-function curbSpots(zone: Zone, kit: number) {
-	const style = paintStyle(kit);
-	return CURB_LAMPS[`${style}:${zone}`] || CURB_LAMPS[`base:${zone}`] || null;
-}
-
 /** Lamps only on the side of a street, never in the roadway, on water, or inside a building. */
 function nearPortal(zone: Zone, c: number, r: number, kit: number) {
   const doors = zone === "road" ? [0, 2] : zone === "lane" ? [1, 3, 4] : [0];
@@ -1316,53 +1269,90 @@ function nearPortal(zone: Zone, c: number, r: number, kit: number) {
   return false;
 }
 
+/** Lamps stand on the grass curb, lined up along the street. Never in the roadway. */
+const LAMP_CAP: Partial<Record<Zone, number>> = {
+  town: 16,
+  homes: 10,
+  grounds: 8,
+  sanctuary: 6,
+  pad: 8,
+  station: 10,
+  road: 6,
+  lane: 4,
+  scenic: 4,
+  side: 4,
+  base: 6,
+  fields: 2,
+  beach: 2,
+  yard: 2,
+  tech: 4,
+  temple: 4,
+};
+
 function streetLamps(zone: Zone, others: PropDef[], kit = 0): PropDef[] {
-  if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark") return [];
+  if (zone === "house" || zone === "hall" || zone === "lab" || zone === "arena" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark" || zone === "meadow" || zone === "cave" || zone === "crystal" || zone === "stalag") return [];
   const { cols, rows } = metrics(zone);
+  const road = (c: number, r: number) => groundAt(zone, c, r, kit) === "p";
+  const open = (c: number, r: number) => {
+    const ch = groundAt(zone, c, r, kit);
+    return ch === "g" || ch === ".";
+  };
   const taken = (c: number, r: number) => others.some((p) => inside(p, c, r));
-  const painted = curbSpots(zone, kit);
-  if (painted) {
-    const out: PropDef[] = [];
-    for (let i = 0; i < painted.length; i++) {
-      const c = painted[i][0];
-      const r = painted[i][1];
-      if (c < 1 || r < 1 || c >= cols - 1 || r >= rows - 1) continue;
-      if (nearPortal(zone, c, r, kit)) continue;
-      if (taken(c, r)) continue;
-      const ch = groundAt(zone, c, r, kit);
-      if (ch === "#" || ch === "w" || ch === "H" || ch === "X" || ch === "T" || ch === "S") continue;
-      out.push(lamp(`lamp-${out.length}`, c, r));
+  const run = (c: number, r: number, dc: number, dr: number) => {
+    let n = 0;
+    let x = c;
+    let y = r;
+    while (road(x, y)) {
+      n++;
+      x += dc;
+      y += dr;
     }
-    if (out.length) return out;
-  }
-  const shoulders: Array<[number, number]> = [];
-  const seen = new Set<string>();
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (groundAt(zone, c, r, kit) !== "p") continue;
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>) {
-        const sc = c + dc;
-        const sr = r + dr;
-        const key = `${sc},${sr}`;
-        if (seen.has(key)) continue;
-        if (sc < 1 || sr < 1 || sc >= cols - 1 || sr >= rows - 1) continue;
-        if (nearPortal(zone, sc, sr, kit)) continue;
-        const ch = groundAt(zone, sc, sr, kit);
-        if (ch !== "g") continue;
-        if (taken(sc, sr)) continue;
-        seen.add(key);
-        shoulders.push([sc, sr]);
-      }
+    x = c - dc;
+    y = r - dr;
+    while (road(x, y)) {
+      n++;
+      x -= dc;
+      y -= dr;
+    }
+    return n;
+  };
+  const spots: Array<{ c: number; r: number; axis: "h" | "v" }> = [];
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < cols - 1; c++) {
+      if (!open(c, r) || nearPortal(zone, c, r, kit) || taken(c, r)) continue;
+      const south = road(c, r + 1);
+      const north = road(c, r - 1);
+      const east = road(c + 1, r);
+      const west = road(c - 1, r);
+      let h = 0;
+      let v = 0;
+      if ((south && !north) || (north && !south)) h = run(c, south ? r + 1 : r - 1, 1, 0);
+      if ((east && !west) || (west && !east)) v = run(east ? c + 1 : c - 1, r, 0, 1);
+      if (h < 6 && v < 6) continue;
+      spots.push({ c, r, axis: h >= v ? "h" : "v" });
     }
   }
-  shoulders.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-  const gap = cols >= 60 ? 12 : zone === "town" ? 5 : 7;
-  const chosen: Array<[number, number]> = [];
-  for (const spot of shoulders) {
-    if (chosen.some(([x, y]) => Math.hypot(x - spot[0], y - spot[1]) < gap)) continue;
-    chosen.push(spot);
+  const cap = LAMP_CAP[zone] ?? 4;
+  const pick = (stride: number) => {
+    const phase = Math.round(stride * 0.42);
+    const chosen: Array<{ c: number; r: number }> = [];
+    for (const spot of spots) {
+      const t = spot.axis === "h" ? spot.c : spot.r;
+      if (((t - phase) % stride + stride) % stride !== 0) continue;
+      if (chosen.some((o) => Math.hypot(o.c - spot.c, o.r - spot.r) < 2.6)) continue;
+      chosen.push(spot);
+    }
+    return chosen;
+  };
+  let stride = cols >= 70 ? 12 : cols >= 36 ? 8 : 7;
+  let chosen = pick(stride);
+  while (chosen.length > cap && stride < 12) {
+    stride += 2;
+    chosen = pick(stride);
   }
-  return chosen.map(([c, r], i) => lamp(`lamp-${i}`, c, r));
+  chosen.sort((a, b) => a.r - b.r || a.c - b.c);
+  if (chosen.length > cap) chosen = chosen.filter((_, i) => i % Math.ceil(chosen.length / cap) === 0).slice(0, cap);
+  return chosen.map((spot, i) => lamp(`lamp-${i}`, spot.c, spot.r));
 }
 
 function bridged(zone: Zone, c: number, r: number, dead: Set<string>) {

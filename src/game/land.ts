@@ -670,6 +670,7 @@ export function beginLand(land, kit = 0, name = "", stars = 1, accursed = false)
 	next.accursed = !!accursed;
 	next.zone = "pad";
 	motes.length = 0;
+	wrecks.length = 0;
 	prints.length = 0;
 	sandMark.clear();
 	weatherCache.clear();
@@ -3076,6 +3077,7 @@ function hurtProp(land, p, amount) {
 		if (p.kind === "ark") fellArk(land);
 		if (p.kind === "titan") fellTitan(land);
 		if (p.kind === "silo") detonateSilo(land, p, true);
+		else wreckProp(land, p);
 		if (INFRA[p.kind]) queueProminence(land, -0.025);
 		judgeStars(land, p);
 	}
@@ -3142,6 +3144,7 @@ function smashProp(land, p, amount) {
 		broken.add(saveKey(land, p.id));
 		markRuin(land, p);
 		if (p.kind === "silo") detonateSilo(land, p, false);
+		else wreckProp(land, p);
 	}
 }
 var heliumBooms = [];
@@ -3152,6 +3155,7 @@ function detonateSilo(land, p, blamed) {
 	const x = (p.c + p.cw / 2) / cols;
 	const y = (p.r + p.ch * 0.5) / rows;
 	heliumBooms.push({ x, y, age: 0, life: 1.45, zone: land.zone });
+	wreckProp(land, p, true);
 	land.quake = Math.max(land.quake || 0, 1.2);
 	hear(land, "boom");
 	const reach = 7.4;
@@ -3228,6 +3232,361 @@ function drawHeliumBooms(ctx, land) {
 			ctx.arc(x, y, radius * 0.42, 0, Math.PI * 2);
 			ctx.fill();
 		}
+	}
+	ctx.restore();
+}
+var wrecks = [];
+function hueTone(h, lift) {
+	const hue = ((h % 360) + 360) % 360;
+	const v = Math.min(1, 0.72 + (lift || 0));
+	const c = v * 0.62;
+	const x = c * (1 - Math.abs((hue / 60) % 2 - 1));
+	const m = v - c;
+	const hp = hue / 60;
+	let r = 0;
+	let g = 0;
+	let b = 0;
+	if (hp < 1) { r = c; g = x; }
+	else if (hp < 2) { r = x; g = c; }
+	else if (hp < 3) { g = c; b = x; }
+	else if (hp < 4) { g = x; b = c; }
+	else if (hp < 5) { r = x; b = c; }
+	else { r = c; b = x; }
+	return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+function wreckLook(land, p) {
+	const kind = p.kind || "";
+	const kit = land.kit | 0;
+	const stone = [[186, 178, 164], [120, 114, 106], [222, 214, 200], [78, 74, 68]];
+	const clay = [[232, 214, 186], [168, 78, 52], [120, 86, 58], [90, 84, 78]];
+	const wood = [[166, 108, 58], [92, 58, 32], [210, 164, 104], [62, 40, 24]];
+	const metal = [[186, 198, 208], [96, 110, 124], [230, 236, 240], [232, 197, 106]];
+	const leaf = [[108, 164, 62], [196, 214, 96], [54, 96, 36], [130, 92, 52]];
+	const gold = [[246, 206, 96], [255, 236, 170], [176, 120, 36], [255, 250, 220]];
+	let bits = stone;
+	let smoke = [96, 90, 84];
+	let spark = [255, 196, 110];
+	let mass = Math.min(1.8, 0.5 + (p.cw || 1) * (p.ch || 1) * 0.1);
+	if (kind === "lamp" || kind === "hearth") {
+		const glass = {
+			0: [[255, 196, 64], [255, 236, 160], [64, 68, 76], [255, 250, 220]],
+			1: [[255, 210, 160], [255, 176, 200], [196, 150, 64], [255, 244, 220]],
+			2: [[255, 160, 48], [255, 214, 120], [110, 62, 28], [255, 240, 200]],
+			3: [[150, 220, 110], [220, 255, 180], [60, 100, 40], [255, 255, 210]],
+			4: [[255, 84, 54], [255, 176, 72], [80, 24, 20], [255, 220, 160]],
+			5: [[255, 146, 40], [255, 204, 110], [120, 60, 20], [255, 236, 190]],
+			6: [[214, 136, 68], [255, 196, 120], [96, 52, 28], [255, 226, 180]],
+			7: [[96, 206, 255], [198, 242, 255], [32, 74, 168], [255, 255, 255]],
+			8: [[190, 136, 255], [224, 204, 255], [74, 36, 136], [255, 255, 255]]
+		}[archKit(kit)] || [[255, 196, 64], [255, 236, 160], [64, 68, 76], [255, 250, 220]];
+		bits = glass;
+		smoke = [88, 76, 62];
+		spark = glass[0];
+		mass = 0.58;
+	} else if (kind === "house" || kind === "hall" || kind === "lab" || kind === "arena") {
+		bits = clay;
+		smoke = [70, 64, 58];
+		spark = [255, 148, 58];
+		mass = kind === "house" ? 1.55 : 1.8;
+	} else if (kind === "station" || kind === "fuel" || kind === "silo" || kind === "rocket" || kind === "ufo" || kind === "launch" || kind === "console" || kind === "desk" || kind === "screen") {
+		bits = metal;
+		smoke = [34, 38, 44];
+		spark = kind === "silo" || kind === "fuel" ? [255, 176, 64] : [140, 220, 255];
+		mass = kind === "station" || kind === "silo" ? 2.05 : kind === "console" || kind === "desk" || kind === "screen" ? 0.72 : 1.35;
+	} else if (kind === "arch" || kind === "spire" || kind === "sign") {
+		bits = stone;
+		smoke = [108, 102, 94];
+		spark = [255, 214, 150];
+		mass = kind === "arch" ? 1.25 : kind === "spire" ? 0.95 : 0.55;
+	} else if (kind === "fence" || kind === "bridge") {
+		bits = wood;
+		smoke = [86, 68, 48];
+		spark = [255, 160, 70];
+		mass = kind === "bridge" ? 1.2 : 0.6;
+	} else if (kind === "titan" || kind === "tree" || String(kind).indexOf("crop-") === 0) {
+		bits = kind === "titan" ? wood : leaf;
+		smoke = [68, 62, 46];
+		spark = [255, 186, 64];
+		mass = kind === "titan" ? 2 : 0.55;
+	} else if (kind === "ark" || kind === "urn" || kind === "chest" || kind === "relic" || kind === "sarc") {
+		bits = gold;
+		smoke = [116, 88, 40];
+		spark = [255, 226, 130];
+		mass = kind === "ark" ? 1.75 : 0.58;
+	}
+	if (crystalWorld(kit) && kind !== "lamp") {
+		const hue = (peopleById(kit).hue || 200);
+		bits = bits.map((tone, i) => (i === 0 || i === 3 ? hueTone(hue, i ? 0.16 : 0) : tone));
+		spark = hueTone(hue, 0.22);
+	}
+	return { bits, smoke, spark, mass };
+}
+function wreckProp(land, p, silent) {
+	if (!land || !p) return;
+	const look = wreckLook(land, p);
+	const mass = look.mass;
+	const cx = p.c + (p.cw || 1) / 2;
+	const foot = p.kind === "spire" ? p.r + 0.68 : p.r + (p.ch || 1);
+	const zone = land.zone;
+	const chunks = Math.round(16 + mass * 24);
+	for (let i = 0; i < chunks; i++) {
+		const slab = i < Math.max(2, Math.round(mass * 3));
+		const ang = Math.random() * Math.PI * 2;
+		const speed = (2.2 + Math.random() * 6.4) * (0.55 + mass * 0.22);
+		wrecks.push({
+			kind: "bit",
+			zone,
+			x: p.c + Math.random() * (p.cw || 1),
+			y: p.r + Math.random() * Math.max(0.35, (p.ch || 1) * 0.9),
+			vx: Math.cos(ang) * speed * (0.45 + Math.random() * 0.7),
+			vy: -(2.4 + Math.random() * 8.5) * (0.62 + mass * 0.28),
+			grav: 17,
+			drag: 0.35,
+			life: 0.72 + Math.random() * 0.9,
+			max: 1.6,
+			rot: Math.random() * 6.2,
+			spin: (Math.random() - 0.5) * (7 + mass * 5),
+			size: (slab ? 8 + mass * 5 : 2.5 + Math.random() * 4.5) * (0.75 + mass * 0.2),
+			color: look.bits[(i + (slab ? 1 : 0)) % look.bits.length],
+			shape: slab ? 2 : i % 3,
+			floor: foot - 0.04,
+			delay: Math.random() * 0.05
+		});
+	}
+	const sparks = Math.round(10 + mass * 16);
+	for (let i = 0; i < sparks; i++) {
+		const ang = Math.random() * Math.PI * 2;
+		const speed = 2.5 + Math.random() * 8 * Math.max(0.6, mass);
+		wrecks.push({
+			kind: "spark",
+			zone,
+			x: cx + (Math.random() - 0.5) * (p.cw || 1) * 0.7,
+			y: foot - Math.max(0.4, (p.tall || p.ch || 1) * (0.25 + Math.random() * 0.55)),
+			vx: Math.cos(ang) * speed,
+			vy: -Math.random() * speed - 1.2,
+			grav: 9,
+			life: 0.22 + Math.random() * 0.42,
+			max: 0.64,
+			size: 1.6 + Math.random() * 2.6,
+			color: i % 4 === 0 ? [255, 250, 230] : look.spark,
+			delay: Math.random() * 0.04
+		});
+	}
+	const columns = mass >= 1.65 ? 5 : mass >= 1.1 ? 3 : 1;
+	const puffs = mass >= 1.65 ? 6 : mass >= 1.1 ? 4 : 2;
+	for (let col = 0; col < columns; col++) {
+		const sx = p.c + (p.cw || 1) * ((col + 1) / (columns + 1));
+		for (let k = 0; k < puffs; k++) {
+			const life = (mass >= 1.1 ? 1.25 : 0.62) + Math.random() * 0.85;
+			wrecks.push({
+				kind: "smoke",
+				zone,
+				x: sx + (Math.random() - 0.5) * 0.55,
+				y: p.r + (p.ch || 1) * (0.2 + Math.random() * 0.4),
+				vx: (Math.random() - 0.5) * (0.28 + mass * 0.16),
+				vy: -(0.7 + Math.random() * 1.35) * (mass >= 1.1 ? 1.35 : 0.8),
+				grav: 0.22,
+				drag: 0.7,
+				life,
+				max: life,
+				size: TILE * (0.26 + mass * 0.18) * (0.6 + Math.random() * 0.55),
+				grow: 1.7 + mass,
+				color: look.smoke,
+				delay: k * 0.08 + col * 0.03
+			});
+		}
+	}
+	const dusts = Math.round(5 + mass * 7);
+	for (let i = 0; i < dusts; i++) {
+		const dir = i % 2 === 0 ? -1 : 1;
+		const life = 0.4 + Math.random() * 0.45;
+		wrecks.push({
+			kind: "dust",
+			zone,
+			x: cx + (Math.random() - 0.5) * (p.cw || 1) * 0.4,
+			y: foot - 0.02,
+			vx: dir * (1.1 + Math.random() * 3.4 * Math.min(1.5, mass)),
+			vy: -0.2 - Math.random() * 0.55,
+			grav: 1.4,
+			drag: 1.5,
+			life,
+			max: life,
+			size: TILE * (0.18 + Math.random() * 0.22),
+			grow: 1.8,
+			color: look.bits[2],
+			delay: Math.random() * 0.05
+		});
+	}
+	if (mass >= 0.85) {
+		wrecks.push({
+			kind: "ring",
+			zone,
+			x: cx,
+			y: foot - 0.06,
+			vx: 0,
+			vy: 0,
+			life: 0.5,
+			max: 0.5,
+			size: TILE * (0.85 + mass * 0.9),
+			color: mass >= 1.45 ? [255, 214, 150] : [214, 198, 170]
+		});
+	}
+	if (mass >= 1.4) {
+		wrecks.push({
+			kind: "flash",
+			zone,
+			x: cx,
+			y: foot - Math.max(0.5, (p.tall || p.ch || 1) * 0.42),
+			vx: 0,
+			vy: 0,
+			life: 0.16,
+			max: 0.16,
+			size: TILE * (1.3 + mass * 0.85),
+			color: look.spark
+		});
+	}
+	if (wrecks.length > 280) wrecks.splice(0, wrecks.length - 280);
+	if (silent) return;
+	if (mass >= 1.1) hear(land, "boom");
+	else hear(land, "land-hit");
+	land.quake = Math.max(land.quake || 0, mass >= 1.55 ? 0.74 : mass >= 1 ? 0.38 : 0.16);
+}
+function stepWrecks(land, dt) {
+	for (let i = wrecks.length - 1; i >= 0; i--) {
+		const w = wrecks[i];
+		if (!land || w.zone !== land.zone) {
+			wrecks.splice(i, 1);
+			continue;
+		}
+		if (w.delay > 0) {
+			w.delay -= dt;
+			continue;
+		}
+		w.life -= dt;
+		if (w.life <= 0) {
+			wrecks.splice(i, 1);
+			continue;
+		}
+		w.vy += (w.grav || 0) * dt;
+		const damp = Math.min(0.5, (w.drag || 0) * dt);
+		if (damp) {
+			w.vx *= 1 - damp;
+			if (w.kind === "smoke" || w.kind === "dust") w.vy *= 1 - damp * 0.45;
+		}
+		w.x += w.vx * dt;
+		w.y += w.vy * dt;
+		if (w.spin) w.rot = (w.rot || 0) + w.spin * dt;
+		if (w.kind === "bit" && w.floor != null && w.y > w.floor && w.vy > 0) {
+			w.y = w.floor;
+			if (!w.bounced) {
+				w.vy *= -0.34;
+				w.vx *= 0.52;
+				w.spin *= 0.45;
+				w.bounced = 1;
+			} else w.vy = 0;
+		}
+	}
+}
+function drawWrecks(ctx, land) {
+	if (!wrecks.length) return;
+	const list = [];
+	for (let i = 0; i < wrecks.length; i++) {
+		const w = wrecks[i];
+		if (w.zone === land.zone && !(w.delay > 0)) list.push(w);
+	}
+	if (!list.length) return;
+	ctx.save();
+	for (let i = 0; i < list.length; i++) {
+		const w = list[i];
+		if (w.kind !== "smoke" && w.kind !== "dust") continue;
+		const u = 1 - w.life / (w.max || w.life || 1);
+		const fade = Math.max(0, w.life / (w.max || 1));
+		const rad = w.size * (1 + u * (w.grow || 1));
+		const x = w.x * TILE;
+		const y = w.y * TILE;
+		const r = w.color[0];
+		const g = w.color[1];
+		const b = w.color[2];
+		const a = (w.kind === "dust" ? 0.32 : 0.5) * fade;
+		const grd = ctx.createRadialGradient(x, y - rad * 0.08, rad * 0.08, x, y, rad);
+		grd.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+		grd.addColorStop(0.42, `rgba(${Math.max(0, r - 18)},${Math.max(0, g - 16)},${Math.max(0, b - 12)},${a * 0.55})`);
+		grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+		ctx.fillStyle = grd;
+		ctx.beginPath();
+		ctx.ellipse(x, y, rad * (w.kind === "dust" ? 1.4 : 0.78), rad, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	for (let i = 0; i < list.length; i++) {
+		const w = list[i];
+		if (w.kind !== "bit") continue;
+		const fade = Math.max(0.15, Math.min(1, w.life / 0.4));
+		const x = w.x * TILE;
+		const y = w.y * TILE;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(w.rot || 0);
+		ctx.globalAlpha = fade;
+		ctx.fillStyle = `rgb(${w.color[0]},${w.color[1]},${w.color[2]})`;
+		const s = w.size;
+		if (w.shape === 2) ctx.fillRect(-s * 0.95, -s * 0.2, s * 1.9, s * 0.42);
+		else if (w.shape === 1) {
+			ctx.beginPath();
+			ctx.moveTo(0, -s * 0.72);
+			ctx.lineTo(s * 0.58, s * 0.42);
+			ctx.lineTo(-s * 0.42, s * 0.34);
+			ctx.closePath();
+			ctx.fill();
+		} else ctx.fillRect(-s * 0.42, -s * 0.42, s * 0.84, s * 0.84);
+		ctx.globalAlpha = fade * 0.45;
+		ctx.fillStyle = "#fff";
+		ctx.fillRect(-s * 0.18, -s * 0.18, s * 0.2, s * 0.12);
+		ctx.restore();
+	}
+	ctx.globalCompositeOperation = "lighter";
+	for (let i = 0; i < list.length; i++) {
+		const w = list[i];
+		if (w.kind !== "spark" && w.kind !== "flash") continue;
+		const fade = Math.max(0, w.life / (w.max || 0.4));
+		const x = w.x * TILE;
+		const y = w.y * TILE;
+		const r = w.color[0];
+		const g = w.color[1];
+		const b = w.color[2];
+		if (w.kind === "flash") {
+			const rad = w.size * (1.15 - fade * 0.35);
+			const grd = ctx.createRadialGradient(x, y, 0, x, y, rad);
+			grd.addColorStop(0, `rgba(255,255,245,${0.95 * fade})`);
+			grd.addColorStop(0.28, `rgba(${r},${g},${b},${0.7 * fade})`);
+			grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+			ctx.fillStyle = grd;
+			ctx.beginPath();
+			ctx.arc(x, y, rad, 0, Math.PI * 2);
+			ctx.fill();
+			continue;
+		}
+		ctx.globalAlpha = fade;
+		ctx.fillStyle = `rgb(${r},${g},${b})`;
+		ctx.fillRect(x - w.size * 0.5, y - w.size * 0.5, Math.max(1.5, w.size), Math.max(1.5, w.size));
+	}
+	ctx.globalCompositeOperation = "source-over";
+	ctx.globalAlpha = 1;
+	for (let i = 0; i < list.length; i++) {
+		const w = list[i];
+		if (w.kind !== "ring") continue;
+		const u = 1 - w.life / (w.max || 1);
+		const fade = Math.max(0, 1 - u);
+		const x = w.x * TILE;
+		const y = w.y * TILE;
+		const rad = w.size * (0.28 + u * 2.8);
+		const r = w.color[0];
+		const g = w.color[1];
+		const b = w.color[2];
+		ctx.strokeStyle = `rgba(${r},${g},${b},${0.7 * fade})`;
+		ctx.lineWidth = Math.max(1.5, 6 * (1 - u));
+		ctx.beginPath();
+		ctx.ellipse(x, y, rad, rad * 0.4, 0, 0, Math.PI * 2);
+		ctx.stroke();
 	}
 	ctx.restore();
 }
@@ -6766,6 +7125,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	land.kiWard = false;
 	land.flightGlow = "";
 	stepHelium(land, dt);
+	stepWrecks(land, dt);
 	tickRuins(land.year || 0);
 	ensureProps(land);
 	for (const prop of props) {
@@ -12074,6 +12434,7 @@ export function renderLand(ctx, w, h, land) {
 	}
 	drawArkStorm(ctx, land, aw, ah);
 	drawWeatherAir(ctx, land, camX, camY, viewW, viewH);
+	drawWrecks(ctx, land);
 	drawHeliumBooms(ctx, land);
 	ctx.restore();
 	drawWarArrow(ctx, land, w, h, cam);
