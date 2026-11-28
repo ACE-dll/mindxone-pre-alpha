@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, mouthCells, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
+import { armArkWatch, arkWatchState, centerOf, curseSpots, dojoMasterGod, dressSpots, folkSpots, footGround, godVisit, groundAt, metrics, mouthCells, nightNow, noteArkTheft, portalAt, portalCells, propBlocks, propsFor, resetArkWatch, residentPost, restoreArkWatch, rocketLook, scaleOf, seatHere, skyLook, skyName, CYCLE, tileBlocked, titanMonks, titanPlant } from "./land-world";
 import { hasArt, crystalWorld, peopleById, peopleFor } from "./land-peoples";
 import { folkName, vantName } from "./land-names";
 
@@ -804,6 +804,9 @@ export function resetVant(place) {
 	for (const key of [...gone]) if (String(key).startsWith(prefix)) gone.delete(key);
 	for (const key of [...folkHp.keys()]) if (String(key).startsWith(prefix)) folkHp.delete(key);
 	for (const key of [...podSeen.keys()]) if (String(key).startsWith(`${place}|`)) podSeen.delete(key);
+	godRoam.delete(place);
+	for (const key of [...podScrap]) if (String(key).startsWith(`${place}|`)) podScrap.delete(key);
+	for (const key of [...podHull.keys()]) if (String(key).startsWith(`${place}|`)) podHull.delete(key);
 	folkKey = "";
 }
 export function bindWar(land, war) {
@@ -931,6 +934,9 @@ export function clearLandMemory() {
 	dojos.clear();
 	sanctGifts.clear();
 	podSeen.clear();
+	godRoam.clear();
+	podScrap.clear();
+	podHull.clear();
 	godGreeted = false;
 	resetArkWatch();
 }
@@ -2361,6 +2367,11 @@ function stepFlightAura(land, dt) {
 			flightHurtProp(land, p, punch);
 		}
 		land.pushTap = prev;
+		const savedSwing = land.swing;
+		land.flightSwing = (land.flightSwing || 0) + 1;
+		land.swing = 3000 + (land.flightSwing % 900);
+		blastPods(land, 1.7, punch);
+		land.swing = savedSwing;
 		return;
 	}
 	const reach = art === "lightning" ? 2.9 : 2.7;
@@ -2381,6 +2392,11 @@ function stepFlightAura(land, dt) {
 		land.swing = saved;
 		if (art === "fire") igniteFolk(folk, 5);
 	}
+	const savedSwing = land.swing;
+	land.flightSwing = (land.flightSwing || 0) + 1;
+	land.swing = 3000 + (land.flightSwing % 900);
+	blastPods(land, reach, punch);
+	land.swing = savedSwing;
 }
 function indoorZone(zone) {
 	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark";
@@ -2716,21 +2732,48 @@ function ensureFolks(land) {
 		}, "siege"));
 	}
 	if (land.war && land.defendGod) {
-		const home = spots.find((spot) => spot.role === "god" && spot.god === land.defendGod && spot.camp !== "siege");
-		if (home) {
-			home.camp = "defend";
-			home.hover = true;
-			home.art = land.defendArt || home.art;
-			home.title = land.defendTitle || home.title;
-			home.gender = land.defendGender || home.gender;
-		} else {
-			const cell = gatePos(land, `out-${land.defendGod}`);
-			spots.push(deitySpot(`god-${land.defendGod}`, cell, {
-				id: land.defendGod,
-				art: land.defendArt || "push",
-				title: land.defendTitle || "A god",
-				gender: land.defendGender || "m"
-			}, "defend"));
+		const deadGod = gone.has(`${land.place}:god-${land.defendGod}`);
+		const roam = deadGod ? null : defenderRoam(land);
+		const here = !!(roam && roam.zone === land.zone);
+		if (!here) spots = spots.filter((spot) => !(spot.role === "god" && spot.god === land.defendGod && spot.camp !== "siege"));
+		else {
+			const home = spots.find((spot) => spot.role === "god" && spot.god === land.defendGod && spot.camp !== "siege");
+			if (home) {
+				home.camp = "defend";
+				home.hover = true;
+				home.art = land.defendArt || home.art;
+				home.title = land.defendTitle || home.title;
+				home.gender = land.defendGender || home.gender;
+				if (roam.fresh) {
+					roam.x = home.x;
+					roam.y = home.y;
+					roam.zone = land.zone;
+					roam.door = land.door | 0;
+					roam.fresh = false;
+				} else {
+					if ((roam.door | 0) !== (land.door | 0)) {
+						const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
+						const cell = cells && cells.length ? cells[0] : null;
+						if (cell) {
+							const at = centerOf(land.zone, cell.c, cell.r);
+							roam.x = at.x;
+							roam.y = at.y;
+						}
+						roam.door = land.door | 0;
+					}
+					home.x = roam.x;
+					home.y = roam.y;
+				}
+			} else {
+				const cell = { x: roam.x, y: roam.y };
+				spots.push(deitySpot(`god-${land.defendGod}`, cell, {
+					id: land.defendGod,
+					art: land.defendArt || "push",
+					title: land.defendTitle || "A god",
+					gender: land.defendGender || "m"
+				}, "defend"));
+				roam.fresh = false;
+			}
 		}
 	}
 	if (!land.war) spots = spots.concat(escortSpots(land));
@@ -3654,6 +3697,7 @@ function strike(land) {
 				else if (beamFire || ballFire && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
 			}
 		}
+		touchPods(land, hits, amount);
 	}
 	for (const orb of land.orbs || []) hitOrb(land, orb);
 }
@@ -3697,6 +3741,7 @@ function hitOrb(land, orb) {
 			shoveFolk(folk, land, true);
 		}
 	}
+	touchPods(land, [box], land.hitDmg);
 	land.swing = savedSwing;
 	land.hitDmg = savedDmg;
 	land.ballKind = savedKind;
@@ -4745,7 +4790,7 @@ function defendMark(folk, cols, rows) {
 	let best = null;
 	let dist = 120;
 	for (const other of folks) {
-		if (other.hp <= 0 || other === folk) continue;
+		if (other.hp <= 0 || other === folk || other.sealed) continue;
 		if (other.camp !== "vant" && other.camp !== "siege") continue;
 		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
 		if (d < dist) {
@@ -4812,6 +4857,214 @@ function patrolGod(folk, land, dt, cols, rows) {
 	}
 	flyGod(folk, land, folk.tx, folk.ty, dt, cols, rows, 3.5);
 }
+var godRoam = new Map();
+var linkCache = new Map();
+function defenderRoam(land) {
+	if (!land || !land.war || land.warFlee || land.preview || !land.defendGod) return null;
+	if (gone.has(`${land.place}:god-${land.defendGod}`)) return null;
+	const place = land.place || "";
+	let row = godRoam.get(place);
+	if (row && row.id === land.defendGod && row.seed === (land.warSeed | 0)) return row;
+	const first = !!(land.firstWorld && place === land.firstWorld);
+	const post = residentPost(place, first);
+	const zone = post ? post.zone : "sanctuary";
+	const cell = centerOf(zone, post ? post.c : 12, post ? post.r : 9);
+	const saved = folkHp.get(`${place}:god-${land.defendGod}`);
+	row = {
+		id: land.defendGod,
+		seed: land.warSeed | 0,
+		zone,
+		door: 0,
+		x: cell.x,
+		y: cell.y,
+		hp: saved > 0 ? saved : 6400,
+		fresh: true
+	};
+	godRoam.set(place, row);
+	return row;
+}
+function syncDefender(land, folk) {
+	const roam = defenderRoam(land);
+	if (!roam) return;
+	roam.zone = land.zone;
+	roam.door = land.door | 0;
+	roam.x = folk.x;
+	roam.y = folk.y;
+	roam.hp = folk.hp;
+	roam.fresh = false;
+}
+function linksOf(zone, door, kit) {
+	const key = `${zone}|${door | 0}|${kit | 0}`;
+	const hit = linkCache.get(key);
+	if (hit) return hit;
+	const cells = portalCells(zone, door | 0, kit | 0);
+	const links = [];
+	const seen = new Set();
+	for (const cell of cells) {
+		const gate = portalAt(zone, cell.c, cell.r, door | 0, kit | 0);
+		if (!gate || !gate.zone) continue;
+		const id = `${gate.zone}|${gate.door | 0}`;
+		if (seen.has(id)) continue;
+		seen.add(id);
+		const from = centerOf(zone, cell.c, cell.r);
+		const at = centerOf(gate.zone, gate.c, gate.r);
+		links.push({ fx: from.x, fy: from.y, zone: gate.zone, door: gate.door | 0, x: at.x, y: at.y });
+	}
+	linkCache.set(key, links);
+	return links;
+}
+function firstHop(zone, door, kit, goal) {
+	if (!goal || zone === goal) return null;
+	const start = `${zone}|${door | 0}`;
+	const q = [start];
+	const prev = new Map();
+	const seen = new Set([start]);
+	while (q.length) {
+		const cur = q.shift();
+		const bar = cur.indexOf("|");
+		const cz = cur.slice(0, bar);
+		const cd = Number(cur.slice(bar + 1));
+		const links = linksOf(cz, cd, kit);
+		for (const link of links) {
+			const id = `${link.zone}|${link.door}`;
+			if (seen.has(id)) continue;
+			seen.add(id);
+			prev.set(id, { parent: cur, link });
+			if (link.zone === goal) {
+				let hop = prev.get(id);
+				while (hop && hop.parent !== start) hop = prev.get(hop.parent);
+				return hop ? hop.link : link;
+			}
+			q.push(id);
+		}
+	}
+	return null;
+}
+function huntZone(land, godZone) {
+	if (!land || !land.war || land.warFlee) return "";
+	if (godZone !== land.zone) return land.zone;
+	const local = folks.some((folk) => folk.hp > 0 && !folk.sealed && (folk.camp === "vant" || folk.camp === "siege"));
+	const dropping = (land.pods || []).some((pod) => !pod.dead && !pod.opened);
+	if (local || dropping) return "";
+	if (!gone.has(`${land.place}:vant-general`) && land.zone !== "station") return "station";
+	return "";
+}
+function arriveDefender(land, roam) {
+	if ((roam.door | 0) !== (land.door | 0)) {
+		const cells = portalCells(land.zone, land.door | 0, land.kit | 0);
+		const cell = cells && cells.length ? cells[0] : null;
+		if (cell) {
+			const at = centerOf(land.zone, cell.c, cell.r);
+			roam.x = at.x;
+			roam.y = at.y;
+		}
+		roam.door = land.door | 0;
+	}
+	plantDefender(land);
+}
+function plantDefender(land) {
+	const roam = defenderRoam(land);
+	if (!roam || roam.zone !== land.zone) return;
+	if (folks.some((folk) => folk.role === "god" && folk.god === land.defendGod && folk.hp > 0)) return;
+	const spot = deitySpot(`god-${land.defendGod}`, { x: roam.x, y: roam.y }, {
+		id: land.defendGod,
+		art: land.defendArt || "push",
+		title: land.defendTitle || "A god",
+		gender: land.defendGender || "m"
+	}, "defend");
+	spot.x = roam.x;
+	spot.y = roam.y;
+	const folk = blankFolk(spot);
+	folk.name = spot.title || "A god";
+	folk.max = 6400;
+	folk.hp = Math.min(6400, roam.hp > 0 ? roam.hp : 6400);
+	const saved = folkHp.get(`${land.place}:${spot.id}`);
+	if (saved > 0) folk.hp = Math.min(folk.max, saved);
+	folks.push(folk);
+}
+function departDefender(land, folk, hop) {
+	const roam = defenderRoam(land);
+	if (!roam || !hop) return;
+	roam.zone = hop.zone;
+	roam.x = hop.x;
+	roam.y = hop.y;
+	roam.door = hop.door | 0;
+	roam.hp = folk.hp;
+	roam.fresh = false;
+	folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	const i = folks.indexOf(folk);
+	if (i >= 0) folks.splice(i, 1);
+	if (roam.zone === land.zone) arriveDefender(land, roam);
+}
+function stepDefendTravel(folk, land, dt, cols, rows) {
+	syncDefender(land, folk);
+	const goal = huntZone(land, land.zone);
+	if (!goal) return false;
+	const hop = firstHop(land.zone, land.door | 0, land.kit | 0, goal);
+	if (!hop) return false;
+	const hopId = `${hop.zone}|${hop.door}`;
+	if (folk.hopId !== hopId) {
+		folk.hopId = hopId;
+		folk.hopX = folk.x;
+		folk.hopY = folk.y;
+		folk.hopTick = 0;
+	}
+	const dist = Math.hypot((hop.fx - folk.x) * cols, (hop.fy - folk.y) * rows);
+	folk.hopTick = (folk.hopTick || 0) + dt;
+	let stuck = false;
+	if (folk.hopTick > 0.85) {
+		const moved = Math.hypot((folk.x - (folk.hopX ?? folk.x)) * cols, (folk.y - (folk.hopY ?? folk.y)) * rows);
+		stuck = moved < 0.35 && dist < 8;
+		folk.hopX = folk.x;
+		folk.hopY = folk.y;
+		folk.hopTick = 0;
+	}
+	if (dist < 2.15 || stuck) {
+		folk.leaving = hop;
+		return true;
+	}
+	flyGod(folk, land, hop.fx, hop.fy, dt, cols, rows, 4.35);
+	syncDefender(land, folk);
+	return true;
+}
+function stepRoamingDefender(land, dt) {
+	const roam = defenderRoam(land);
+	if (!roam) return;
+	if (folks.some((folk) => folk.camp === "defend" && folk.role === "god" && folk.hp > 0)) return;
+	if (roam.zone === land.zone) {
+		arriveDefender(land, roam);
+		return;
+	}
+	const goal = huntZone(land, roam.zone);
+	const hop = firstHop(roam.zone, roam.door | 0, land.kit | 0, goal);
+	if (!hop) return;
+	const { cols, rows } = metrics(roam.zone);
+	const dx = hop.fx - roam.x;
+	const dy = hop.fy - roam.y;
+	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	roam.fresh = false;
+	if (dist < 1.35) {
+		roam.zone = hop.zone;
+		roam.x = hop.x;
+		roam.y = hop.y;
+		roam.door = hop.door | 0;
+		if (roam.zone === land.zone) arriveDefender(land, roam);
+		return;
+	}
+	const step = Math.min(1, 6.8 * dt / dist);
+	roam.x += dx * step;
+	roam.y += dy * step;
+}
+function flushDefenders(land, dt) {
+	for (let i = folks.length - 1; i >= 0; i--) {
+		const folk = folks[i];
+		if (!folk.leaving) continue;
+		const hop = folk.leaving;
+		folk.leaving = null;
+		departDefender(land, folk, hop);
+	}
+	stepRoamingDefender(land, dt);
+}
 function beamFolk(folk, other, cols, rows, len) {
 	const dc = folk.face === 1 ? -1 : folk.face === 2 ? 1 : 0;
 	const dr = folk.face === 3 ? -1 : folk.face === 0 ? 1 : 0;
@@ -4853,6 +5106,7 @@ function castIceBeam(folk, land, cols, rows) {
 	hear(land, "ice-beam");
 }
 function stepWarGod(folk, land, dt, cols, rows) {
+	if (folk.camp === "defend") syncDefender(land, folk);
 	if (folk.art === "ki" && !kiNative(land)) folk.art = "push";
 	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
 	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
@@ -4868,6 +5122,7 @@ function stepWarGod(folk, land, dt, cols, rows) {
 	const invade = folk.camp === "siege";
 	const mark = invade ? invadeMark(folk, land, cols, rows) : defendMark(folk, cols, rows);
 	if (!mark) {
+		if (!invade && stepDefendTravel(folk, land, dt, cols, rows)) return;
 		patrolGod(folk, land, dt, cols, rows);
 		return;
 	}
@@ -6254,7 +6509,7 @@ function stepFolks(land, dt) {
 		if (folk.atkCd > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
 		if ((folk.pokeT || 0) > 0) folk.pokeT = Math.max(0, folk.pokeT - dt);
 		if (folk.hp <= 0) {
-			if (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee) {
+			if (folk.camp === "vant" && !folk.boss && land.war && !land.warFlee && !folk.podDead) {
 				folk.down = (folk.down == null ? 11 : folk.down) - dt;
 				if (folk.down <= 0) {
 					folk.hp = folk.max || 130;
@@ -6666,6 +6921,7 @@ function stepFolks(land, dt) {
 		land.warFlee = false;
 		folkKey = "";
 	}
+	flushDefenders(land, dt);
 	noticeGod(land);
 }
 var godGreeted = false;
@@ -6838,6 +7094,7 @@ function stepBoltAura(land, dt) {
 		if (dist > 3) continue;
 		hurtFolk(folk, land, Math.max(1, Math.round(8 * oneMul(land, 1))));
 	}
+	blastPods(land, 3, Math.max(1, Math.round(8 * oneMul(land, 1))));
 }
 function beginBoltFlurry(land, holding) {
 	const rank = artRank(land);
@@ -7004,6 +7261,7 @@ function stepShock(land, dt) {
 		hurtProp(land, p, amount);
 		if (art === "fire") igniteProp(p, land.kit);
 	}
+	blastPods(land, radius, amount);
 	if (land.shock > dur + .04) land.shock = 0;
 }
 function startPunch(land) {
@@ -9087,6 +9345,123 @@ function podSite(land, folk, i, taken) {
 	if (best) return best;
 	return { x: folk.homeX || folk.x, y: folk.homeY || folk.y };
 }
+var podScrap = new Set();
+var podHull = new Map();
+const POD_HP = 72;
+function podStaticKey(land, x, y) {
+	return `${land.place}|${land.zone}|${Math.round(x * 400)}|${Math.round(y * 400)}`;
+}
+function podLift(land, pod) {
+	const age = (land.clock || 0) - (pod.go || 0);
+	if (age < 0 || pod.hit || age >= POD_FALL) return 0;
+	const u = Math.min(1, age / POD_FALL);
+	const ease = u * u * u;
+	return (1 - ease) * TILE * 6.8;
+}
+function podBoxOf(land, x, y, lift) {
+	const { cols, rows } = metrics(land.zone);
+	const aw = cols * TILE;
+	const ah = rows * TILE;
+	const px = x * aw;
+	const py = y * ah - (lift || 0);
+	const w = TILE * 1.05;
+	const h = TILE * 1.45;
+	return { x: px - w / 2, y: py - h * 0.82, w, h };
+}
+function burstPod(land, x, y, lift) {
+	const { cols, rows } = metrics(land.zone);
+	const up = (lift || 0) / TILE;
+	wreckProp(land, {
+		id: "pod",
+		kind: "rocket",
+		c: x * cols - 0.55,
+		r: y * rows - 1.05 - up,
+		cw: 1.1,
+		ch: 1.15,
+		tall: 1.3
+	}, false);
+}
+function killPod(land, pod) {
+	if (!pod || pod.dead) return;
+	const hatching = !pod.opened;
+	pod.dead = true;
+	pod.opened = true;
+	pod.hp = 0;
+	if (hatching) {
+		const folk = folks.find((one) => one.id === pod.folkId);
+		if (folk && folk.hp > 0) {
+			folk.podDead = true;
+			folk.sealed = false;
+			folk.hp = 0;
+			folk.x = -8;
+			folk.y = -8;
+			folk.ball = 0;
+			folk.firing = 0;
+		}
+	}
+	burstPod(land, pod.x, pod.y, podLift(land, pod));
+}
+function nickPod(land, pod, amount) {
+	if (!pod || pod.dead) return;
+	if ((land.clock || 0) < (pod.go || 0)) return;
+	if (pod.swing === land.swing) return;
+	pod.swing = land.swing;
+	pod.hp = (pod.hp == null ? POD_HP : pod.hp) - amount;
+	if (pod.hp <= 0) killPod(land, pod);
+}
+function nickStaticPod(land, x, y, amount) {
+	const key = podStaticKey(land, x, y);
+	if (podScrap.has(key)) return;
+	if (podHull.get(key + ":hit") === land.swing) return;
+	podHull.set(key + ":hit", land.swing);
+	const hp = (podHull.get(key) == null ? POD_HP : podHull.get(key)) - amount;
+	if (hp <= 0) {
+		podScrap.add(key);
+		podHull.delete(key);
+		podHull.delete(key + ":hit");
+		burstPod(land, x, y, 0);
+	} else podHull.set(key, hp);
+}
+function eachPod(land, fn) {
+	for (const pod of land.pods || []) {
+		if (pod.dead || (land.clock || 0) < (pod.go || 0)) continue;
+		fn(pod);
+	}
+}
+function eachStaticPod(land, fn) {
+	const live = land.pods || [];
+	for (const spot of podList(land)) {
+		if (podScrap.has(podStaticKey(land, spot.x, spot.y))) continue;
+		if (live.some((pod) => !pod.dead && Math.hypot(pod.x - spot.x, pod.y - spot.y) < 0.07)) continue;
+		fn(spot);
+	}
+}
+function touchPods(land, boxes, amount) {
+	if (!land || !land.war || land.warFlee || !boxes || !boxes.length || !(amount > 0)) return;
+	eachPod(land, (pod) => {
+		const box = podBoxOf(land, pod.x, pod.y, podLift(land, pod));
+		if (boxes.some((hit) => overlap(hit, box))) nickPod(land, pod, amount);
+	});
+	eachStaticPod(land, (spot) => {
+		const box = podBoxOf(land, spot.x, spot.y, 0);
+		if (boxes.some((hit) => overlap(hit, box))) nickStaticPod(land, spot.x, spot.y, amount);
+	});
+}
+function blastPods(land, radius, amount) {
+	if (!land || !land.war || land.warFlee || !(radius > 0) || !(amount > 0)) return;
+	const { cols, rows } = metrics(land.zone);
+	const near = (x, y, lift) => {
+		const dx = (x - land.x) * cols;
+		const dy = (y - land.y) * rows;
+		return Math.hypot(dx, dy, ((lift || 0) / TILE) * 0.7) <= radius + 0.65;
+	};
+	eachPod(land, (pod) => {
+		if (near(pod.x, pod.y, podLift(land, pod))) nickPod(land, pod, amount);
+	});
+	eachStaticPod(land, (spot) => {
+		if (near(spot.x, spot.y, 0)) nickStaticPod(land, spot.x, spot.y, amount);
+	});
+}
 function spawnPods(land) {
 	const pool = folks.filter((folk) => folk.camp === "vant" && folk.hp > 0 && !folk.boss && !folk.ward);
 	pool.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -9116,7 +9491,10 @@ function spawnPods(land) {
 			t: 0,
 			sonic: false,
 			hit: false,
-			opened: false
+			opened: false,
+			dead: false,
+			hp: POD_HP,
+			swing: -1
 		};
 		taken.push(pod);
 		pods.push(pod);
@@ -9229,12 +9607,13 @@ function drawPods(ctx, land, aw, ah) {
 	if (ready(podImg)) {
 		const spots = podList(land);
 		for (const spot of spots) {
-			if (live.some((pod) => Math.hypot(pod.x - spot.x, pod.y - spot.y) < .07)) continue;
+			if (podScrap.has(podStaticKey(land, spot.x, spot.y))) continue;
+			if (live.some((pod) => !pod.dead && Math.hypot(pod.x - spot.x, pod.y - spot.y) < .07)) continue;
 			stampPod(ctx, spot.x * aw, spot.y * ah, 1);
 		}
 	}
 	for (const pod of live) {
-		if ((land.clock || 0) < pod.go || !pod.hit) continue;
+		if (pod.dead || (land.clock || 0) < pod.go || !pod.hit) continue;
 		const x = pod.x * aw;
 		const y = pod.y * ah;
 		stampPod(ctx, x, y, 1);
@@ -9251,6 +9630,7 @@ function drawPods(ctx, land, aw, ah) {
 function drawFallingPods(ctx, land, aw, ah) {
 	if (!land.war || land.preview) return;
 	for (const pod of land.pods || []) {
+		if (pod.dead) continue;
 		if ((land.clock || 0) < pod.go || pod.hit) {
 			if (pod.hit && pod.t - POD_FALL < 0.32) {
 				const age = pod.t - POD_FALL;
@@ -11670,6 +12050,66 @@ function drawTempleDoor(ctx, land) {
 	ctx.fill();
 	ctx.restore();
 }
+function drawCrown(ctx, x, y, s, color) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.lineJoin = "round";
+	ctx.fillStyle = color;
+	ctx.strokeStyle = "rgba(8, 8, 12, 0.85)";
+	ctx.lineWidth = Math.max(1.25, s * 0.14);
+	ctx.beginPath();
+	ctx.moveTo(-s, s * 0.42);
+	ctx.lineTo(-s, -s * 0.02);
+	ctx.lineTo(-s * 0.48, s * 0.2);
+	ctx.lineTo(0, -s * 0.62);
+	ctx.lineTo(s * 0.48, s * 0.2);
+	ctx.lineTo(s, -s * 0.02);
+	ctx.lineTo(s, s * 0.42);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = "#fff6e4";
+	ctx.beginPath();
+	ctx.arc(0, -s * 0.62, Math.max(1.2, s * 0.12), 0, Math.PI * 2);
+	ctx.arc(-s, -s * 0.02, Math.max(1.1, s * 0.1), 0, Math.PI * 2);
+	ctx.arc(s, -s * 0.02, Math.max(1.1, s * 0.1), 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+function drawEnemyTri(ctx, x, y, s, color) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.fillStyle = color;
+	ctx.strokeStyle = "rgba(8, 8, 12, 0.88)";
+	ctx.lineWidth = Math.max(1.2, s * 0.16);
+	ctx.beginPath();
+	ctx.moveTo(0, -s);
+	ctx.lineTo(s * 0.92, s * 0.72);
+	ctx.lineTo(-s * 0.92, s * 0.72);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+function drawAllyArrow(ctx, x, y, s, color) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.fillStyle = color;
+	ctx.strokeStyle = "rgba(8, 8, 12, 0.8)";
+	ctx.lineWidth = Math.max(1.1, s * 0.14);
+	ctx.beginPath();
+	ctx.moveTo(0, -s * 1.05);
+	ctx.lineTo(s * 0.78, -s * 0.05);
+	ctx.lineTo(s * 0.28, -s * 0.05);
+	ctx.lineTo(s * 0.28, s * 0.85);
+	ctx.lineTo(-s * 0.28, s * 0.85);
+	ctx.lineTo(-s * 0.28, -s * 0.05);
+	ctx.lineTo(-s * 0.78, -s * 0.05);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
 function drawRankStar(ctx, x, y, outer) {
 	const r = outer || 8;
 	const inner = r * 0.42;
@@ -11709,42 +12149,62 @@ function stationEdge(land) {
 function drawWarArrow(ctx, land, w, h, cam) {
 	if (!land || !land.war || land.warFlee) return;
 	if (gone.has(`${land.place}:vant-general`)) return;
-	let wx = cam.aw * 0.5;
-	let wy = cam.ah * 0.5;
+	const margin = 28;
+	let sx = w * 0.5;
+	let sy = h * 0.5;
+	let onScreen = false;
 	const general = folks.find((folk) => folk.boss && folk.camp === "vant" && folk.hp > 0);
 	if (general) {
-		wx = general.x * cam.aw;
-		wy = general.y * cam.ah;
-	} else if (land.zone !== "station") {
-		const edge = stationEdge(land);
-		if (!edge) return;
-		if (edge === "n") wy = 0;
-		else if (edge === "s") wy = cam.ah;
-		else if (edge === "w") wx = 0;
-		else wx = cam.aw;
-		if (edge === "n" || edge === "s") wx = cam.aw * 0.5;
-		else wy = cam.ah * 0.5;
-	} else return;
-	const sx = (wx - cam.camX) * cam.scale;
-	const sy = (wy - cam.camY) * cam.scale;
-	const ax = w * 0.5;
-	const ay = Math.max(28, h * 0.07);
-	const ang = Math.atan2(sy - ay, sx - ax);
+		sx = (general.x * cam.aw - cam.camX) * cam.scale;
+		sy = (general.y * cam.ah - cam.camY) * cam.scale;
+		onScreen = sx > margin && sx < w - margin && sy > margin && sy < h - margin;
+		if (onScreen) return;
+	} else if (land.zone === "station") return;
+	else {
+		const hop = firstHop(land.zone, land.door | 0, land.kit | 0, "station");
+		let wx = cam.aw * 0.5;
+		let wy = cam.ah * 0.5;
+		if (hop) {
+			wx = hop.fx * cam.aw;
+			wy = hop.fy * cam.ah;
+		} else {
+			const edge = stationEdge(land);
+			if (edge === "n") wy = 0;
+			else if (edge === "s") wy = cam.ah;
+			else if (edge === "w") wx = 0;
+			else if (edge === "e") wx = cam.aw;
+			else return;
+		}
+		const vx = wx - (cam.camX + cam.viewW * 0.5);
+		const vy = wy - (cam.camY + cam.viewH * 0.5);
+		const mag = Math.hypot(vx, vy) || 1;
+		const far = Math.max(cam.viewW, cam.viewH);
+		sx = w * 0.5 + (vx / mag) * far * cam.scale;
+		sy = h * 0.5 + (vy / mag) * far * cam.scale;
+	}
+	const ang = Math.atan2(sy - h * 0.5, sx - w * 0.5);
+	const cos = Math.cos(ang);
+	const sin = Math.sin(ang);
+	const inset = 36;
+	const reach = Math.min((w * 0.5 - inset) / Math.max(0.001, Math.abs(cos)), (h * 0.5 - inset) / Math.max(0.001, Math.abs(sin)));
 	ctx.save();
-	ctx.translate(ax, ay);
+	ctx.translate(w * 0.5 + cos * reach, h * 0.5 + sin * reach);
 	ctx.rotate(ang);
-	ctx.fillStyle = "rgba(8, 10, 16, 0.72)";
+	ctx.fillStyle = "rgba(12, 8, 10, 0.72)";
 	ctx.beginPath();
-	ctx.arc(0, 0, 13, 0, Math.PI * 2);
+	ctx.arc(-1, 0, 13, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.fillStyle = "#e8c56a";
+	ctx.fillStyle = "rgba(255, 58, 58, 0.96)";
+	ctx.strokeStyle = "rgba(255, 236, 220, 0.85)";
+	ctx.lineWidth = 1.4;
 	ctx.beginPath();
-	ctx.moveTo(9, 0);
-	ctx.lineTo(-6, 5.5);
-	ctx.lineTo(-3, 0);
-	ctx.lineTo(-6, -5.5);
+	ctx.moveTo(12, 0);
+	ctx.lineTo(-8, 7);
+	ctx.lineTo(-4.5, 0);
+	ctx.lineTo(-8, -7);
 	ctx.closePath();
 	ctx.fill();
+	ctx.stroke();
 	ctx.restore();
 }
 export function renderLand(ctx, w, h, land) {
@@ -12373,8 +12833,13 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fillStyle = "#e11d2e";
 			ctx.fillRect(fx - bw / 2, by, bw * (folk.hp / folk.max), bh);
 		}
-		if (folk.boss && folk.camp === "vant" && folk.hp > 0 && land.war) {
-			drawRankStar(ctx, fx, fy - head - charPx * (folk.hp < folk.max ? 0.46 : 0.28), charPx * 0.22);
+		if (folk.hp > 0 && land.war && !land.warFlee && !folk.sealed) {
+			const bob = Math.sin((land.clock || 0) * 5 + folk.x * 9) * charPx * 0.035;
+			const top = fy - head - charPx * (folk.hp < folk.max ? 0.5 : 0.32) + bob;
+			if (folk.boss && folk.camp === "vant") drawCrown(ctx, fx, top, charPx * 0.26, "#ff3a3a");
+			else if (folk.camp === "vant") drawEnemyTri(ctx, fx, top, charPx * 0.15, "#ff3a3a");
+			else if (folk.camp === "defend" && folk.role === "god") drawCrown(ctx, fx, top - charPx * 0.16, charPx * 0.28, "#3dff8a");
+			else if (folk.role !== "god" && folk.camp !== "siege" && !folk.beast) drawAllyArrow(ctx, fx, top, charPx * 0.13, "#3dff8a");
 		}
 		if (folk.role === "god" && folk.hp > 0) {
 			const label = String(folk.title || folk.god || "GOD").toUpperCase();

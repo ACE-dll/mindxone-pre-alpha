@@ -2147,6 +2147,16 @@ export function residentGod(place: string, first = false): GodDef | null {
   return GODS[(roll >>> 8) % GODS.length] ?? null;
 }
 
+/** Where that god keeps their seat. Same home as a visit. */
+export function residentPost(place: string, first = false): { zone: Zone; c: number; r: number } | null {
+  const roll = mixHash((place || "world") + ":god");
+  if (!first && roll % 100 >= 15) return null;
+  const where = (roll >>> 16) % 10;
+  const zone: Zone = first ? "sanctuary" : where === 0 ? "town" : where <= 4 ? "temple" : "sanctuary";
+  const lay = zone === "sanctuary" ? { c: 12, r: 9 } : zone === "temple" ? { c: 8, r: 4 } : { c: 6, r: 5 };
+  return { zone, c: lay.c, r: lay.r };
+}
+
 /** Five percent of dojos are kept by a god. The same world always has the same master. */
 export function dojoMasterGod(place: string, first = false): GodDef | null {
   const roll = mixHash(`${place || "world"}:dojo-master`);

@@ -2560,6 +2560,7 @@ export function SolarXGame() {
             landNow.prominence = sim.prominence || 0;
             if (kind === "hero") showHint("The Marshal has fallen. This world names you a hero.");
             else showHint("The invaders break. This world is too wounded to call you a hero.");
+            landNow.savedT = 0.001;
             record(kind === "hero" ? `${landNow.place} names you a hero.` : `${landNow.place} survives the Vant, but not as your admirers.`);
           }
           if (sim) bindWar(landNow, warFor(sim, landNow.place));
@@ -2630,6 +2631,21 @@ export function SolarXGame() {
               const u = (landNow.alertT % pulse) / pulse;
               const alpha = (u < 0.32 ? u / 0.32 : u > 0.72 ? (1 - u) / 0.28 : 1) * 0.82;
               pushBanner("INVASION ALERT", alpha, true);
+            }
+          } else if ((landNow.savedT || 0) > 0) {
+            landNow.savedT += frameDt;
+            const full = "INVASION STOPPED";
+            const t = landNow.savedT;
+            const fadeIn = 0.28;
+            const hold = 1.85;
+            const fadeOut = 0.5;
+            let alpha = 1;
+            if (t < fadeIn) alpha = t / fadeIn;
+            else if (t > fadeIn + hold) alpha = Math.max(0, 1 - (t - fadeIn - hold) / fadeOut);
+            pushBanner(full, alpha, false, true);
+            if (t > fadeIn + hold + fadeOut) {
+              landNow.savedT = 0;
+              pushBanner("", 0, false, true);
             }
           } else if (bannerRef.current) {
             pushBanner("", 0, false);
@@ -6451,9 +6467,9 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
           </GuideBlock>
           <GuideBlock title="Invasions">
             <p>The first meditation is the only one that sits for 2,160 years by itself. It always ends in an invasion. A longer sit is more likely to call the Vant: 100 years is a 5% chance, and 2,160 years is 33%. The slider shows the chance. If they come, large red letters say INVASION ALERT three times, and a klaxon sounds with each flash. Then the Vant are on the ground: mixed peoples in black. Each one carries either a plasma rifle or a plasma sword, and they punch when they get close. Hoods still mark some of them. Marshal Ash Vant waits at the space station, south of the landing pad. Two soldiers and a hooded fighter stay with him. His troops hold every tile until he falls. He has a great deal of health. They hunt the people and the animals until none are left, and they break the buildings. The seat under the sanctuary arch is the one thing they leave standing.</p>
-            <p>A god walks with the first invasion, in their own colors, not in black. That god uses energy and melee only. No plasma. The defending god does not turn on The One. They hunt every invader on the tile until the Vant are gone, and invader blows barely scratch them. The invading god turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy. If this world already has a god, that god leaves the shrine and crosses the tiles to fight the Vant.</p>
+            <p>A god walks with the first invasion, in their own colors, not in black. That god uses energy and melee only. No plasma. The defending god does not turn on The One. If this world already has a god, that god leaves the shrine and crosses every tile of the world to fight the Vant. A green crown marks them. During the invasion the people wear green arrows. The Marshal wears a red crown, his soldiers wear red triangles, and a red arrow on the edge of the screen points toward him. They hunt every invader on the tile they are standing on, and invader blows barely scratch them. The invading god turns on The One only if he comes close, or after the defending god has fallen. Later invasions bring a god half the time. A world of five stars or more can be invaded only when a god is helping the enemy.</p>
             <p>When the Marshal falls, the Vant on your tile run off the edge and vanish. The world names you a hero. People speak with respect. Prominence remembers the rest. The bar at the top sits between Yin and Yang. Raising a world's stars with manna, or stopping an invasion, walks the star toward Yang. Breaking houses and lamps, killing people, stripping a world's stars, or throwing a living world away walks it toward Yin. On the Yang side, women with fruit baskets meet The One on the landing pad and in town, offer the fruit and themselves, and follow him. The closer the star sits to Yang, the more of them there are, even on a world he has never visited. On the Yin side they stay home, and soldiers follow instead.</p>
-            <p>Any meditation after the first can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Some black pods are already on the ground. Others still fall while you are there, at supersonic speed, with the same crack and ground shake as The One's landing. Invaders climb out of those. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
+            <p>Any meditation after the first can call the Vant. The chance is 5% at 100 years and climbs to 33% at 2,160 years. Five stars and above still need a god to roll in with them. Some black pods are already on the ground. Others still fall while you are there, at supersonic speed, with the same crack and ground shake as The One's landing. Invaders climb out of those. Escape pods can be destroyed in the air or after they land. Break one before it opens and that soldier never climbs out. Leave, or fall, before the Marshal is beaten, and a Vant star attacks your system. If a god is still invading when you leave, that star is a super enemy system instead. Destroy it and the invasion ends, but no one on the ground saw you do it, so you are not their hero.</p>
           </GuideBlock>
           <GuideBlock title="The log">
             <p>The line under the center button is the latest event. Open it for the history, with the year each thing happened. The Guide is in the pause menu.</p>
