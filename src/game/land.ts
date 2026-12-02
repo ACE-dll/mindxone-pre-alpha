@@ -915,6 +915,7 @@ export function clearLandMemory() {
 	ruins.clear();
 	gone.clear();
 	folkHp.clear();
+	modernGod.clear();
 	fruitLeft.clear();
 	basketStrikes.clear();
 	props = [];
@@ -937,6 +938,7 @@ export function clearLandMemory() {
 	godRoam.clear();
 	podScrap.clear();
 	podHull.clear();
+	podLists.clear();
 	godGreeted = false;
 	resetArkWatch();
 }
@@ -959,6 +961,7 @@ function holdWorld() {
 		ruins,
 		gone,
 		folkHp,
+		modernGod,
 		fruitLeft,
 		basketStrikes,
 		looted,
@@ -992,6 +995,7 @@ function blankWorld() {
 	ruins = /* @__PURE__ */ new Map();
 	gone = /* @__PURE__ */ new Set();
 	folkHp = /* @__PURE__ */ new Map();
+	modernGod = /* @__PURE__ */ new Set();
 	fruitLeft = /* @__PURE__ */ new Map();
 	basketStrikes = /* @__PURE__ */ new Map();
 	looted = /* @__PURE__ */ new Set();
@@ -1023,6 +1027,7 @@ function restoreWorld(snap) {
 	ruins = snap.ruins;
 	gone = snap.gone;
 	folkHp = snap.folkHp;
+	if (snap.modernGod) modernGod = snap.modernGod;
 	if (snap.fruitLeft) fruitLeft = snap.fruitLeft;
 	if (snap.basketStrikes) basketStrikes = snap.basketStrikes;
 	looted = snap.looted;
@@ -1228,6 +1233,7 @@ var propPlace = "";
 var propZone = "";
 var propKit = null;
 var propDoor = null;
+var propWet = -1;
 var blockBits = null;
 var blockCols = 0;
 var blockRows = 0;
@@ -1317,6 +1323,23 @@ const ARK_MANA = 240;
 var LOOT_GOLD = { pottery: 8, relic: 14, sarcophagus: 22, chest: 220, ark: 90 };
 var LOOT_NAME = { pottery: "gold pottery", relic: "gold artifact", sarcophagus: "gold sarcophagus", chest: "treasure chest", ark: "Ark of the Covenant" };
 var folkHp = /* @__PURE__ */ new Map();
+var modernGod = /* @__PURE__ */ new Set();
+function keepFolkHp(land, folk) {
+	const key = `${land.place}:${folk.id}`;
+	folkHp.set(key, folk.hp);
+	if (folk.camp === "defend" && folk.role === "god") modernGod.add(key);
+}
+function keptGodHp(place, id, saved, max) {
+	const key = `${place}:${id}`;
+	if (saved > 0 && saved <= 760 && !modernGod.has(key)) {
+		const hp = Math.max(1, Math.round(saved * (6400 / 760)));
+		folkHp.set(key, hp);
+		modernGod.add(key);
+		return Math.min(max || hp, hp);
+	}
+	if (saved > 0) modernGod.add(key);
+	return Math.min(max || saved, saved);
+}
 var fruitLeft = /* @__PURE__ */ new Map();
 var basketStrikes = /* @__PURE__ */ new Map();
 var angered = /* @__PURE__ */ new Set();
@@ -1807,22 +1830,19 @@ function layTowers(land) {
 	});
 }
 function ensureProps(land) {
-	const door = land.door;
-	const kit = land.kit;
+	const door = land.door | 0;
+	const kit = land.kit | 0;
+	if (propKey && propPlace === land.place && propZone === land.zone && propKit === kit && propDoor === door && propWet === 1) return;
 	const wetReady = !maskSrc(land) || !!ensureWater(land);
-	const key = `${land.place}:${land.zone}:${kit}:${door}:soak3:${wetReady ? 1 : 0}`;
-	if (propKey === key) {
-		propPlace = land.place;
-		propZone = land.zone;
-		propKit = kit;
-		propDoor = door;
-		return;
-	}
+	const wet = wetReady ? 1 : 0;
+	if (propKey && propPlace === land.place && propZone === land.zone && propKit === kit && propDoor === door && propWet === wet) return;
+	const key = `${land.place}:${land.zone}:${kit}:${door}:soak3:${wet}`;
 	propKey = key;
 	propPlace = land.place;
 	propZone = land.zone;
 	propKit = kit;
 	propDoor = door;
+	propWet = wet;
 	const SOAK = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1, rocket: 1, arch: 1, spire: 1, ufo: 1 };
 	props = propsFor(land.zone, land.kit, land.door | 0).map((p) => {
 		const hp = SOAK[p.kind] ? p.hp * 3 : p.hp;
@@ -2830,7 +2850,7 @@ function ensureFolks(land) {
 		}
 		const saved = folkHp.get(`${land.place}:${spot.id}`);
 		if (saved !== void 0 && !(spot.camp === "vant" && !spot.boss)) {
-			if (spot.camp === "defend" && saved > 0 && saved <= 760) folk.hp = Math.max(1, Math.round(saved * (6400 / 760)));
+			if (spot.camp === "defend" && spot.role === "god") folk.hp = keptGodHp(land.place, spot.id, saved, folk.max || 6400);
 			else folk.hp = Math.min(folk.max || saved, saved);
 		}
 		if (folk.camp === "admire") {
@@ -2932,7 +2952,7 @@ function hurtFolk(folk, land, amount) {
 			folk.ai = "flee";
 		}
 	}
-	if (!(folk.camp === "vant" && !folk.boss)) folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	if (!(folk.camp === "vant" && !folk.boss)) keepFolkHp(land, folk);
 	if (folk.role === "god" && !(land.swing >= 4000) && folk.camp !== "siege") angered.add(`${land.place}:${folk.id}`);
 	if (land.fireBeam && folk.hp > 0) igniteFolk(folk, Math.max(3, Math.round((amount || 8) * .4)));
 	const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
@@ -2942,7 +2962,7 @@ function hurtFolk(folk, land, amount) {
 		if (dueling && !(land.swing >= 4000)) {
 			folk.hp = Math.max(1, folk.max || 1);
 			folk.burn = 0;
-			folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+			keepFolkHp(land, folk);
 			if (!land.duel.paused) winDuel(land, folk);
 			return;
 		}
@@ -3038,13 +3058,13 @@ function scorchFolk(folk, land, amount) {
 	folk.hurt = .28;
 	folk.num = amount;
 	folk.numT = .55;
-	if (!(folk.camp === "vant" && !folk.boss)) folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	if (!(folk.camp === "vant" && !folk.boss)) keepFolkHp(land, folk);
 	if (folk.hp <= 0) {
 		folk.burn = 0;
 		const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
 		if (dueling) {
 			folk.hp = Math.max(1, folk.max || 1);
-			folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+			keepFolkHp(land, folk);
 			if (!land.duel.paused) winDuel(land, folk);
 			return;
 		}
@@ -4145,7 +4165,7 @@ function winDuel(land, folk) {
 		folk.sayT = 3.6;
 		folk.sayCd = 5;
 		folk.pose = "sit";
-		folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+		keepFolkHp(land, folk);
 		land.tapLine = { id: folk.id, say: "I'm tapping out!", t: 3.6 };
 	}
 	land.hp = 1;
@@ -4870,6 +4890,7 @@ function defenderRoam(land) {
 	const zone = post ? post.zone : "sanctuary";
 	const cell = centerOf(zone, post ? post.c : 12, post ? post.r : 9);
 	const saved = folkHp.get(`${place}:god-${land.defendGod}`);
+	const hp = saved > 0 ? keptGodHp(place, `god-${land.defendGod}`, saved, 6400) : 6400;
 	row = {
 		id: land.defendGod,
 		seed: land.warSeed | 0,
@@ -4877,7 +4898,7 @@ function defenderRoam(land) {
 		door: 0,
 		x: cell.x,
 		y: cell.y,
-		hp: saved > 0 ? saved : 6400,
+		hp,
 		fresh: true
 	};
 	godRoam.set(place, row);
@@ -4913,8 +4934,12 @@ function linksOf(zone, door, kit) {
 	linkCache.set(key, links);
 	return links;
 }
+var hopCache = new Map();
 function firstHop(zone, door, kit, goal) {
 	if (!goal || zone === goal) return null;
+	const key = `${zone}|${door | 0}|${kit | 0}|${goal}`;
+	if (hopCache.has(key)) return hopCache.get(key);
+	if (hopCache.size > 800) hopCache.clear();
 	const start = `${zone}|${door | 0}`;
 	const q = [start];
 	const prev = new Map();
@@ -4933,11 +4958,14 @@ function firstHop(zone, door, kit, goal) {
 			if (link.zone === goal) {
 				let hop = prev.get(id);
 				while (hop && hop.parent !== start) hop = prev.get(hop.parent);
-				return hop ? hop.link : link;
+				const step = hop ? hop.link : link;
+				hopCache.set(key, step);
+				return step;
 			}
 			q.push(id);
 		}
 	}
+	hopCache.set(key, null);
 	return null;
 }
 function huntZone(land, godZone) {
@@ -4979,7 +5007,7 @@ function plantDefender(land) {
 	folk.max = 6400;
 	folk.hp = Math.min(6400, roam.hp > 0 ? roam.hp : 6400);
 	const saved = folkHp.get(`${land.place}:${spot.id}`);
-	if (saved > 0) folk.hp = Math.min(folk.max, saved);
+	if (saved > 0) folk.hp = keptGodHp(land.place, spot.id, saved, folk.max);
 	folks.push(folk);
 }
 function departDefender(land, folk, hop) {
@@ -4991,7 +5019,7 @@ function departDefender(land, folk, hop) {
 	roam.door = hop.door | 0;
 	roam.hp = folk.hp;
 	roam.fresh = false;
-	folkHp.set(`${land.place}:${folk.id}`, folk.hp);
+	keepFolkHp(land, folk);
 	const i = folks.indexOf(folk);
 	if (i >= 0) folks.splice(i, 1);
 	if (roam.zone === land.zone) arriveDefender(land, roam);
@@ -5014,7 +5042,7 @@ function stepDefendTravel(folk, land, dt, cols, rows) {
 	let stuck = false;
 	if (folk.hopTick > 0.85) {
 		const moved = Math.hypot((folk.x - (folk.hopX ?? folk.x)) * cols, (folk.y - (folk.hopY ?? folk.y)) * rows);
-		stuck = moved < 0.35 && dist < 8;
+		stuck = moved < 0.35;
 		folk.hopX = folk.x;
 		folk.hopY = folk.y;
 		folk.hopTick = 0;
@@ -9397,6 +9425,8 @@ function killPod(land, pod) {
 			folk.y = -8;
 			folk.ball = 0;
 			folk.firing = 0;
+			gone.add(`${land.place}:${folk.id}`);
+			folkHp.set(`${land.place}:${folk.id}`, 0);
 		}
 	}
 	burstPod(land, pod.x, pod.y, podLift(land, pod));
@@ -9565,7 +9595,11 @@ function syncPods(land, dt) {
 	}
 	land.podJet = jet;
 }
+var podLists = /* @__PURE__ */ new Map();
 function podList(land) {
+	const key = `${land.place}|${land.zone}|${land.door | 0}|${land.kit | 0}|${land.warSeed || 1}`;
+	const hit = podLists.get(key);
+	if (hit) return hit;
 	const { cols, rows } = metrics(land.zone);
 	let seed = kinHash(`${land.place}|${land.zone}|${land.warSeed || 1}|pod`);
 	const rng = () => {
@@ -9583,6 +9617,10 @@ function podList(land) {
 			out.push(pos);
 			break;
 		}
+	}
+	if (propKey) {
+		if (podLists.size > 64) podLists.clear();
+		podLists.set(key, out);
 	}
 	return out;
 }
@@ -12207,6 +12245,28 @@ function drawWarArrow(ctx, land, w, h, cam) {
 	ctx.stroke();
 	ctx.restore();
 }
+var lampDiscs = new Map();
+function lampDisc(rgb) {
+	if (typeof document === "undefined") return null;
+	const key = rgb[0] + "," + rgb[1] + "," + rgb[2];
+	const hit = lampDiscs.get(key);
+	if (hit) return hit;
+	const cnv = document.createElement("canvas");
+	cnv.width = 96;
+	cnv.height = 96;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const grd = g.createRadialGradient(48, 48, 1, 48, 48, 48);
+	grd.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.55)`);
+	grd.addColorStop(0.35, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.18)`);
+	grd.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+	g.fillStyle = grd;
+	g.beginPath();
+	g.arc(48, 48, 48, 0, Math.PI * 2);
+	g.fill();
+	lampDiscs.set(key, cnv);
+	return cnv;
+}
 export function renderLand(ctx, w, h, land) {
 	ensureProps(land);
 	ensureFolks(land);
@@ -12732,15 +12792,11 @@ export function renderLand(ctx, w, h, land) {
 			const hx = item.cx;
 			const hy = item.foot - item.dh * .78;
 			if (!see(hx - reach, hy - reach, hx + reach, hy + reach)) continue;
-			const glow = ctx.createRadialGradient(hx, hy, TILE * .05, hx, hy, reach);
 			const a = sky.glow * pulse;
-			glow.addColorStop(0, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},${0.55 * a})`);
-			glow.addColorStop(.35, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},${0.18 * a})`);
-			glow.addColorStop(1, `rgba(${lampGlow[0]},${lampGlow[1]},${lampGlow[2]},0)`);
-			ctx.fillStyle = glow;
-			ctx.beginPath();
-			ctx.arc(hx, hy, reach, 0, Math.PI * 2);
-			ctx.fill();
+			const disc = lampDisc(lampGlow);
+			if (!disc) continue;
+			ctx.globalAlpha = a;
+			ctx.drawImage(disc, hx - reach, hy - reach, reach * 2, reach * 2);
 		}
 		ctx.restore();
 		for (const item of placed) {

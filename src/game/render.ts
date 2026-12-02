@@ -708,6 +708,7 @@ export function renderFrame(
 
   for (const p of sim.particles) {
     const [x, y] = project(p.x, p.y);
+    if (x < -16 || y < -16 || x > w + 16 || y > h + 16) continue;
     const alphaP = Math.max(0, p.life / p.max);
     if (p.hot) ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = alphaP;
@@ -1875,10 +1876,25 @@ function drawGargantua(ctx: CanvasRenderingContext2D, x: number, y: number, rad:
   ctx.restore();
 }
 
+let tidalTime = Number.NaN;
+let tidalCount = -1;
+const frameHoles: Body[] = [];
+function holesNow(sim: Sim) {
+  if (tidalTime === sim.time && tidalCount === sim.bodies.length) return frameHoles;
+  tidalTime = sim.time;
+  tidalCount = sim.bodies.length;
+  frameHoles.length = 0;
+  for (let i = 0; i < sim.bodies.length; i++) {
+    const hole = sim.bodies[i];
+    if (!hole.dead && hole.kind === "hole") frameHoles.push(hole);
+  }
+  return frameHoles;
+}
 function tidalAt(sim: Sim, x: number, y: number) {
+  const holes = holesNow(sim);
   let best: { hx: number; hy: number; fall: number; ang: number; stretch: number; squash: number } | null = null;
-  for (const h of sim.bodies) {
-    if (h.dead || h.kind !== "hole") continue;
+  for (let i = 0; i < holes.length; i++) {
+    const h = holes[i];
     const dx = h.x - x;
     const dy = h.y - y;
     const d = Math.hypot(dx, dy) || 1;
@@ -1986,6 +2002,20 @@ function drawBody(
   starX: number,
   starY: number,
 ) {
+  const pos = lerpBody(b, alpha);
+  const [px, py] = project(pos.x, pos.y);
+  const rad = b.kind === "ship" || b.kind === "raider"
+    ? Math.max(1.04, b.radius * zoom) / 2.5
+    : b.kind === "planet"
+      ? b.radius * zoom
+      : Math.max(1.5, b.radius * zoom);
+  let span = rad * 1.4 + 32;
+  if (b.kind === "hole") span = Math.max(span, b.radius * zoom * 4.8);
+  else if (b.name === "Earth" || b.name === "Nibiru") span = rad * 3.6;
+  else if (b.life >= 7 && b.team === 0) span = Math.max(span, rad * 2);
+  if (b.comet || b.sinking) span = Math.max(span, 180);
+  if (px < -span || py < -span || px > frameW + span || py > frameH + span) return;
+
   if ((b.comet || b.sinking) && b.trail.length > 1) {
     ctx.beginPath();
     b.trail.forEach((p, i) => {
@@ -1997,14 +2027,6 @@ function drawBody(
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-
-  const pos = lerpBody(b, alpha);
-  const [px, py] = project(pos.x, pos.y);
-  const rad = b.kind === "ship" || b.kind === "raider"
-    ? Math.max(1.04, b.radius * zoom) / 2.5
-    : b.kind === "planet"
-      ? b.radius * zoom
-      : Math.max(1.5, b.radius * zoom);
 
   if (b.kind === "ship" && b.team === 0 && !b.traitor && b.grace > 0.04) return;
 

@@ -80,6 +80,7 @@ export class AudioEngine {
   private scoreStarted = false;
   private gameScore = false;
   private wired = false;
+  private soloMark = "";
   private playAttempt = 0;
   private parked = false;
   private sawPage = false;
@@ -323,6 +324,10 @@ export class AudioEngine {
   }
 
   private solo() {
+    const amount = this.muted ? 0 : this.musicLevel * this.musicUser * this.musicTrim;
+    const mark = `${this.index}|${this.muted ? 1 : 0}|${this.wired ? 1 : 0}|${amount.toFixed(3)}`;
+    if (mark === this.soloMark) return;
+    this.soloMark = mark;
     const songs = this.tracks();
     const gains = [this.sigGain, ...this.restGain];
     songs.forEach((song, i) => {
@@ -340,7 +345,6 @@ export class AudioEngine {
         else song.volume = 0;
         return;
       }
-      const amount = this.musicLevel * this.musicUser * this.musicTrim;
       if (this.wired && gains[i]) {
         song.volume = 1;
         gains[i]!.gain.value = amount;
@@ -375,17 +379,25 @@ export class AudioEngine {
 
   private wireGraph() {
     if (this.wired || !this.ctx || !this.master || !this.signature || this.rest.length !== this.rotation.length) return;
-    this.wired = true;
-    this.sigGain = this.ctx.createGain();
-    this.sigGain.connect(this.master);
-    this.ctx.createMediaElementSource(this.signature).connect(this.sigGain);
-    this.restGain = this.rest.map((song) => {
-      const gain = this.ctx!.createGain();
-      gain.connect(this.master!);
-      this.ctx!.createMediaElementSource(song).connect(gain);
-      return gain;
-    });
-    this.solo();
+    try {
+      this.sigGain = this.ctx.createGain();
+      this.sigGain.connect(this.master);
+      this.ctx.createMediaElementSource(this.signature).connect(this.sigGain);
+      this.restGain = this.rest.map((song) => {
+        const gain = this.ctx!.createGain();
+        gain.connect(this.master!);
+        this.ctx!.createMediaElementSource(song).connect(gain);
+        return gain;
+      });
+      this.wired = true;
+      this.soloMark = "";
+      this.solo();
+    } catch {
+      this.wired = true;
+      this.sigGain = null;
+      this.restGain = [];
+      this.soloMark = "";
+    }
   }
 
   private playCurrent() {
@@ -1489,7 +1501,10 @@ export class AudioEngine {
         this.pushBuffer = audio;
         return audio;
       })
-      .catch(() => null);
+      .catch(() => {
+        this.pushLoading = null;
+        return null;
+      });
   }
 
   private chargedPush() {
@@ -2170,7 +2185,10 @@ export class AudioEngine {
         this.boltBuffer = audio;
         return audio;
       })
-      .catch(() => null);
+      .catch(() => {
+        this.boltLoading = null;
+        return null;
+      });
   }
 
   private strikeBolt() {
@@ -2335,7 +2353,10 @@ export class AudioEngine {
         this.sonicBuffer = audio;
         return audio;
       })
-      .catch(() => null);
+      .catch(() => {
+        this.sonicLoading = null;
+        return null;
+      });
   }
 
   private sonicBoom(level = 0.35) {

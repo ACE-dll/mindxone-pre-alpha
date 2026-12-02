@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { signOut } from "@/lib/auth/client";
 import { enterAccount } from "@/lib/enter-account";
 import { listSaves, readSave, writeSave, type SaveSlot } from "./saves";
@@ -115,6 +115,7 @@ export function SavesDialog({
   const [picked, setPicked] = useState<SaveSlot | null>(null);
   const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
+  const ticket = useRef(0);
 
   useEffect(() => {
     let live = true;
@@ -131,24 +132,28 @@ export function SavesDialog({
   }, []);
 
   async function commit(slot: number, kind: "save" | "load") {
+    const mine = ++ticket.current;
     setBusy(true);
     setError("");
     try {
       if (kind === "save") {
         await writeSave({ data: { slot, label, payload } });
+        if (mine !== ticket.current) return;
         onClose();
         return;
       }
       const raw = await readSave({ data: slot });
+      if (mine !== ticket.current) return;
       if (!raw) {
         setError("That slot is empty.");
         return;
       }
       onLoaded(raw);
     } catch {
+      if (mine !== ticket.current) return;
       setError(kind === "save" ? "Could not save." : "Could not load.");
     } finally {
-      setBusy(false);
+      if (mine === ticket.current) setBusy(false);
     }
   }
 
@@ -173,7 +178,13 @@ export function SavesDialog({
   }
 
   return (
-    <Vault title={mode === "save" ? "Save game" : "Load game"} onClose={onClose}>
+    <Vault
+      title={mode === "save" ? "Save game" : "Load game"}
+      onClose={() => {
+        ticket.current += 1;
+        onClose();
+      }}
+    >
       <div className="mt-4 grid gap-2">
         {[0, 1, 2].map((index) => {
           const slot = slots?.[index] ?? { slot: index, label: "", updatedAt: null, med: 0 };
@@ -222,28 +233,33 @@ export function SavesDialog({
             {picked.updatedAt ? (
               <p className="mt-1 text-xs text-[#e8c56a]">Meditation · {picked.med.toLocaleString("en-US")} years</p>
             ) : null}
-            <button
-              type="button"
-              disabled={busy}
-              className="mt-4 w-full rounded-full bg-cover bg-center py-2.5 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
-              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-              onClick={pressSave}
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              className="mt-2 w-full rounded-full bg-black/40 py-2.5 text-sm ring-1 ring-white/30 disabled:opacity-40"
-              onClick={pressLoad}
-            >
-              Load
-            </button>
+            {mode === "save" ? (
+              <button
+                type="button"
+                disabled={busy}
+                className="mt-4 w-full rounded-full bg-cover bg-center py-2.5 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={pressSave}
+              >
+                Save
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                className="mt-4 w-full rounded-full bg-black/40 py-2.5 text-sm ring-1 ring-white/30 disabled:opacity-40"
+                onClick={pressLoad}
+              >
+                Load
+              </button>
+            )}
             {error ? <p className="mt-2 text-xs text-[#ffb089]">{error}</p> : null}
             <button
               type="button"
               className="mt-3 text-xs text-white/70"
               onClick={() => {
+                ticket.current += 1;
+                setBusy(false);
                 setPicked(null);
                 setError("");
               }}

@@ -459,6 +459,7 @@ export function SolarXGame() {
   const gaitRef = useRef({ step: -1, fly: false, shock: 0, stance: 0, tier: 0, windAt: 0, struck: 0 });
   const wakeRef = useRef(false);
   const wakePhase = useRef<"" | "out" | "hold" | "sky" | "ui" | "arm" | "hand" | "ring">("");
+  const wakeShown = useRef(-1);
   const wakeAt = useRef(0);
   const [wakeShade, setWakeShade] = useState(0);
   const [uiDrop, setUiDrop] = useState(false);
@@ -1974,6 +1975,8 @@ export function SolarXGame() {
     };
     const down = (e: KeyboardEvent) => {
       if (bindRef.current.down(e)) return;
+      const locked = typing(e) || fieldFocused() || uiLock.current;
+      if (locked && !(e.code === "Escape" && mixOpenRef.current)) return;
       if (e.repeat) {
         keysRef.current.add(e.code);
         return;
@@ -2030,16 +2033,31 @@ export function SolarXGame() {
       if (document.visibilityState === "visible") audioRef.current?.resume();
     };
     document.addEventListener("visibilitychange", onVis);
-    const onViewport = () => healRef.current();
-    window.addEventListener("scroll", onViewport, { passive: true });
-    window.visualViewport?.addEventListener("resize", onViewport);
-    window.visualViewport?.addEventListener("scroll", onViewport);
-    window.addEventListener("focus", onViewport);
-
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     let raf = 0;
     let last = performance.now();
+    let viewW = 0;
+    let viewH = 0;
+    let viewTick = 0;
+    const measureView = () => {
+      const node = canvasRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      viewW = rect.width;
+      viewH = rect.height;
+    };
+    measureView();
+    const viewObserver = typeof ResizeObserver !== "undefined" && canvas ? new ResizeObserver(measureView) : null;
+    if (viewObserver && canvas) viewObserver.observe(canvas);
+    const onViewport = () => {
+      measureView();
+      healRef.current();
+    };
+    window.addEventListener("scroll", onViewport, { passive: true });
+    window.visualViewport?.addEventListener("resize", onViewport);
+    window.visualViewport?.addEventListener("scroll", onViewport);
+    window.addEventListener("focus", onViewport);
 
     const readAxes = () => {
       const keys = qaRef.current ? new Set(qaRef.current) : keysRef.current;
@@ -2131,13 +2149,14 @@ export function SolarXGame() {
       }
       const sim = simRef.current;
       const view = canvasRef.current;
+      viewTick++;
+      if (viewW < 2 || viewH < 2 || viewTick % 30 === 0) measureView();
       if (!sim || !view || !ctx) {
         raf = requestAnimationFrame(frame);
         return;
       }
-      const rect = view.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
+      const w = viewW;
+      const h = viewH;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const bw = Math.max(1, Math.floor(w * dpr));
       const bh = Math.max(1, Math.floor(h * dpr));
@@ -2676,6 +2695,7 @@ export function SolarXGame() {
               }
             }
             setUiDrop(true);
+            wakeShown.current = 0;
             setWakeShade(0);
             chargeDownRef.current = false;
             attackDownRef.current = false;
@@ -2748,7 +2768,10 @@ export function SolarXGame() {
         const elapsed = performance.now() - wakeAt.current;
         if (phase === "out") {
           const u = Math.min(1, elapsed / 2800);
-          setWakeShade(u);
+          if (u >= 1 || Math.abs(u - wakeShown.current) > 0.04) {
+            wakeShown.current = u;
+            setWakeShade(u);
+          }
           if (u >= 1) {
             const fallen = landRef.current;
             fallen.on = false;
@@ -2775,12 +2798,18 @@ export function SolarXGame() {
             setUiIn(false);
             wakePhase.current = "sky";
             wakeAt.current = performance.now();
+            wakeShown.current = 1;
             setWakeShade(1);
           }
         } else if (phase === "sky") {
           const u = Math.min(1, elapsed / 2800);
-          setWakeShade(1 - u);
+          const shade = 1 - u;
+          if (u >= 1 || Math.abs(shade - wakeShown.current) > 0.04) {
+            wakeShown.current = shade;
+            setWakeShade(shade);
+          }
           if (u >= 1) {
+            wakeShown.current = 0;
             setWakeShade(0);
             setUiIn(false);
             setUiDrop(false);
@@ -2968,6 +2997,7 @@ export function SolarXGame() {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      viewObserver?.disconnect();
       window.removeEventListener("pointerdown", kickScore, { capture: true });
       window.removeEventListener("touchstart", kickScore, { capture: true });
       window.removeEventListener("keydown", down, true);

@@ -1252,8 +1252,12 @@ export function propsFor(zone: Zone, kit = 0, door = 0) {
   const key = `${zone}:${kit | 0}:${door | 0}`;
   const hit = propCache.get(key);
   if (hit) return hit;
-  const list = seatSigns(zone, seatArches(zone, scaleProps(zone, buildProps(zone, kit | 0, door | 0)).filter((p) => p.kind !== "lamp"), kit | 0));
-  const all = list.concat(streetLamps(zone, list, kit | 0));
+  const raw = scaleProps(zone, buildProps(zone, kit | 0, door | 0));
+  const bare = raw.filter((p) => p.kind !== "lamp");
+  const list = seatSigns(zone, seatArches(zone, bare, kit | 0));
+  const streets = streetLamps(zone, list, kit | 0);
+  const lamps = streets.length ? streets : raw.filter((p) => p.kind === "lamp");
+  const all = list.concat(lamps);
   propCache.set(key, all);
   return all;
 }
@@ -2147,14 +2151,16 @@ export function residentGod(place: string, first = false): GodDef | null {
   return GODS[(roll >>> 8) % GODS.length] ?? null;
 }
 
-/** Where that god keeps their seat. Same home as a visit. */
+/** Where that god keeps their seat. Same home and the same tile as a visit. */
 export function residentPost(place: string, first = false): { zone: Zone; c: number; r: number } | null {
   const roll = mixHash((place || "world") + ":god");
-  if (!first && roll % 100 >= 15) return null;
   const where = (roll >>> 16) % 10;
-  const zone: Zone = first ? "sanctuary" : where === 0 ? "town" : where <= 4 ? "temple" : "sanctuary";
+  const natural: Zone = where === 0 ? "town" : where <= 4 ? "temple" : "sanctuary";
+  if (!first && roll % 100 >= 15) return null;
+  const zone: Zone = first && roll % 100 >= 15 ? "sanctuary" : natural;
   const lay = zone === "sanctuary" ? { c: 12, r: 9 } : zone === "temple" ? { c: 8, r: 4 } : { c: 6, r: 5 };
-  return { zone, c: lay.c, r: lay.r };
+  const n = scaleOf(zone);
+  return { zone, c: lay.c * n + n / 2 - 0.5, r: lay.r * n + n / 2 - 0.5 };
 }
 
 /** Five percent of dojos are kept by a god. The same world always has the same master. */

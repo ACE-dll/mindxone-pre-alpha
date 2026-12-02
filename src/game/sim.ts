@@ -3031,6 +3031,7 @@ function yieldRival(sim, rival, events) {
 		p.shipsOn = false;
 		p.captureLock = 1.2;
 	}
+	settleInvasion(sim, rival, events);
 	pacifyRival(sim, rival, events);
 }
 function settleInvasion(sim, rival, events) {
@@ -3266,14 +3267,16 @@ function singularityFloor() {
 	for (let i = 0; i < MASS_BANDS.length - 1; i++) total += MASS_BANDS[i];
 	return total;
 }
+const MASS_NAMES = ["Brown Dwarf", "Yellow Star", "Brilliant Star", "Betelgeuse", "Stephenson 2-18"];
+const MASS_FORMS = [
+	{ radius: 24, reach: .82, edge: [142, 34, 12], core: [168, 48, 18], spark: "#a33216" },
+	{ radius: 36, reach: 1.2, edge: [232, 168, 36], core: [255, 236, 148], spark: "#ffd36a" },
+	{ radius: 50, reach: 1.62, edge: [255, 255, 255], core: [255, 255, 255], spark: "#ffffff" },
+	{ radius: 100, reach: 2.2, edge: [118, 20, 6], core: [188, 58, 12], spark: "#d04410" },
+	{ radius: 136, reach: 2.55, edge: [196, 64, 22], core: [150, 36, 12], spark: "#c43a14" }
+];
 export function massReadout(mass) {
-	const names = [
-		"Brown Dwarf",
-		"Yellow Star",
-		"Brilliant Star",
-		"Betelgeuse",
-		"Stephenson 2-18"
-	];
+	const names = MASS_NAMES;
 	const last = MASS_BANDS.length - 1;
 	let left = Math.max(0, mass);
 	for (let i = 0; i < MASS_BANDS.length; i++) {
@@ -3299,44 +3302,7 @@ export function massReadout(mass) {
 }
 export function massForm(mass) {
 	const layer = massReadout(mass).layer;
-	const forms = [
-		{
-			radius: 24,
-			reach: .82,
-			edge: [142, 34, 12],
-			core: [168, 48, 18],
-			spark: "#a33216"
-		},
-		{
-			radius: 36,
-			reach: 1.2,
-			edge: [232, 168, 36],
-			core: [255, 236, 148],
-			spark: "#ffd36a"
-		},
-		{
-			radius: 50,
-			reach: 1.62,
-			edge: [255, 255, 255],
-			core: [255, 255, 255],
-			spark: "#ffffff"
-		},
-		{
-			radius: 100,
-			reach: 2.2,
-			edge: [118, 20, 6],
-			core: [188, 58, 12],
-			spark: "#d04410"
-		},
-		{
-			radius: 136,
-			reach: 2.55,
-			edge: [196, 64, 22],
-			core: [150, 36, 12],
-			spark: "#c43a14"
-		}
-	];
-	return forms[layer] ?? forms[0];
+	return MASS_FORMS[layer] ?? MASS_FORMS[0];
 }
 function applyMassForm(sim) {
 	if (sim.ending) return;
@@ -4051,7 +4017,10 @@ function shatterPlanet(sim, planet, events, reformable = true) {
 	});
 	if (planet.team === 1 && planet.parent > 0) {
 		const host = sim.bodies.find((b) => b.id === planet.parent && !b.dead && b.kind === "rival");
-		if (host && rivalWorlds(sim, host.id) === 0) pacifyRival(sim, host, events);
+		if (host && rivalWorlds(sim, host.id) === 0) {
+			settleInvasion(sim, host, events);
+			pacifyRival(sim, host, events);
+		}
 	}
 }
 export function scrapPlanet(sim, id) {
@@ -8465,7 +8434,11 @@ function attackTarget(sim, ship) {
 			craftD = d;
 			craft = r;
 		} else if (r.kind === "planet" && r.team === 0 && !r.traitor && r.id !== ship.parent && r.life > 0) {
-			if (earthSanctum(r) && sim.bodies.some((p) => p.id === ship.parent && p.kind === "planet")) continue;
+			if (earthSanctum(r)) {
+				const home = bodyById.get(ship.parent);
+				const parentPlanet = home ? home.kind === "planet" : sim.bodies.some((p) => p.id === ship.parent && p.kind === "planet");
+				if (parentPlanet) continue;
+			}
 			const life = Math.floor(r.life);
 			const score = life >= 4 ? d * .12 - 2400 : d - life * 90;
 			if (score < worldD) {
@@ -8482,6 +8455,60 @@ function keepLiving(list, pred) {
 	let w = 0;
 	for (let i = 0; i < list.length; i++) if (pred(list[i], i)) list[w++] = list[i];
 	list.length = w;
+}
+var bodyById = new Map();
+function reindexBodies(sim) {
+	bodyById.clear();
+	const list = sim.bodies;
+	for (let i = 0; i < list.length; i++) bodyById.set(list[i].id, list[i]);
+}
+function pairCollide(sim, events) {
+	const list = sim.bodies;
+	const live = [];
+	let maxR = 48;
+	for (let i = 0; i < list.length; i++) {
+		const a = list[i];
+		if (a.dead || a.kind === "hole" || a.kind === "beam") continue;
+		if (a.radius > maxR) maxR = a.radius;
+		live.push(a);
+	}
+	const n = live.length;
+	if (n < 2) return;
+	const cell = Math.max(96, maxR * 2);
+	const buckets = new Map();
+	for (let i = 0; i < n; i++) {
+		const a = live[i];
+		const key = Math.floor(a.x / cell) + ":" + Math.floor(a.y / cell);
+		let bucket = buckets.get(key);
+		if (!bucket) {
+			bucket = [];
+			buckets.set(key, bucket);
+		}
+		bucket.push(a);
+	}
+	for (let i = 0; i < n; i++) {
+		const a = live[i];
+		const ix = Math.floor(a.x / cell);
+		const iy = Math.floor(a.y / cell);
+		for (let oy = -1; oy <= 1; oy++) {
+			for (let ox = -1; ox <= 1; ox++) {
+				const bucket = buckets.get((ix + ox) + ":" + (iy + oy));
+				if (!bucket) continue;
+				for (let k = 0; k < bucket.length; k++) {
+					const b = bucket[k];
+					if (b.id <= a.id) continue;
+					if (a.kind === "ship" && b.kind === "ship" && a.team === b.team) continue;
+					if (a.kind === "ship" && b.kind === "asteroid") continue;
+					if (b.kind === "ship" && a.kind === "asteroid") continue;
+					const reach = a.radius + b.radius;
+					const dx = a.x - b.x;
+					const dy = a.y - b.y;
+					if (dx * dx + dy * dy >= reach * reach) continue;
+					handleCollision(sim, a, b, events);
+				}
+			}
+		}
+	}
 }
 export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	const events = [];
@@ -8516,6 +8543,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		keepLiving(sim.rings, (r) => r.life > 0);
 		return events;
 	}
+	reindexBodies(sim);
 	const star = starOf(sim);
 	const mag = hypot(input.ax, input.ay);
 	let scale = 1;
@@ -8555,8 +8583,8 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 				if (!orbiting) continue;
 			}
 			if (b.kind === "ship") {
-				const home = sim.bodies.find((p) => p.id === b.parent && p.kind === "planet");
-				if (home && home.parent === -4) continue;
+				const home = bodyById.get(b.parent);
+				if (home && home.kind === "planet" && home.parent === -4) continue;
 			}
 			const escort = b.kind === "ship";
 			const glued = b.locked && (b.kind === "planet" || b.kind === "asteroid" || b.kind === "sun" || b.kind === "siege");
@@ -8584,11 +8612,18 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	if (input.flareEdge) castFlare(sim, events);
 	updateBound(sim, events);
 	const planets = [];
-	for (const b of sim.bodies) if (!b.dead && b.kind === "planet") planets.push(b);
+	const rivals = [];
+	const hauled = new Set();
+	for (const b of sim.bodies) {
+		if (b.dead) continue;
+		if (b.kind === "planet") planets.push(b);
+		else if (b.kind === "rival") rivals.push(b);
+		if (b.look === 8) hauled.add(b.ttl);
+	}
 	for (const b of sim.bodies) {
 		if (b.dead || b === star || b.sinking) continue;
 		if (b.kind === "ship" || b.kind === "bolt" || b.kind === "beam" || b.kind === "raider" || b.kind === "rival" || b.kind === "hole") continue;
-		if (b.kind === "asteroid" && b.parent < 0 && b.grace <= 0 && !isOreWorld(b) && !sim.bodies.some((s) => !s.dead && s.look === 8 && s.ttl === b.id)) for (const p of planets) {
+		if (b.kind === "asteroid" && b.parent < 0 && b.grace <= 0 && !isOreWorld(b) && !hauled.has(b.id)) for (const p of planets) {
 			if (!p.locked || p.team !== 0) continue;
 			const d = hypot(b.x - p.x, b.y - p.y);
 			const rel = hypot(b.vx - p.vx, b.vy - p.vy);
@@ -8622,10 +8657,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 				if (p.dead || p === b) continue;
 				pullToward(b, p.x, p.y, p.mass * .55, dt, p.radius * 9);
 			}
-			for (const r of sim.bodies) {
-				if (r.dead || r.kind !== "rival") continue;
-				pullToward(b, r.x, r.y, r.mass, dt, 240);
-			}
+			for (let r = 0; r < rivals.length; r++) pullToward(b, rivals[r].x, rivals[r].y, rivals[r].mass, dt, 240);
 		}
 	}
 	star.spin = 0.5 * (1 + massReadout(sim.mass).layer);
@@ -8657,21 +8689,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 	if (star.flash > 0) star.flash -= dt;
 	tendShields(sim, dt);
 	guardRealm(sim, dt);
-	const list = sim.bodies;
-	for (let i = 0; i < list.length; i++) {
-		const a = list[i];
-		if (a.dead) continue;
-		for (let j = i + 1; j < list.length; j++) {
-			const b = list[j];
-			if (b.dead) continue;
-			if (a.kind === "hole" || b.kind === "hole") continue;
-			if (a.kind === "beam" || b.kind === "beam") continue;
-			if (a.kind === "ship" && b.kind === "ship" && a.team === b.team) continue;
-			if (a.kind === "ship" && b.kind === "asteroid") continue;
-			if (b.kind === "ship" && a.kind === "asteroid") continue;
-			handleCollision(sim, a, b, events);
-		}
-	}
+	pairCollide(sim, events);
 	tendCluster(sim, dt);
 	refreshSky(sim);
 	lockOrbits(sim, dt);
@@ -8685,23 +8703,31 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		if (b.dead || b.kind !== "rival") continue;
 		yieldRival(sim, b, events);
 	}
+	const fleetOf = new Map();
+	for (let i = 0; i < sim.bodies.length; i++) {
+		const s = sim.bodies[i];
+		if (s.dead || s.kind !== "ship") continue;
+		let row = fleetOf.get(s.parent);
+		if (!row) {
+			row = { escorts: 0, scouts: 0 };
+			fleetOf.set(s.parent, row);
+		}
+		if (s.look === 8) row.scouts++;
+		else row.escorts++;
+	}
 	for (const b of sim.bodies) {
 		if (b.dead || b.kind !== "planet" || b.team !== 1 || b.shipsOn === false) continue;
-		let escorts = 0;
-		let scouts = 0;
-		for (const s of sim.bodies) {
-			if (s.dead || s.kind !== "ship" || s.parent !== b.id) continue;
-			if (s.look === 8) scouts++;
-			else escorts++;
-		}
+		const row = fleetOf.get(b.id);
+		const escorts = row ? row.escorts : 0;
+		const scouts = row ? row.scouts : 0;
 		const want = escortWant(b.life);
 		if (escorts < want && b.cool <= 0) {
 			spawnShip(sim, b, escorts * 2.1);
 			b.cool = 4;
 		}
 		if (scouts < 2) {
-			const host = sim.bodies.find((r) => r.id === b.parent && !r.dead && r.kind === "rival");
-			ensureScouts(sim, b, 2, Boolean(host && host.look === 9));
+			const host = bodyById.get(b.parent);
+			ensureScouts(sim, b, 2, Boolean(host && !host.dead && host.kind === "rival" && host.look === 9));
 		}
 	}
 	for (const b of sim.bodies) {
@@ -8711,13 +8737,14 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		b.vx = 0;
 		b.vy = 0;
 	}
+	reindexBodies(sim);
 	for (const b of sim.bodies) {
 		if (b.dead || b.kind !== "ship") continue;
 		if (b.cool > 0) b.cool -= dt;
 		if (b.flash > 0) b.flash -= dt;
 		if (sim.ascended && b.team === 0 && !b.traitor && b.mass < 2) {
-			const grown = sim.bodies.find((p) => p.id === b.parent && !p.dead && p.kind === "planet" && p.life >= 5);
-			if (grown) {
+			const grown = bodyById.get(b.parent);
+			if (grown && !grown.dead && grown.kind === "planet" && grown.life >= 5) {
 				b.radius *= 2;
 				b.mass = 2;
 				b.mark = 5;
@@ -8779,7 +8806,8 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 			}
 			continue;
 		}
-		const parent = sim.bodies.find((p) => p.id === b.parent && (p.kind === "planet" || p.kind === "rival") && !p.dead);
+		let parent = bodyById.get(b.parent);
+		if (!parent || parent.dead || (parent.kind !== "planet" && parent.kind !== "rival")) parent = null;
 		if (parent && parent.kind === "planet" && parent.parent === -4) {
 			escortExile(b, parent, dt);
 			continue;
