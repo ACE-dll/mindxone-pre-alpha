@@ -220,8 +220,7 @@ var walkDownA = null;
 var walkDownB = null;
 var walkUpA = null;
 var walkUpB = null;
-var walkSideA = null;
-var walkSideB = null;
+var walkSide = [];
 var powerDown = null;
 var powerUp = null;
 var powerSide = null;
@@ -497,10 +496,12 @@ export function armLandArt() {
 		walkUpA.src = "/land/one/walk-up-a.png?v=walk3";
 		walkUpB = new Image();
 		walkUpB.src = "/land/one/walk-up-b.png?v=walk3";
-		walkSideA = new Image();
-		walkSideA.src = "/land/one/walk-side-a.png?v=walk5";
-		walkSideB = new Image();
-		walkSideB.src = "/land/one/walk-side-b.png?v=walk5";
+		walkSide = [];
+		for (let i = 0; i < 9; i++) {
+			const img = new Image();
+			img.src = `/land/one/walk-side-${String(i).padStart(2, "0")}.png?v=walk6`;
+			walkSide.push(img);
+		}
 		powerDown = new Image();
 		powerDown.src = "/land/one/power-down.png?v=pow2";
 		powerUp = new Image();
@@ -8993,12 +8994,18 @@ function pickOnePose(state) {
 		mul: 1,
 		beam: false
 	};
-	if ((state.face === 1 || state.face === 2) && ready(walkSideA) && ready(walkSideB)) return {
-		img: pace ? walkSideB : walkSideA,
-		flip: state.face === 1,
-		mul: 1,
-		beam: false
-	};
+	if ((state.face === 1 || state.face === 2) && walkSide.length && ready(walkSide[0])) {
+		const n = walkSide.length;
+		const moving = (state.walkAnim || 0) > 0.02;
+		const idx = moving ? Math.floor(state.walkAnim / 0.085) % n : 0;
+		const img = ready(walkSide[idx]) ? walkSide[idx] : walkSide[0];
+		return {
+			img,
+			flip: state.face === 1,
+			mul: 1,
+			beam: false
+		};
+	}
 	if (state.face === 0) return {
 		img: walk[frame] ?? drop,
 		flip: false,
