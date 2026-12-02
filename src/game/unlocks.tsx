@@ -98,7 +98,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   feet: {
     title: "On the ground",
-    body: "The stick walks. Hold a direction and you fly. After a few seconds you break the sound barrier. Let go and you stop.\nLeave, at the top, asks before you return to the sky. It is the L key.",
+    body: "The stick walks. Hold a direction and you fly. Hold Energy while moving to break the sound barrier. That speed spends a little Energy. Let go and you stop.\nLeave, at the top, asks before you return to the sky. It is the L key.",
     target: "move",
   },
   bars: {
@@ -113,7 +113,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   move: {
     title: "Move",
-    body: "The stick walks. Hold a direction and you fly. After a few seconds you break the sound barrier. Let go and you stop.",
+    body: "The stick walks. Hold a direction and you fly. Hold Energy while moving to break the sound barrier. That speed spends a little Energy. Let go and you stop.",
     target: "move",
   },
   leave: {
