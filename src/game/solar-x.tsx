@@ -6,7 +6,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
@@ -349,7 +349,11 @@ function EnergyGlyph({ id, className = "" }: { id: string; className?: string })
   }
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <path fill={gold} d="M24 30V16a4 4 0 0 1 8 0v14M32 28V12a4 4 0 0 1 8 0v18M40 30V16a4 4 0 0 1 8 0v18c0 10-6 20-16 22-8-2-14-10-14-20V22a4 4 0 0 1 8 0v8" />
+      <g fill="none" stroke={gold} strokeWidth="3.4" strokeLinecap="round">
+        <path d="M8 20h26c7 0 10-3.6 10-7.2S36.2 6 31 6s-7.2 2.6-6.2 6.4" />
+        <path d="M6 32h38c8 0 12-4.2 12-8.4" />
+        <path d="M10 44h22c7 0 10 3.6 10 7.2S36.6 58 31.4 58s-7.2-2.6-6.2-6.4" />
+      </g>
     </svg>
   );
 }
@@ -604,6 +608,7 @@ export function SolarXGame() {
   const groundHintArmed = useRef(false);
   const zoneHintRef = useRef("");
   const placeHintRef = useRef<(zone: string) => void>(() => {});
+  const towerHintRef = useRef<() => void>(() => {});
   const unlockWatchRef = useRef<(events: SimEvent[] | null, snap: Hud | null) => void>(() => {});
   const [cue, setCue] = useState<UnlockId | null>(null);
   const [cueWaiting, setCueWaiting] = useState(0);
@@ -1234,6 +1239,12 @@ export function SolarXGame() {
     if (id) offerFront([id]);
   };
 
+  towerHintRef.current = () => {
+    const land = landRef.current;
+    if (!land.on || land.intro || !groundSettled()) return;
+    if (nearLivingSpire(land)) offerUnlock("tower");
+  };
+
   unlockWatchRef.current = (events, snap) => {
     if (!simRef.current || simRef.current.preview) return;
     const hold = riteRef.current;
@@ -1293,7 +1304,7 @@ export function SolarXGame() {
     }
   }, [cue]);
 
-  function landBody(body: { id: number; name: string; life: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; prominence?: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -1310,7 +1321,8 @@ export function SolarXGame() {
     const form = massForm(sim.mass);
     landRef.current.starEdge = form.edge;
     landRef.current.starCore = form.core;
-    landRef.current.prominence = sim.prominence || 0;
+    landRef.current.prominence = Math.max(-1, Math.min(1, Number(body.prominence) || 0));
+    sim.prominence = landRef.current.prominence;
     adoptClimate(landRef.current, body.weather, body.folkEra);
     applyScars(body.name || "", body.ruins);
     applyLoot(body.name || "", body.loot);
@@ -1587,7 +1599,7 @@ export function SolarXGame() {
       } else if (e.type === "ending") {
         audio?.play(e.how === "burn" ? "burn" : "hole");
         const text = e.how === "void"
-          ? "The dark swallowed the star."
+          ? "The dark swallowed the star. The One looks for another."
           : e.how === "hole"
           ? "The star collapsed. Too much mass."
           : "The star burned out. The One looks for another.";
@@ -2268,12 +2280,13 @@ export function SolarXGame() {
           if (satYears > sim.years) sim.years = satYears;
           if ((landPre.arts || []).indexOf("ice") >= 0 && (landPre.sanctMed || 0) < ICE_YEARS) rememberArts(landPre);
           landPre.year = sim.years;
-          if (landPre.promDelta) {
-            shiftProminence(sim, landPre.promDelta);
-            landPre.promDelta = 0;
-            landPre.prominence = sim.prominence || 0;
-          } else if (landPre.prominence == null) landPre.prominence = sim.prominence || 0;
           const world = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === landPre.place);
+          if (landPre.promDelta) {
+            if (world) shiftProminence(sim, landPre.promDelta, world);
+            landPre.promDelta = 0;
+          }
+          if (world) landPre.prominence = Math.max(-1, Math.min(1, Number(world.prominence) || 0));
+          if (landPre.on) sim.prominence = landPre.prominence || 0;
           if (world) {
             rememberDojo(world.name, world.dojo);
             if (world.accursed && world.life >= 4) {
@@ -2305,7 +2318,9 @@ export function SolarXGame() {
             asking || landRef.current.downed || veiled ? false : firing,
           );
           const landNow = landRef.current;
+          if (landNow.on) sim.prominence = landNow.prominence || 0;
           if (landNow.on) placeHintRef.current(landNow.zone || "");
+          if (landNow.on) towerHintRef.current();
           const audioNow = audioRef.current;
           if (audioNow) {
             const onLand = modeNow === "play" && landNow.on;
@@ -2589,8 +2604,12 @@ export function SolarXGame() {
             const kind = landNow.warEnd;
             landNow.warEnd = "";
             endPlanetWar(sim, landNow.place, kind === "hero");
-            shiftProminence(sim, 0.5);
-            landNow.prominence = sim.prominence || 0;
+            const world = sim.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === landNow.place);
+            if (world) {
+              shiftProminence(sim, 0.5, world);
+              landNow.prominence = world.prominence || 0;
+              sim.prominence = landNow.prominence;
+            }
             if (kind === "hero") showHint("The Marshal has fallen. This world names you a hero.");
             else showHint("The invaders break. This world is too wounded to call you a hero.");
             landNow.savedT = 0.001;
@@ -3718,8 +3737,8 @@ export function SolarXGame() {
       {born && mode !== "menu" && hud.ending !== "hole" && !hud.gammaOn && (
         <div ref={boardRef} className={"safe-pad pointer-events-none absolute inset-0 z-20 flex flex-col transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0 [&_*]:pointer-events-none")}>
           <header className="pointer-events-auto relative flex items-center justify-between gap-3">
-            <div className={"pointer-events-none absolute inset-x-0 z-30 flex justify-center " + (landed ? "top-[4.15rem]" : "top-[2.15rem]")}>
-              <ProminenceBar value={hud.prominence || 0} />
+            <div className="pointer-events-none absolute inset-x-0 z-30 flex justify-center top-[4.15rem]">
+              {landed ? <ProminenceBar value={hud.prominence || 0} /> : null}
             </div>
             {mode === "paused" && !flareAsk && !gammaAsk && !landed ? (
               <div className={"pointer-events-auto absolute inset-x-0 z-40 flex justify-center " + (phoneSide ? "top-[3.2rem]" : "top-[3.45rem]")}>
@@ -5016,7 +5035,11 @@ export function SolarXGame() {
           mode="bank"
           onDone={(gold) => {
             const live = simRef.current;
-            if (live) landRef.current.prominence = live.prominence || 0;
+            if (live) {
+              const world = live.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === landRef.current.place);
+              landRef.current.prominence = Math.max(-1, Math.min(1, Number(world?.prominence) || 0));
+              live.prominence = landRef.current.prominence;
+            }
             ensureAudio().unlock();
             ensureAudio().play("upgrade");
             showHint(`The teller takes ${compactAmount(gold, 12)} t gold. This world thinks better of you.`);
@@ -5133,8 +5156,9 @@ export function SolarXGame() {
               const spot = next.land;
               if (spot?.on && spot.place) {
                 resumeLand(landRef.current, spot);
-                landRef.current.prominence = next.prominence || 0;
                 const body = next.bodies.find((b) => b.kind === "planet" && !b.dead && b.name === spot.place);
+                landRef.current.prominence = Math.max(-1, Math.min(1, Number(body?.prominence) || 0));
+                next.prominence = landRef.current.prominence;
                 applyScars(spot.place, body?.ruins);
                 if (body?.dojo) restoreDojo(spot.place, body.dojo);
                 landRef.current.year = next.years || 0;
@@ -6507,7 +6531,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
           <GuideBlock title="Energy">
             <p>Melee is the upper round button. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing and reaches farther.</p>
             <p>The round Energy Attack button fires the equipped attack. Hold it and a gold circle fills the button. A tap is an open-hand thrust. Air shoves from that hand. Ki throws a blast, and a longer hold throws a heavier beam. Lightning throws one bolt from the hand. Hold Lightning and he rises for one second, arcs crackling off his body and singeing anyone close. After that second, keep holding the attack button and bolts pour from both hands until you let go or the Energy bar is empty. Lightning spends that bar faster than the other arts, and it does the most damage. Every charged attack spends a little Energy. A tap does not. Fire throws one ball from a single hand. A charged Fire attack is a flamethrower that starts short. It only reaches its full length when Energy is full and that gold circle is full. Ice throws a small fast icicle, point first. A charged Ice attack is a thin pale beam with a long reach. Whoever that beam hits freezes for three seconds inside a block of ice, and the burn goes out. A fire attack melts the ice. Hold Ice and he braces. Some gods fight with ice. People it hits burn for three seconds if the art is Fire. Buildings burn for ten. Gods do not burn.</p>
-            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Air is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Lightning unlocks after 27,000 years, and only on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a hand for Air, a spark for Ki, a flame for Fire, a snowflake for Ice, a bolt for Lightning. The seat is in the center of the sanctuary.</p>
+            <p>The center Energy button is the charge and the wheel. A short tap opens the wheel and time stops, the way a weapon wheel does. Seven slots wait there. Empty slots stay blank until the art is earned. Air is always there. Fire is given the first time he meditates. Ice unlocks after 10,800 years of meditation. Ki unlocks after 16,200 years, and only by meditating on a world of three stars or higher. Lightning unlocks after 27,000 years, and only on a world of three stars or higher. Each sanctuary can grant only one of those powers, and one sitting can unlock only one, even if the years would cover more. The next power needs a sanctuary on another world. A gold mark sits behind each name, and the same mark sits inside the Energy button: a wind mark for Air, a spark for Ki, a flame for Fire, a snowflake for Ice, a bolt for Lightning. The seat is in the center of the sanctuary.</p>
             <p>Hold the center button while he is standing to power up. Stones rise around him in the colors of the ground under his feet, and a faint white aura burns around him. The green bar under consciousness is split into three. From empty it fills in about seven seconds, and the longer the hold, the faster it climbs. Holding that same button while flying spends the bar instead.</p>
             <p>Below one third, attacks are ordinary. At two thirds they hit twice as hard and reach twice as far. Full, they hit five times as hard and reach three times as far. Release at full and a ring leaves his body, the ground shakes, and the shock follows the equipped art. Air throws everything outward.</p>
             <p>You can still be hit while charging. Walking breaks the pose, but the bar keeps filling until he is flying. Flight spends it.</p>
@@ -7993,22 +8017,26 @@ function ManaMint({
 }
 
 function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) => void }) {
-  const node = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const streak = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const sparks = useRef<(HTMLSpanElement | null)[]>([]);
   const done = useRef(onArrive);
   done.current = onArrive;
   const manna = mote.kind === "manna";
-  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#6ec8ff" : manna ? "#ffffff" : "#3dff9a";
-  const hot = mote.kind === "gold" ? "#fff6d0" : mote.kind === "gem" ? "#e7f6ff" : manna ? "#ffffff" : "#e9fff3";
-  const width = 28;
+  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#7ec8ff" : manna ? "#ffffff" : "#5dffb0";
+  const hot = mote.kind === "gold" ? "#fff6c8" : mote.kind === "gem" ? "#f4fbff" : manna ? "#ffffff" : "#eafff4";
+  const SPARKS = 8;
   useEffect(() => {
     const dx = mote.tx - mote.x;
     const dy = mote.ty - mote.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const bow = (mote.id % 2 === 0 ? 1 : -1) * Math.min(120, dist * 0.42);
+    const bow = (mote.id % 2 === 0 ? 1 : -1) * Math.min(140, dist * 0.46);
     const cx = (mote.x + mote.tx) / 2 + (-dy / dist) * bow;
     const cy = (mote.y + mote.ty) / 2 + (dx / dist) * bow;
-    const travel = 1020;
+    const travel = 980;
     const start = performance.now();
+    const trail: { x: number; y: number }[] = [];
     let raf = 0;
     let timer = 0;
     const step = (now: number) => {
@@ -8018,15 +8046,45 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
       const y = u * u * mote.y + 2 * u * t * cy + t * t * mote.ty;
       const tx = 2 * u * (cx - mote.x) + 2 * t * (mote.tx - cx);
       const ty = 2 * u * (cy - mote.y) + 2 * t * (mote.ty - cy);
-      const el = node.current;
-      if (el) {
-        el.style.left = `${x - width}px`;
-        el.style.top = `${y - 0.5}px`;
-        el.style.transform = `rotate(${Math.atan2(ty, tx)}rad)`;
-        el.style.opacity = t > 0.86 ? String(1 - (t - 0.86) / 0.14) : "0.85";
+      const ang = Math.atan2(ty, tx);
+      const speed = Math.hypot(tx, ty) || 1;
+      const len = Math.max(52, Math.min(124, speed * 0.24));
+      trail.unshift({ x, y });
+      if (trail.length > 14) trail.pop();
+      const fade = t > 0.88 ? 1 - (t - 0.88) / 0.12 : 1;
+      const rootEl = root.current;
+      if (rootEl) {
+        rootEl.style.left = `${x}px`;
+        rootEl.style.top = `${y}px`;
+        rootEl.style.opacity = String(0.96 * fade);
+      }
+      const streakEl = streak.current;
+      if (streakEl) {
+        streakEl.style.width = `${len}px`;
+        streakEl.style.transform = `translate(${-len}px, -1.6px) rotate(${ang}rad)`;
+      }
+      const headEl = head.current;
+      if (headEl) {
+        const pulse = 0.82 + 0.18 * Math.sin(t * 42);
+        headEl.style.transform = `translate(-7px, -7px) scale(${pulse})`;
+      }
+      const nx = -ty / speed;
+      const ny = tx / speed;
+      for (let i = 0; i < SPARKS; i++) {
+        const el = sparks.current[i];
+        const sample = trail[Math.min(trail.length - 1, 1 + i)];
+        if (!el || !sample) continue;
+        const side = (i % 2 === 0 ? 1 : -1) * (2.4 + (i % 3) * 1.6);
+        const wobble = Math.sin(t * 30 + i * 1.7) * 3.1;
+        el.style.left = `${sample.x - x + nx * (side + wobble)}px`;
+        el.style.top = `${sample.y - y + ny * (side + wobble)}px`;
+        const s = i < 2 ? 6 : Math.max(2.2, 4.2 - i * 0.28);
+        el.style.width = `${s}px`;
+        el.style.height = `${s}px`;
+        el.style.opacity = String(Math.max(0, fade * (0.92 - i * 0.08)));
       }
       if (t < 1) raf = requestAnimationFrame(step);
-      else timer = window.setTimeout(() => done.current(mote.id), 30);
+      else timer = window.setTimeout(() => done.current(mote.id), 36);
     };
     raf = requestAnimationFrame(step);
     return () => {
@@ -8035,22 +8093,45 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
     };
   }, [mote.id, mote.x, mote.y, mote.tx, mote.ty]);
   return (
-    <div
-      ref={node}
-      className="pointer-events-none absolute z-30"
-      style={{
-        width,
-        height: manna ? 2 : 1,
-        borderRadius: 999,
-        background: manna
-          ? "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 42%, #ffffff 78%, #ffffff 100%)"
-          : `linear-gradient(90deg, transparent 0%, ${color} 78%, ${hot} 100%)`,
-        boxShadow: manna ? "0 0 6px #fff, 0 0 14px #ffffff, 0 0 22px rgba(255,255,255,0.9)" : `0 0 3px ${color}`,
-        transformOrigin: "100% 50%",
-        left: mote.x - width,
-        top: mote.y - 0.5,
-      }}
-    />
+    <div ref={root} className="pointer-events-none absolute z-30" style={{ left: mote.x, top: mote.y, width: 0, height: 0 }}>
+      <div
+        ref={streak}
+        style={{
+          position: "absolute",
+          height: manna ? 4 : 3,
+          borderRadius: 999,
+          transformOrigin: "100% 50%",
+          background: `linear-gradient(90deg, transparent 0%, ${color}33 18%, ${color} 58%, ${hot} 86%, #ffffff 100%)`,
+          boxShadow: `0 0 10px ${color}, 0 0 18px ${hot}, 0 0 32px ${color}`,
+        }}
+      />
+      {Array.from({ length: SPARKS }, (_, i) => (
+        <span
+          key={i}
+          ref={(el) => {
+            sparks.current[i] = el;
+          }}
+          style={{
+            position: "absolute",
+            borderRadius: 999,
+            background: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? hot : color,
+            boxShadow: `0 0 8px ${hot}, 0 0 14px ${color}`,
+            transform: "translate(-50%, -50%)",
+          }}
+        />
+      ))}
+      <div
+        ref={head}
+        style={{
+          position: "absolute",
+          width: 14,
+          height: 14,
+          borderRadius: 999,
+          background: `radial-gradient(circle, #ffffff 0%, ${hot} 36%, ${color} 68%, transparent 100%)`,
+          boxShadow: `0 0 12px #fff, 0 0 22px ${hot}, 0 0 36px ${color}`,
+        }}
+      />
+    </div>
   );
 }
 

@@ -1363,6 +1363,151 @@ function signFile(label) {
 	if (word === "seat") return "seat";
 	return "town";
 }
+var signSheets = /* @__PURE__ */ new Map();
+function paintSign(kit, label) {
+	const word = String(label || "Town").trim() || "Town";
+	const n = ((kit % 64) + 64) % 64;
+	const key = `sign6|${n}|${word}`;
+	const hit = signSheets.get(key);
+	if (hit) return hit;
+	if (typeof document === "undefined") return null;
+	const hue = ((peopleById(n).hue % 360) + 360) % 360;
+	const crystal = crystalWorld(n);
+	const style = styleOf(n);
+	const cnv = document.createElement("canvas");
+	cnv.width = 220;
+	cnv.height = 300;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const hsl = (h, s, l, a) => a == null ? `hsl(${h} ${s}% ${l}%)` : `hsla(${h} ${s}% ${l}% / ${a})`;
+	const hot = style === 2 || style === 4 || hue < 40;
+	const cool = style === 1 || style === 8 || (hue > 160 && hue < 250);
+	const wood = !crystal && style < 10;
+	const board = crystal ? hsl(hue, 55, 42) : wood ? (style === 1 ? "#1c2433" : "#f4e6cc") : hsl(hue, 42, style >= 10 ? 18 : 30);
+	const edge = crystal ? hsl(hue, 72, 78) : wood ? (style === 1 ? "#e8c56a" : hsl(hue, 46, 28)) : hsl(hue, 64, 62);
+	const ink = crystal || style === 1 || style >= 10 ? "#f7f3ea" : "#2a2118";
+	const post = crystal ? hsl(hue, 28, 58) : wood ? (hot ? "#8a5a32" : "#6b4428") : hsl(hue, 24, 26);
+	const postHi = crystal ? hsl(hue, 42, 82) : wood ? "#d7b48a" : hsl(hue, 32, 48);
+	g.clearRect(0, 0, 220, 300);
+	g.fillStyle = "rgba(0,0,0,0.28)";
+	g.beginPath();
+	g.ellipse(112, 286, 30, 7, 0, 0, Math.PI * 2);
+	g.fill();
+	const postGrad = g.createLinearGradient(96, 0, 126, 0);
+	postGrad.addColorStop(0, post);
+	postGrad.addColorStop(0.42, postHi);
+	postGrad.addColorStop(1, post);
+	g.fillStyle = postGrad;
+	g.beginPath();
+	g.moveTo(102, 168);
+	g.lineTo(118, 168);
+	g.lineTo(122, 278);
+	g.lineTo(98, 278);
+	g.closePath();
+	g.fill();
+	g.fillStyle = "rgba(0,0,0,0.16)";
+	g.fillRect(100, 190, 20, 3);
+	g.fillRect(100, 220, 20, 3);
+	g.save();
+	g.translate(110, 104);
+	g.beginPath();
+	g.roundRect(-84, -72, 172, 150, 8);
+	g.fillStyle = "rgba(0,0,0,0.32)";
+	g.fill();
+	g.translate(-2, -3);
+	g.beginPath();
+	g.roundRect(-84, -72, 172, 150, 8);
+	const face = g.createLinearGradient(-84, -72, 80, 70);
+	face.addColorStop(0, crystal ? hsl(hue, 48, 72) : wood && style !== 1 ? "#fff6e4" : board);
+	face.addColorStop(0.48, board);
+	face.addColorStop(1, crystal ? hsl(hue, 62, 28) : wood && style !== 1 ? "#e4cfae" : hsl(hue, 34, style >= 10 ? 11 : 22));
+	g.fillStyle = face;
+	g.fill();
+	g.lineWidth = 8;
+	g.strokeStyle = edge;
+	g.stroke();
+	g.lineWidth = 2;
+	g.strokeStyle = crystal ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.35)";
+	g.beginPath();
+	g.roundRect(-70, -58, 140, 122, 4);
+	g.stroke();
+	g.save();
+	g.translate(0, -36);
+	g.strokeStyle = edge;
+	g.fillStyle = edge;
+	g.lineWidth = 2.5;
+	g.lineCap = "round";
+	if (crystal) {
+		g.beginPath();
+		g.moveTo(0, -15);
+		g.lineTo(11, 0);
+		g.lineTo(0, 15);
+		g.lineTo(-11, 0);
+		g.closePath();
+		g.fill();
+		g.strokeStyle = "rgba(255,255,255,0.85)";
+		g.stroke();
+	} else if (hot) {
+		g.beginPath();
+		g.arc(0, 0, 7, 0, Math.PI * 2);
+		g.fill();
+		for (let i = 0; i < 8; i++) {
+			const a = i / 8 * Math.PI * 2;
+			g.beginPath();
+			g.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+			g.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+			g.stroke();
+		}
+	} else if (cool) {
+		g.beginPath();
+		g.arc(0, 1, 7, 0, Math.PI * 2);
+		g.stroke();
+		g.beginPath();
+		g.ellipse(0, 1, 16, 5.5, 0.45, 0, Math.PI * 2);
+		g.stroke();
+	} else if (style === 0) {
+		g.beginPath();
+		g.moveTo(0, -14);
+		g.bezierCurveTo(16, -6, 10, 10, 0, 16);
+		g.bezierCurveTo(-10, 10, -16, -6, 0, -14);
+		g.fill();
+		g.beginPath();
+		g.moveTo(0, 16);
+		g.lineTo(0, 2);
+		g.stroke();
+	} else {
+		g.beginPath();
+		g.moveTo(0, -14);
+		g.lineTo(4, -4);
+		g.lineTo(14, 0);
+		g.lineTo(4, 4);
+		g.lineTo(0, 14);
+		g.lineTo(-4, 4);
+		g.lineTo(-14, 0);
+		g.lineTo(-4, -4);
+		g.closePath();
+		g.fill();
+	}
+	g.restore();
+	const size = word.length > 9 ? 26 : word.length > 7 ? 32 : 40;
+	g.font = `600 ${size}px Georgia, Palatino, serif`;
+	g.textAlign = "center";
+	g.textBaseline = "middle";
+	g.lineWidth = 4;
+	g.strokeStyle = wood && style !== 1 ? "rgba(255,248,236,0.65)" : "rgba(0,0,0,0.45)";
+	g.strokeText(word, 0, 16);
+	g.fillStyle = ink;
+	g.fillText(word, 0, 16);
+	g.strokeStyle = edge;
+	g.lineWidth = 1.6;
+	g.beginPath();
+	g.moveTo(-34, 40);
+	g.lineTo(34, 40);
+	g.stroke();
+	g.restore();
+	signSheets.set(key, cnv);
+	return cnv;
+}
 function homePiece(kit, name) {
 	if (kit > 8) kit = 0;
 	const img = pic(`/land/props/furn/${kit}/${name}.png?v=home2`);
@@ -1398,18 +1543,7 @@ function craftOf(kit, kind) {
 function propArt(kit, p) {
 	if (p.kind === "titan") return pic(`/land/titans/${(p.variant | 0) % 4}.png?v=titan2`);
 	if (p.kind === "rocket" && p.ship) return pic(`/land/ships/${p.ship}.png?v=ship2`);
-	if (p.kind === "sign") {
-		const name = signFile(p.label);
-		const own = ((kit % 64) + 64) % 64;
-		const src = archKit(own);
-		const paths = [];
-		if (own <= 8) paths.push(`/land/signs/${own}/${name}.png`);
-		if (!paths.length || paths[paths.length - 1] !== `/land/signs/${src}/${name}.png`) paths.push(`/land/signs/${src}/${name}.png`);
-		if (src !== 0) paths.push(`/land/signs/0/${name}.png`);
-		const img = firstPic(paths);
-		if (ready(img) && own > 8) return tintWorld(img, own);
-		return img;
-	}
+	if (p.kind === "sign") return paintSign(kit, p.label);
 	if (typeof p.kind === "string" && p.kind.indexOf("crop-") === 0) {
 		const which = p.kind.slice(5);
 		const style = styleOf(kit);
@@ -4714,9 +4848,22 @@ function mendAtSpire(land, dt) {
 		const dx = p.c + p.cw / 2 - pc;
 		const dy = p.r + p.ch / 2 - pr;
 		if (Math.hypot(dx, dy) > HEAL_REACH) continue;
-		land.hp = Math.min(1, land.hp + dt * 0.034);
+		land.hp = Math.min(1, land.hp + dt * 0.0442);
 		return;
 	}
+}
+export function nearLivingSpire(land) {
+	if (!land || !land.on || !land.zone) return false;
+	const { cols, rows } = metrics(land.zone);
+	const pc = land.x * cols;
+	const pr = land.y * rows;
+	for (const p of props) {
+		if (p.kind !== "spire" || !(p.hpNow > 0)) continue;
+		const dx = p.c + p.cw / 2 - pc;
+		const dy = p.r + p.ch / 2 - pr;
+		if (Math.hypot(dx, dy) <= HEAL_REACH) return true;
+	}
+	return false;
 }
 function faceFolk(folk, land, cols, rows) {
 	const dx = land.x - folk.x;
@@ -11199,7 +11346,7 @@ function propSize(p, img) {
 		if (p.id === "seat-arch") span /= Math.max(0.2, archOpenFrac(img));
 		return { dw: span, dh: span / Math.max(.08, aspect) };
 	}
-	if (p.kind === "sign") return fitBox(aspect, TILE * .72, TILE * .95);
+	if (p.kind === "sign") return fitBox(aspect, TILE * 0.92, TILE * 1.28);
 	if (p.kind === "lamp") return fitBox(aspect, TILE * .75, TILE * 1.75);
 	if (p.kind === "bed" || p.kind === "couch" || p.kind === "table" || p.kind === "dresser" || p.kind === "shelf" || p.kind === "hearth" || p.kind === "console" || p.kind === "screen" || p.kind === "desk") {
 		const cap = p.kind === "screen" ? 2.1 : p.kind === "hearth" || p.kind === "shelf" || p.kind === "dresser" ? 2.4 : p.kind === "console" || p.kind === "desk" ? 1.85 : 1.7;
@@ -11663,11 +11810,15 @@ function weatherCoat(land) {
 	const weather = skyWeather(land);
 	if (weather !== "snow" && weather !== "leaves") return null;
 	const kit = land.kit | 0;
-	const key = `${land.place}|${kit}|${land.zone}|${weather}|v4`;
+	const ver = weather === "snow" ? "v5" : "v4";
+	const key = `${land.place}|${kit}|${land.zone}|${weather}|${ver}`;
 	const hit = weatherCache.get(key);
 	if (hit) return hit;
-	const field = pic(weather === "snow" ? "/land/weather/snow.jpg" : "/land/weather/leaves.png");
-	if (!ready(field) || typeof document === "undefined") return null;
+	if (typeof document === "undefined") return null;
+	if (weather !== "snow") {
+		const field = pic("/land/weather/leaves.png");
+		if (!ready(field)) return null;
+	}
 	const { cols, rows } = metrics(land.zone);
 	const w = cols * TILE;
 	const h = rows * TILE;
@@ -11681,23 +11832,52 @@ function weatherCoat(land) {
 	g.imageSmoothingEnabled = true;
 	g.imageSmoothingQuality = "high";
 	if (weather === "snow") {
-		g.drawImage(field, 0, 0, w, h);
-		const ice = document.createElement("canvas");
-		ice.width = w;
-		ice.height = h;
-		const ig = ice.getContext("2d");
-		if (ig) {
-			ig.fillStyle = "#e7f4ff";
-			for (let r = 0; r < rows; r++) {
-				for (let c = 0; c < cols; c++) {
-					if (groundAt(land.zone, c, r, kit) !== "w") continue;
-					ig.fillRect(c * TILE, r * TILE, TILE, TILE);
+		let seed = 2166136261;
+		const salt = `${land.place}|${land.zone}|snow5`;
+		for (let i = 0; i < salt.length; i++) seed = Math.imul(seed ^ salt.charCodeAt(i), 16777619);
+		const unit = (c, r, k) => {
+			let n = Math.imul((seed ^ (c * 374761393 + r * 668265263 + k * 1442695041)) >>> 0, 1664525);
+			n = (n + 1013904223) >>> 0;
+			return n / 4294967296;
+		};
+		const drift = (x, y, rx, ry, alpha) => {
+			const reach = Math.max(rx, ry);
+			const grad = g.createRadialGradient(x, y, reach * 0.08, x, y, reach);
+			grad.addColorStop(0, `rgba(255,253,250,${alpha})`);
+			grad.addColorStop(0.42, `rgba(228,238,248,${alpha * 0.7})`);
+			grad.addColorStop(0.74, `rgba(196,214,230,${alpha * 0.22})`);
+			grad.addColorStop(1, "rgba(196,214,230,0)");
+			g.fillStyle = grad;
+			g.beginPath();
+			g.ellipse(x, y, rx, ry, unit((x / TILE) | 0, (y / TILE) | 0, 9) * 0.8 - 0.4, 0, Math.PI * 2);
+			g.fill();
+		};
+		for (let r = 0; r < rows; r++) {
+			for (let c = 0; c < cols; c++) {
+				const ch = groundAt(land.zone, c, r, kit);
+				if (ch === "#" || ch === "X") continue;
+				const n = unit(c, r, 1);
+				const n2 = unit(c, r, 2);
+				const n3 = unit(c, r, 3);
+				if (ch === "w") {
+					g.fillStyle = n > 0.55 ? "rgba(214,232,246,0.58)" : "rgba(176,208,228,0.46)";
+					g.fillRect(c * TILE, r * TILE, TILE, TILE);
+					if (n2 > 0.4) drift((c + 0.25 + n3 * 0.5) * TILE, (r + 0.3 + n * 0.4) * TILE, TILE * (0.32 + n2 * 0.22), TILE * 0.14, 0.5);
+					continue;
+				}
+				const road = ch === "p" || ch === "S" || ch === "T";
+				if (n <= (road ? 0.78 : 0.4)) continue;
+				const rx = TILE * (road ? 0.18 + n2 * 0.16 : 0.36 + n2 * 0.62);
+				const ry = TILE * (road ? 0.1 + n3 * 0.08 : 0.2 + n3 * 0.34);
+				const ox = road ? (n2 > 0.5 ? 0.84 : 0.16) : 0.16 + n2 * 0.68;
+				const oy = road ? (n3 > 0.5 ? 0.8 : 0.2) : 0.16 + n3 * 0.68;
+				drift((c + ox) * TILE, (r + oy) * TILE, rx, ry, road ? 0.5 : 0.72 + n * 0.2);
+				if (!road && n > 0.86) drift((c + 1 - ox) * TILE, (r + 0.45) * TILE, rx * 1.05, ry * 0.75, 0.36);
+				if (!road && n2 > 0.9) {
+					g.fillStyle = "rgba(255,255,255,0.7)";
+					g.fillRect((c + n3) * TILE, (r + n * 0.8) * TILE, 1.5, 1.5);
 				}
 			}
-			g.save();
-			g.globalAlpha = 0.72;
-			g.drawImage(soften(ice, 18), 0, 0);
-			g.restore();
 		}
 		g.save();
 		g.globalCompositeOperation = "destination-out";
@@ -11753,7 +11933,7 @@ function weatherCoat(land) {
 }
 var thawSheets = /* @__PURE__ */ new Map();
 function thawKey(land) {
-	return `${land.place}|${land.kit | 0}|${land.zone}|snow|v4`;
+	return `${land.place}|${land.kit | 0}|${land.zone}|snow|v5`;
 }
 function snowSheet(land) {
 	const thawed = thawSheets.get(thawKey(land));
@@ -11795,6 +11975,9 @@ function meltSnow(land, x, y, radius) {
 	g.arc(px, py, rad, 0, Math.PI * 2);
 	g.fill();
 	g.restore();
+	sheet.holes = sheet.holes || [];
+	sheet.holes.push({ x: px, y: py, r: rad });
+	if (sheet.holes.length > 120) sheet.holes.shift();
 }
 function meltFire(land) {
 	if (land.rite || skyWeather(land) !== "snow" || (land.art || "") !== "fire") return;
@@ -11814,13 +11997,19 @@ function meltFire(land) {
 		meltSnow(land, land.x, land.y, .8 + t * 7.2);
 	}
 }
-function roofBare(land, p) {
+function snowMelted(land, p) {
 	const sheet = thawSheets.get(thawKey(land));
-	if (!sheet) return false;
+	if (!sheet || !sheet.holes) return false;
 	const { cols, rows } = metrics(land.zone);
-	const px = Math.max(0, Math.min(sheet.cnv.width - 1, ((p.c + p.cw / 2) / cols * sheet.cnv.width) | 0));
-	const py = Math.max(0, Math.min(sheet.cnv.height - 1, ((p.r + p.ch / 2) / rows * sheet.cnv.height) | 0));
-	return sheet.g.getImageData(px, py, 1, 1).data[3] < 36;
+	const px = (p.c + p.cw / 2) / cols * sheet.cnv.width;
+	const py = (p.r + p.ch / 2) / rows * sheet.cnv.height;
+	for (let i = 0; i < sheet.holes.length; i++) {
+		const hole = sheet.holes[i];
+		const dx = px - hole.x;
+		const dy = py - hole.y;
+		if (dx * dx + dy * dy < hole.r * hole.r * 0.5) return true;
+	}
+	return false;
 }
 function wrapUnit(n, m) {
 	if (!(m > 0)) return 0;
@@ -11848,17 +12037,34 @@ function drawWeatherAir(ctx, land, camX, camY, viewW, viewH) {
 			ctx.stroke();
 		}
 	} else if (weather === "snow") {
-		ctx.fillStyle = "#f4f8ff";
-		for (let i = 0; i < 72; i++) {
+		if (!flakeBig) flakeBig = snowBit(28, true);
+		if (!flakeSmall) flakeSmall = snowBit(12, false);
+		ctx.fillStyle = "rgba(210, 224, 240, 0.045)";
+		ctx.fillRect(camX, camY, viewW, viewH);
+		for (let i = 0; i < 32; i++) {
 			const u = (i * 0.61803398875) % 1;
 			const v = (i * 0.754877666) % 1;
-			const drift = Math.sin(t * 0.65 + i) * 14;
-			const x = camX + wrapUnit(u * viewW + t * 11 + drift, viewW);
-			const y = camY + wrapUnit(v * (viewH + 24) + t * 42, viewH + 24) - 12;
-			ctx.globalAlpha = 0.38 + (i % 4) * 0.12;
-			ctx.beginPath();
-			ctx.arc(x, y, 1.2 + (i % 4) * 0.7, 0, Math.PI * 2);
-			ctx.fill();
+			const sway = Math.sin(t * (0.35 + (i % 5) * 0.07) + i) * (12 + (i % 6) * 4);
+			const fall = 16 + (i % 5) * 8;
+			const x = camX + wrapUnit(u * viewW + t * (5 + (i % 4)) + sway, viewW);
+			const y = camY + wrapUnit(v * (viewH + 40) + t * fall, viewH + 40) - 20;
+			const s = 8 + (i % 5) * 3.2;
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(t * (0.25 + (i % 3) * 0.15) + i);
+			ctx.globalAlpha = 0.42 + (i % 4) * 0.1;
+			ctx.drawImage(flakeBig, -s / 2, -s / 2, s, s);
+			ctx.restore();
+		}
+		for (let i = 0; i < 48; i++) {
+			const u = (i * 0.41421356237) % 1;
+			const v = (i * 0.318309886) % 1;
+			const sway = Math.sin(t * 0.8 + i * 0.7) * 8;
+			const x = camX + wrapUnit(u * viewW + t * 9 + sway, viewW);
+			const y = camY + wrapUnit(v * (viewH + 28) + t * (28 + (i % 7) * 6), viewH + 28) - 14;
+			const s = 2.5 + (i % 3);
+			ctx.globalAlpha = 0.28 + (i % 5) * 0.08;
+			ctx.drawImage(flakeSmall, x - s / 2, y - s / 2, s, s);
 		}
 	} else {
 		const maple = pic("/land/weather/maple.png");
@@ -11917,12 +12123,67 @@ function drawWeatherAir(ctx, land, camX, camY, viewW, viewH) {
 	}
 	ctx.restore();
 }
+function snowBit(size, crystal) {
+	const cnv = document.createElement("canvas");
+	cnv.width = size;
+	cnv.height = size;
+	const g = cnv.getContext("2d");
+	if (!g) return cnv;
+	const mid = size / 2;
+	const rad = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
+	rad.addColorStop(0, "rgba(255,255,255,0.95)");
+	rad.addColorStop(0.38, "rgba(232,242,255,0.55)");
+	rad.addColorStop(1, "rgba(232,242,255,0)");
+	g.fillStyle = rad;
+	g.beginPath();
+	g.arc(mid, mid, mid - 0.5, 0, Math.PI * 2);
+	g.fill();
+	if (crystal) {
+		g.strokeStyle = "rgba(255,255,255,0.82)";
+		g.lineWidth = Math.max(0.7, size * 0.055);
+		g.lineCap = "round";
+		g.beginPath();
+		g.moveTo(mid, size * 0.2);
+		g.lineTo(mid, size * 0.8);
+		g.moveTo(size * 0.2, mid);
+		g.lineTo(size * 0.8, mid);
+		g.moveTo(size * 0.3, size * 0.3);
+		g.lineTo(size * 0.7, size * 0.7);
+		g.moveTo(size * 0.7, size * 0.3);
+		g.lineTo(size * 0.3, size * 0.7);
+		g.stroke();
+	}
+	return cnv;
+}
+var flakeBig = null;
+var flakeSmall = null;
 function snowCap(ctx, item) {
 	const img = pic("/land/weather/roof.png");
 	if (!ready(img)) return;
 	const dw = item.dw * 0.82;
 	const dh = Math.min(item.dh * 0.22, dw * (img.naturalHeight / Math.max(1, img.naturalWidth)));
 	ctx.drawImage(img, item.cx - dw / 2, item.foot - item.dh - dh * 0.08, dw, dh);
+}
+function snowCapLite(ctx, item) {
+	const top = item.foot - item.dh;
+	const dw = Math.max(8, Math.min(item.dw * 0.78, TILE * 0.72));
+	const dh = Math.max(4, Math.min(9, item.dh * 0.14));
+	const x = item.cx;
+	const y = top + dh * 0.42;
+	ctx.save();
+	const grad = ctx.createLinearGradient(x, y - dh, x, y + dh);
+	grad.addColorStop(0, "rgba(255,255,255,0.96)");
+	grad.addColorStop(0.5, "rgba(226,236,248,0.88)");
+	grad.addColorStop(1, "rgba(186,206,224,0)");
+	ctx.fillStyle = grad;
+	ctx.beginPath();
+	ctx.ellipse(x, y, dw * 0.5, dh * 0.7, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = "rgba(255,255,255,0.75)";
+	ctx.beginPath();
+	ctx.ellipse(x - dw * 0.08, y - dh * 0.1, dw * 0.22, dh * 0.32, -0.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
 }
 function spireShade(tc, tr) {
 	let best = 0;
@@ -11975,9 +12236,9 @@ function drawHealRings(ctx, placed, land, see) {
 		const y = (item.p.r + item.p.ch / 2) * TILE;
 		if (see && !see(x - rad - 8, y - rad - 8, x + rad + 8, y + rad + 8)) continue;
 		const pulse = 0.72 + 0.28 * Math.sin(clock * 1.4 + item.p.c * 0.4);
-		ctx.shadowColor = `rgba(255, 210, 110, ${0.7 * pulse})`;
-		ctx.shadowBlur = 7;
-		ctx.strokeStyle = `rgba(232, 196, 106, ${0.34 + 0.28 * pulse})`;
+		ctx.shadowColor = `rgba(255, 210, 110, ${0.42 * pulse})`;
+		ctx.shadowBlur = 5;
+		ctx.strokeStyle = `rgba(232, 196, 106, ${0.22 + 0.16 * pulse})`;
 		ctx.lineWidth = 1.35;
 		ctx.beginPath();
 		ctx.arc(x, y, rad, 0, Math.PI * 2);
@@ -12658,11 +12919,21 @@ export function renderLand(ctx, w, h, land) {
 				if (item.p.taken) return;
 				if (item.img) {
 					if (guideArchOn(land, item.p)) drawArchGlow(ctx, item.img, item.cx, item.foot, item.dw, item.dh, land.clock || 0);
+					const sign = item.p.kind === "sign";
+					if (sign) {
+						ctx.save();
+						ctx.imageSmoothingEnabled = true;
+						ctx.imageSmoothingQuality = "high";
+					}
 					if (item.p.kind === "lamp" && lightsOut(land)) stampDim(ctx, item.img, item.cx, item.foot, item.dw, item.dh);
 					else stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
+					if (sign) ctx.restore();
 				} else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
 				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
-				if (!item.rubble && skyWeather(land) === "snow" && ROOF[item.p.kind] && !roofBare(land, item.p)) snowCap(ctx, item);
+				if (!item.rubble && skyWeather(land) === "snow" && !snowMelted(land, item.p)) {
+					if (ROOF[item.p.kind]) snowCap(ctx, item);
+					else if (item.p.kind === "spire" || item.p.kind === "lamp" || item.p.kind === "sign") snowCapLite(ctx, item);
+				}
 				if ((item.p.burn || 0) > 0) {
 					const n = Math.max(2, Math.min(8, Math.round((item.dw * item.dh) / (TILE * TILE) * 1.1)));
 					drawBurn(ctx, item.cx, item.foot, item.dw, item.dh, n, land.clock || 0, kinHash(item.p.id));

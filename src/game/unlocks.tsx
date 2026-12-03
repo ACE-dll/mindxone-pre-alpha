@@ -38,6 +38,7 @@ export const UNLOCK_IDS = [
   "maze",
   "ark",
   "barracks",
+  "tower",
 ] as const;
 
 export type UnlockId = (typeof UNLOCK_IDS)[number];
@@ -231,6 +232,11 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
     body: "The Major General keeps the command barracks. The ranks stand outside and do not break until dismissed.",
     target: "",
   },
+  tower: {
+    title: "Tower",
+    body: "An unbroken tower slowly restores consciousness while you stand inside the faint gold circle.",
+    target: "",
+  },
 };
 
 export function isUnlockId(value: string): value is UnlockId {
@@ -301,6 +307,7 @@ const GROUND_HINTS = new Set<UnlockId>([
   "maze",
   "ark",
   "barracks",
+  "tower",
 ]);
 
 export function unlockReady(id: UnlockId, onLand: boolean, settled = true) {

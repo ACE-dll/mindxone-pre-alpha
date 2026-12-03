@@ -48,6 +48,7 @@ export type Body = {
   weather?: string;
   folkEra?: number;
   bank?: number;
+  prominence?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
 };
 
@@ -2494,10 +2495,10 @@ export function influenceOf(sim) {
 export function tugOf(sim) {
 	return 598 * (sim.reach > 0 ? sim.reach : 1);
 }
-export function shiftProminence(sim, delta) {
-	if (!sim || !delta) return 0;
-	const next = Math.max(-1, Math.min(1, (Number(sim.prominence) || 0) + delta));
-	sim.prominence = next;
+export function shiftProminence(sim, delta, body) {
+	if (!body || body.kind !== "planet" || !delta) return 0;
+	const next = Math.max(-1, Math.min(1, (Number(body.prominence) || 0) + delta));
+	body.prominence = next;
 	return next;
 }
 export function releaseNearest(sim, events, power = 1) {
@@ -2527,7 +2528,7 @@ export function releaseNearest(sim, events, power = 1) {
 			ny = (foe.y - best.y) / d;
 		}
 	}
-	if (best.kind === "planet" && Math.floor(best.life) >= 1) shiftProminence(sim, -0.22);
+	if (best.kind === "planet" && Math.floor(best.life) >= 1) shiftProminence(sim, -0.22, best);
 	best.bound = false;
 	best.locked = false;
 	best.captureLock = best.kind === "planet" || best.kind === "sun" ? 24 : LOCK;
@@ -2774,7 +2775,6 @@ function finishSwallow(sim, best, events) {
 		}
 	}
 	if (best.kind === "planet") markLost(sim, best);
-	if (best.kind === "sun") shiftProminence(sim, -0.22);
 	kill(best);
 	if (turned) sim.rings.push({
 		x: star.x,
@@ -3041,7 +3041,8 @@ function settleInvasion(sim, rival, events) {
 	war.active = false;
 	war.hero = false;
 	war.fleet = false;
-	shiftProminence(sim, 0.16);
+	const world = worldHere(sim, war.place) || sim.bodies.find((b) => b.kind === "planet" && b.id === war.planetId);
+	shiftProminence(sim, 0.16, world);
 	events.push({
 		type: "voice",
 		line: "The Vant star is broken. The invasion is over. No one on the ground saw you save them.",
@@ -3383,7 +3384,6 @@ function beginRebirth(sim, how, events) {
 	star.vy = 0;
 	if (how === "hole") {
 		star.anchorX = Math.max(18, star.radius);
-		shiftProminence(sim, -0.22);
 		events.push({ type: "collapse", how: "hole" });
 	}
 }
@@ -3696,12 +3696,13 @@ function playEnding(sim, dt, events) {
 	keepLiving(sim.particles, (p) => p.life > 0);
 	const done = hole ? 5.2 : swallowed ? 2.7 : 2.1;
 	if (sim.endingTime >= done && !sim.deathSent) {
-		sim.over = true;
 		sim.deathSent = true;
-		events.push({
-			type: "dead",
-			how: hole ? "hole" : swallowed ? "void" : "burn"
-		});
+		const line = swallowed
+			? "The dark took that star. Another will do."
+			: hole
+				? "Too much mass. A quieter star."
+				: "Let's try this one.";
+		plantBrownDwarf(sim, events, line);
 	}
 }
 function spawnHole(sim, x, y) {
@@ -5629,7 +5630,7 @@ export function depositGold(sim, place, gold) {
 	sim.gold -= spend;
 	body.bank = (Number(body.bank) || 0) + spend;
 	const rep = spend / 8000;
-	shiftProminence(sim, rep);
+	shiftProminence(sim, rep, body);
 	nudgeLife(body, sim, spend / 50000);
 	return { gold: spend, rep };
 }
@@ -5687,7 +5688,7 @@ export function fillConsciousness(sim, id) {
 	const cost = starManaCost(stars);
 	if ((sim.mana || 0) + 1e-6 < cost) return false;
 	sim.mana -= cost;
-	shiftProminence(sim, 0.16);
+	shiftProminence(sim, 0.16, b);
 	const stage = stars + 1;
 	b.life = stage;
 	b.mark = stage;
@@ -6298,11 +6299,11 @@ function applyBeamHit(sim, hit, events, apex = false, god = false, from = null) 
 		const playerHit = !!(from && from.team === 0);
 		burst(sim, hit.x, hit.y, "#b6ffd0", 14, 90);
 		if (hit.hp <= 0) {
-			if (playerHit) shiftProminence(sim, -0.22);
+			if (playerHit) shiftProminence(sim, -0.22, hit);
 			shatterPlanet(sim, hit, events);
 		} else if (playerHit) {
 			const lost = starsBefore - Math.floor(hit.life);
-			if (lost > 0) shiftProminence(sim, -0.14 * lost);
+			if (lost > 0) shiftProminence(sim, -0.14 * lost, hit);
 		}
 		return;
 	}
@@ -7665,7 +7666,7 @@ function advanceFlare(sim, dt, events) {
 			b.life = Math.max(0, b.life - 2);
 			b.mark = Math.min(b.mark, Math.floor(b.life));
 			const lost = before - Math.floor(b.life);
-			if (lost > 0) shiftProminence(sim, -0.14 * lost);
+			if (lost > 0) shiftProminence(sim, -0.14 * lost, b);
 			b.surge = false;
 			if (b.life < 4) b.affinityLock = false;
 			if (b.life < 1) b.shipsOn = false;
