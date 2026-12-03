@@ -6,7 +6,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, applySpoils, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, spoilSnapshot, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
@@ -551,7 +551,7 @@ export function SolarXGame() {
   const duelAskRef = useRef<null | string>(null);
   duelAskRef.current = duelAsk;
   const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
-  const [lootAsk, setLootAsk] = useState<null | { id: string; kind: string; amount: number; name: string }>(null);
+  const [lootAsk, setLootAsk] = useState<null | { id: string; kind: string; amount: number; name: string; purse?: string }>(null);
   const lootRef = useRef(lootAsk);
   lootRef.current = lootAsk;
   const lootIdRef = useRef("");
@@ -971,6 +971,9 @@ export function SolarXGame() {
       if (body && snap) body.dojo = snap;
       if (body) {
         body.loot = lootSnapshot(land.place);
+        const dropped = spoilSnapshot(land.place);
+        if (dropped.length) body.spoils = dropped;
+        else delete body.spoils;
         const ark = arkRecord(land.place);
         if (ark) {
           body.arkAt = ark.at;
@@ -1304,7 +1307,7 @@ export function SolarXGame() {
     }
   }, [cue]);
 
-  function landBody(body: { id: number; name: string; life: number; prominence?: number; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; prominence?: number; spoils?: { zone: string; door: number; id: string; kind: string; amount: number; x: number; y: number; name: string; purse: string }[]; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -1326,6 +1329,7 @@ export function SolarXGame() {
     adoptClimate(landRef.current, body.weather, body.folkEra);
     applyScars(body.name || "", body.ruins);
     applyLoot(body.name || "", body.loot);
+    applySpoils(body.name || "", body.spoils);
     applyArk(body.name || "", body.arkAt, body.arkPeace);
     applyArkTale(body.name || "", !!body.arkSeen);
     applyArkFlee(body.name || "", !!body.arkFled);
@@ -1701,6 +1705,9 @@ export function SolarXGame() {
         body.weather = land.weather || body.weather || "fair";
         body.folkEra = land.folkEra || body.folkEra || 0;
         body.loot = lootSnapshot(land.place);
+        const dropped = spoilSnapshot(land.place);
+        if (dropped.length) body.spoils = dropped;
+        else delete body.spoils;
         const ark = arkRecord(land.place);
         if (ark) {
           body.arkAt = ark.at;
@@ -2434,6 +2441,9 @@ export function SolarXGame() {
           if (world) {
             world.ruins = planetScars(landNow.place);
             world.loot = lootSnapshot(landNow.place);
+            const dropped = spoilSnapshot(landNow.place);
+            if (dropped.length) world.spoils = dropped;
+            else delete world.spoils;
             const ark = arkRecord(landNow.place);
             if (ark) {
               world.arkAt = ark.at;
@@ -3090,10 +3100,12 @@ export function SolarXGame() {
         showHint(found.kind === "basket" ? "The offering is sweet." : "The fruit is sweet. You feel steadier.");
       }
     } else if (sim && gained > 0) {
-      sim.gold += gained;
+      const manna = found.purse === "manna" || found.kind === "manna";
+      if (manna) sim.mana = (sim.mana || 0) + gained;
+      else sim.gold += gained;
       const spot = lootPoint(landRef.current, found.id);
-      if (!flingLand("gold", gained, spot.x, spot.y)) ensureAudio().play("gold-loot", 0.6);
-      showHint(`+${gained} gold from the ${found.name}.`);
+      if (!flingLand(manna ? "manna" : "gold", gained, spot.x, spot.y)) ensureAudio().play(manna ? "upgrade" : "gold-loot", 0.6);
+      showHint(manna ? `+${gained} manna.` : `+${gained} gold from the ${found.name}.`);
     }
     lootIdRef.current = "";
     setLootAsk(null);
@@ -5145,6 +5157,7 @@ export function SolarXGame() {
                 if (body.kind !== "planet" || !body.name) continue;
                 if (body.dojo) restoreDojo(body.name, body.dojo);
                 applyLoot(body.name, body.loot);
+                applySpoils(body.name, body.spoils);
                 applyArk(body.name, body.arkAt, body.arkPeace);
                 applyArkTale(body.name, !!body.arkSeen);
                 applyArkFlee(body.name, !!body.arkFled);

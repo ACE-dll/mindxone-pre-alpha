@@ -48,6 +48,7 @@ export type Body = {
   weather?: string;
   folkEra?: number;
   bank?: number;
+  spoils?: { zone: string; door: number; id: string; kind: string; amount: number; x: number; y: number; name: string; purse: string }[];
   prominence?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
 };

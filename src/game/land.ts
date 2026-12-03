@@ -925,6 +925,7 @@ export function clearLandMemory() {
 	propKey = "";
 	folkKey = "";
 	looted.clear();
+	spoils = [];
 	arkWrath.clear();
 	arkPeace.clear();
 	arkTold.clear();
@@ -1315,6 +1316,7 @@ export function judgeStars(land, p) {
 }
 var gone = /* @__PURE__ */ new Set();
 var looted = /* @__PURE__ */ new Set();
+var spoils = [];
 var arkWrath = /* @__PURE__ */ new Map();
 var arkPeace = /* @__PURE__ */ new Set();
 var arkTold = /* @__PURE__ */ new Set();
@@ -2043,24 +2045,33 @@ export function lootNear(land) {
 	if (!land?.on || land.veilPhase) return null;
 	const woman = basketNear(land);
 	if (woman) return woman;
-	if (land.zone !== "maze" && land.zone !== "ark" && land.zone !== "fields") return null;
 	ensureProps(land);
 	const { cols, rows } = metrics(land.zone);
 	let best = null;
 	let bestD = 1.7;
-	for (const p of props) {
-		if (!lootable(p.kind) || p.taken || (p.hp > 0 && p.hpNow <= 0)) continue;
-		const cx = (p.c + p.cw / 2) / cols;
-		const cy = (p.r + p.ch / 2) / rows;
-		const d = Math.hypot((land.x - cx) * cols, (land.y - cy) * rows);
-		if (d < bestD) {
-			bestD = d;
-			best = p;
+	const worldLoot = land.zone === "maze" || land.zone === "ark" || land.zone === "fields";
+	if (worldLoot) {
+		for (const p of props) {
+			if (!lootable(p.kind) || p.taken || (p.hp > 0 && p.hpNow <= 0)) continue;
+			const cx = (p.c + p.cw / 2) / cols;
+			const cy = (p.r + p.ch / 2) / rows;
+			const d = Math.hypot((land.x - cx) * cols, (land.y - cy) * rows);
+			if (d < bestD) {
+				bestD = d;
+				best = { id: p.id, kind: p.kind, amount: p.kind === "crop-tree" || p.kind === "crop-bush" ? 0 : lootAmount(p.kind), name: p.kind === "crop-tree" || p.kind === "crop-bush" ? "fruit" : (LOOT_NAME[p.kind] || "relic"), purse: "gold" };
+			}
 		}
 	}
-	if (!best) return null;
-	const fruit = best.kind === "crop-tree" || best.kind === "crop-bush";
-	return { id: best.id, kind: best.kind, amount: fruit ? 0 : lootAmount(best.kind), name: fruit ? "fruit" : (LOOT_NAME[best.kind] || "relic") };
+	const door = spoilDoor(land);
+	for (const drop of spoils) {
+		if (drop.place !== land.place || drop.zone !== land.zone || (drop.door | 0) !== door) continue;
+		const d = Math.hypot((land.x - drop.x) * cols, (land.y - drop.y) * rows);
+		if (d < bestD) {
+			bestD = d;
+			best = { id: drop.id, kind: drop.kind, amount: drop.amount, name: drop.name, purse: drop.purse };
+		}
+	}
+	return best;
 }
 function basketNear(land) {
 	const { cols, rows } = metrics(land.zone);
@@ -2100,6 +2111,16 @@ export function takeLoot(land, id) {
 		}
 		return -1;
 	}
+	if (String(id).indexOf("spoil-") === 0) {
+		const door = spoilDoor(land);
+		const at = spoils.findIndex((drop) => drop.id === id && drop.place === land.place && drop.zone === land.zone && (drop.door | 0) === door);
+		if (at < 0) return 0;
+		const drop = spoils[at];
+		const { cols, rows } = metrics(land.zone);
+		if (Math.hypot((land.x - drop.x) * cols, (land.y - drop.y) * rows) > 1.7) return 0;
+		spoils.splice(at, 1);
+		return drop.amount;
+	}
 	ensureProps(land);
 	const p = props.find((item) => item.id === id);
 	if (!p || p.taken || !lootable(p.kind)) return 0;
@@ -2122,6 +2143,8 @@ export function takeLoot(land, id) {
 	return lootAmount(p.kind);
 }
 export function lootPoint(land, id) {
+	const drop = spoils.find((item) => item.id === id && item.place === land.place);
+	if (drop) return { x: drop.x, y: drop.y };
 	ensureProps(land);
 	const p = props.find((item) => item.id === id);
 	const { cols, rows } = metrics(land.zone || "pad");
@@ -2212,6 +2235,86 @@ export function lootSnapshot(place) {
 	const out = [];
 	for (const key of looted) if (String(key).startsWith(prefix)) out.push(String(key).slice(prefix.length));
 	return out;
+}
+export function spoilSnapshot(place) {
+	const out = [];
+	for (const drop of spoils) {
+		if (drop.place !== place) continue;
+		out.push({ zone: drop.zone, door: drop.door | 0, id: drop.id, kind: drop.kind, amount: drop.amount, x: drop.x, y: drop.y, name: drop.name, purse: drop.purse });
+	}
+	return out;
+}
+export function applySpoils(place, rows) {
+	if (!place) return;
+	spoils = spoils.filter((drop) => drop.place !== place);
+	for (const row of rows || []) {
+		if (!row || !row.id) continue;
+		spoils.push({
+			place,
+			zone: row.zone || "town",
+			door: row.door | 0,
+			id: String(row.id),
+			kind: row.kind || "piece",
+			amount: Math.max(1, Math.round(Number(row.amount) || 1)),
+			x: Number(row.x) || 0.5,
+			y: Number(row.y) || 0.5,
+			name: row.name || "gold piece",
+			purse: row.purse === "manna" ? "manna" : "gold"
+		});
+	}
+}
+function spoilDoor(land) {
+	const zone = land && land.zone;
+	if (zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot") return land.door | 0;
+	return 0;
+}
+function carriesManna(folk) {
+	if (!folk || folk.beast || folk.camp === "watch") return false;
+	if (folk.boss || folk.camp === "siege") return true;
+	const role = folk.role;
+	if (role === "god" || role === "master" || role === "banker" || role === "commander" || role === "chief" || role === "general") return true;
+	return !!folk.key;
+}
+function spoilOffer(folk) {
+	if (carriesManna(folk)) return "manna";
+	if (folk.camp === "vant" || folk.camp === "siege") return "nugget";
+	const roll = Math.random();
+	if (roll < 0.58) return "piece";
+	if (roll < 0.72) return "nugget";
+	if (roll < 0.76) return "manna";
+	return "";
+}
+function spoilPay(kind) {
+	if (kind === "manna") return { kind, amount: 8 + ((Math.random() * 9) | 0), name: "manna", purse: "manna" };
+	if (kind === "nugget") return { kind, amount: 70 + ((Math.random() * 51) | 0), name: "gold nugget", purse: "gold" };
+	return { kind: "piece", amount: 6 + ((Math.random() * 7) | 0), name: "gold piece", purse: "gold" };
+}
+function dropSpoil(land, folk, burned) {
+	if (!land?.place || !folk || folk.beast) return;
+	if (burned) {
+		if (!folk.playerBurn) return;
+	} else if (land.swing >= 4000) return;
+	const kind = spoilOffer(folk);
+	if (!kind) return;
+	const door = spoilDoor(land);
+	const id = `spoil-${land.zone}-${door}-${folk.id}`;
+	if (spoils.some((drop) => drop.place === land.place && drop.id === id)) return;
+	const pay = spoilPay(kind);
+	spoils.push({
+		place: land.place,
+		zone: land.zone,
+		door,
+		id,
+		kind: pay.kind,
+		amount: pay.amount,
+		x: Math.max(0.04, Math.min(0.96, folk.x)),
+		y: Math.max(0.04, Math.min(0.96, folk.y)),
+		name: pay.name,
+		purse: pay.purse
+	});
+}
+function fellByOne(land, folk, burned) {
+	dropSpoil(land, folk, !!burned);
 }
 export function applyLoot(place, ids) {
 	if (!place) return;
@@ -2545,7 +2648,7 @@ function stepFlightAura(land, dt) {
 		land.swing = 3000 + (land.flightSwing % 900);
 		hurtFolk(folk, land, punch);
 		land.swing = saved;
-		if (art === "fire") igniteFolk(folk, 5);
+		if (art === "fire") igniteFolk(folk, 5, land);
 	}
 	const savedSwing = land.swing;
 	land.flightSwing = (land.flightSwing || 0) + 1;
@@ -3089,7 +3192,7 @@ function hurtFolk(folk, land, amount) {
 	}
 	if (!(folk.camp === "vant" && !folk.boss)) keepFolkHp(land, folk);
 	if (folk.role === "god" && !(land.swing >= 4000) && folk.camp !== "siege") angered.add(`${land.place}:${folk.id}`);
-	if (land.fireBeam && folk.hp > 0) igniteFolk(folk, Math.max(3, Math.round((amount || 8) * .4)));
+	if (land.fireBeam && folk.hp > 0) igniteFolk(folk, Math.max(3, Math.round((amount || 8) * .4)), land);
 	const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
 	const official = dueling && !land.duel.paused;
 	if (folk.role === "master" && !(land.swing >= 4000)) noteMasterLesson(land, folk);
@@ -3112,6 +3215,7 @@ function hurtFolk(folk, land, amount) {
 		if (folk.role === "general" && !(land.swing >= 4000)) queueProminence(land, 0.5);
 		else if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
+		fellByOne(land, folk);
 		return;
 	}
 	if (folk.camp === "admire" && (folk.strikes || 0) >= 2) {
@@ -3157,12 +3261,12 @@ function thawFolk(folk) {
 	if (!folk) return;
 	folk.freeze = 0;
 }
-function igniteFolk(folk, dps) {
+function igniteFolk(folk, dps, land) {
 	if (!folk || folk.hp <= 0) return;
 	const add = dps || 4;
 	folk.burn = Math.min(12, (folk.burn || 0) + 2.2);
 	folk.burnDps = Math.min(40, (folk.burnDps || 0) + add);
-	folk.playerBurn = true;
+	if (!land || !(land.swing >= 4000)) folk.playerBurn = true;
 }
 function landingSpot() {
 	const { cols, rows } = metrics("pad");
@@ -3210,6 +3314,7 @@ function scorchFolk(folk, land, amount) {
 		if (folk.role === "general" && folk.playerBurn) queueProminence(land, 0.5);
 		else if (folk.playerBurn && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
+		fellByOne(land, folk, true);
 	}
 }
 function covers(p, c, r) {
@@ -3370,7 +3475,7 @@ function detonateSilo(land, p, blamed) {
 		if (d >= reach) continue;
 		const fall = 1 - d / reach;
 		hurtFolk(folk, land, Math.round(260 + fall * fall * 300));
-		if (folk.hp > 0) igniteFolk(folk, 4);
+		if (folk.hp > 0) igniteFolk(folk, 4, land);
 	}
 	land.swing = saved;
 	for (const other of props) {
@@ -3846,7 +3951,7 @@ function strike(land) {
 				}
 				if (ballFire && landed) {
 					shoveFolk(folk, land, true);
-					if (folk.hp > 0) igniteFolk(folk, 4);
+					if (folk.hp > 0) igniteFolk(folk, 4, land);
 				}
 				if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
 				else if (beamFire || ballFire && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
@@ -3892,7 +3997,7 @@ function hitOrb(land, orb) {
 		const landed = prev !== land.swing && folk.hit === land.swing;
 		folk.hit = prev;
 		if (landed && orb.kind === "fire" && folk.hp > 0) {
-			igniteFolk(folk, 4);
+			igniteFolk(folk, 4, land);
 			shoveFolk(folk, land, true);
 		}
 	}
@@ -7420,7 +7525,7 @@ function stepShock(land, dt) {
 		if (dist > radius) continue;
 		folk.shockHit = hitId;
 		hurtFolk(folk, land, amount);
-		if (art === "fire") igniteFolk(folk, 6);
+		if (art === "fire") igniteFolk(folk, 6, land);
 		const tiles = push ? 4.2 : 2.4;
 		folk.kx = dx / dist * (tiles / cols * 2.6 + 0.18);
 		folk.ky = dy / dist * (tiles / rows * 2.6 + 0.18);
@@ -8526,6 +8631,113 @@ function drawArkStorm(ctx, land, aw, ah) {
 	ctx.fill();
 	ctx.restore();
 }
+function lootRing(ctx, x, y, rx, ry, time) {
+	const pulse = 0.55 + 0.45 * Math.sin((time || 0) * 3.2);
+	ctx.save();
+	ctx.globalCompositeOperation = "lighter";
+	ctx.shadowColor = "rgba(255, 210, 90, 0.95)";
+	ctx.shadowBlur = 12 + 8 * pulse;
+	ctx.strokeStyle = `rgba(255, 220, 130, ${0.55 + 0.4 * pulse})`;
+	ctx.lineWidth = 2.4;
+	ctx.beginPath();
+	ctx.ellipse(x, y, Math.max(7, rx), Math.max(6, ry), 0, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.restore();
+}
+function traceGold(ctx, img, dx, dy, dw, dh, time) {
+	const pulse = 0.62 + 0.38 * Math.sin((time || 0) * 3.2);
+	const o = 1.6 + pulse * 1.3;
+	ctx.save();
+	ctx.shadowColor = "rgba(255, 206, 80, 0.95)";
+	ctx.shadowBlur = 14;
+	ctx.globalAlpha = 0.5 + 0.4 * pulse;
+	ctx.filter = "sepia(1) saturate(5) brightness(1.55)";
+	for (let i = 0; i < 6; i++) {
+		const a = i / 6 * Math.PI * 2;
+		ctx.drawImage(img, dx + Math.cos(a) * o, dy + Math.sin(a) * o, dw, dh);
+	}
+	ctx.restore();
+}
+function drawSpoil(ctx, x, y, drop, time) {
+	const bob = Math.sin((time || 0) * 2.6 + x * 0.07) * 2.2;
+	const py = y + bob;
+	ctx.save();
+	ctx.fillStyle = "rgba(0,0,0,0.32)";
+	ctx.beginPath();
+	ctx.ellipse(x, y - 1, drop.kind === "piece" ? 10 : 14, 4, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.shadowColor = "rgba(255, 214, 110, 0.9)";
+	ctx.shadowBlur = 16;
+	if (drop.kind === "manna") {
+		const s = 16;
+		const top = py - s * 1.35;
+		const base = py - 2;
+		const left = ctx.createLinearGradient(x - s, top, x, base);
+		left.addColorStop(0, "#ffffff");
+		left.addColorStop(0.45, "#fff1c4");
+		left.addColorStop(1, "#e8c56a");
+		ctx.beginPath();
+		ctx.moveTo(x, top);
+		ctx.lineTo(x - s * 0.72, base);
+		ctx.lineTo(x, base - s * 0.22);
+		ctx.closePath();
+		ctx.fillStyle = left;
+		ctx.fill();
+		ctx.strokeStyle = "rgba(255, 244, 210, 0.95)";
+		ctx.lineWidth = 1.6;
+		ctx.stroke();
+		const right = ctx.createLinearGradient(x, top, x + s, base);
+		right.addColorStop(0, "#fffef8");
+		right.addColorStop(0.5, "#ffe08a");
+		right.addColorStop(1, "#c8963a");
+		ctx.beginPath();
+		ctx.moveTo(x, top);
+		ctx.lineTo(x + s * 0.72, base);
+		ctx.lineTo(x, base - s * 0.22);
+		ctx.closePath();
+		ctx.fillStyle = right;
+		ctx.fill();
+		ctx.stroke();
+		lootRing(ctx, x, py - s * 0.62, s * 0.85, s * 0.72, time);
+	} else if (drop.kind === "nugget") {
+		ctx.beginPath();
+		ctx.moveTo(x - 15, py - 8);
+		ctx.bezierCurveTo(x - 18, py - 24, x - 4, py - 28, x + 1, py - 18);
+		ctx.bezierCurveTo(x + 12, py - 30, x + 22, py - 16, x + 15, py - 6);
+		ctx.bezierCurveTo(x + 20, py + 2, x + 6, py + 3, x, py - 1);
+		ctx.bezierCurveTo(x - 12, py + 4, x - 20, py - 2, x - 15, py - 8);
+		ctx.closePath();
+		const lump = ctx.createLinearGradient(x - 16, py - 26, x + 14, py);
+		lump.addColorStop(0, "#fff6d0");
+		lump.addColorStop(0.4, "#f0c14a");
+		lump.addColorStop(1, "#a87420");
+		ctx.fillStyle = lump;
+		ctx.fill();
+		ctx.strokeStyle = "rgba(255, 236, 180, 0.95)";
+		ctx.lineWidth = 1.7;
+		ctx.stroke();
+		lootRing(ctx, x, py - 14, 18, 14, time);
+	} else {
+		const coins = [[-7, 0], [6, 2], [0, -8]];
+		for (let i = 0; i < coins.length; i++) {
+			const cx = x + coins[i][0];
+			const cy = py - 8 + coins[i][1];
+			ctx.beginPath();
+			ctx.ellipse(cx, cy, 7.2, 4.2, 0.15, 0, Math.PI * 2);
+			ctx.fillStyle = i === 2 ? "#fff1c4" : "#e8c56a";
+			ctx.fill();
+			ctx.lineWidth = 1.3;
+			ctx.strokeStyle = "#fff8dc";
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.ellipse(cx, cy, 3.2, 1.8, 0.15, 0, Math.PI * 2);
+			ctx.strokeStyle = "rgba(120, 78, 16, 0.45)";
+			ctx.stroke();
+		}
+		lootRing(ctx, x, py - 10, 16, 12, time);
+	}
+	ctx.restore();
+}
 function drawLoot(ctx, item, time) {
 	const taken = !!item.p.taken;
 	const kind = item.p.kind;
@@ -8574,6 +8786,7 @@ function drawLoot(ctx, item, time) {
 			ctx.restore();
 		}
 		ctx.globalAlpha = taken ? 0.45 : 1;
+		if (!taken) traceGold(ctx, img, x - dw / 2, y - dh, dw, dh, time);
 		ctx.drawImage(img, x - dw / 2, y - dh, dw, dh);
 		ctx.restore();
 		if (kind === "ark" && !taken) drawArkBolts(ctx, x, y - dh * 0.42, time || 0);
@@ -8649,6 +8862,7 @@ function drawLoot(ctx, item, time) {
 		ctx.fillStyle = shine;
 		ctx.fillRect(x - TILE * 0.04, y - TILE * 0.7, TILE * 0.08, TILE * 0.22);
 	}
+	if (!taken) lootRing(ctx, x, y - TILE * 0.5, TILE * (kind === "ark" ? 0.62 : 0.4), TILE * (kind === "sarcophagus" || kind === "ark" ? 0.55 : 0.38), time);
 	ctx.restore();
 }
 function paintCrop(ctx, kit, item) {
@@ -12928,8 +13142,11 @@ export function renderLand(ctx, w, h, land) {
 					if (item.p.kind === "lamp" && lightsOut(land)) stampDim(ctx, item.img, item.cx, item.foot, item.dw, item.dh);
 					else stamp(ctx, item.img, item.cx, item.foot, item.dw, item.dh, false);
 					if (sign) ctx.restore();
-				} else if (String(item.p.kind).indexOf("crop-") === 0) paintCrop(ctx, kit, item);
-				else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
+					if (lootable(item.p.kind)) lootRing(ctx, item.cx, item.foot - item.dh * 0.45, Math.max(12, item.dw * 0.42), Math.max(12, item.dh * 0.38), land.clock || 0);
+				} else if (String(item.p.kind).indexOf("crop-") === 0) {
+					paintCrop(ctx, kit, item);
+					if (!item.p.taken && lootable(item.p.kind)) lootRing(ctx, item.cx, item.foot - item.dh * 0.45, Math.max(12, item.dw * 0.42), Math.max(12, item.dh * 0.38), land.clock || 0);
+				} else if (lootAmount(item.p.kind)) drawLoot(ctx, item, land.clock || 0);
 				if (!item.rubble && skyWeather(land) === "snow" && !snowMelted(land, item.p)) {
 					if (ROOF[item.p.kind]) snowCap(ctx, item);
 					else if (item.p.kind === "spire" || item.p.kind === "lamp" || item.p.kind === "sign") snowCapLite(ctx, item);
@@ -13019,6 +13236,17 @@ export function renderLand(ctx, w, h, land) {
 			else drawOrb(ctx, folk.bx * aw, folk.by * ah, r);
 		}
 	});
+	}
+	const doorSpoil = spoilDoor(land);
+	for (const drop of spoils) {
+		if (drop.place !== land.place || drop.zone !== land.zone || (drop.door | 0) !== doorSpoil) continue;
+		const sx = drop.x * aw;
+		const sy = drop.y * ah;
+		if (!see(sx - 40, sy - 56, sx + 40, sy + 14)) continue;
+		layers.push({
+			y: drop.y,
+			draw: () => drawSpoil(ctx, sx, sy, drop, land.clock || 0)
+		});
 	}
 	layers.sort((a, b) => a.y - b.y);
 	for (const layer of layers) layer.draw();
