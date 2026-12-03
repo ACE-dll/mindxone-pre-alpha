@@ -6,7 +6,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import {
@@ -914,12 +914,16 @@ export function SolarXGame() {
     land.posing = false;
     land.intro = first ? "years" : "";
     land.laterT = 0;
+    const beforeMed = Math.max(0, Number(land.sanctMed) || 0);
     grantSanctuaryYears(land, span);
     if (first) forceScriptFire(land);
     if (sim) {
       sim.art = land.art || "push";
       sim.arts = land.arts || ["push"];
       sim.sanctMed = land.sanctMed || 0;
+      const gained = Math.max(0, (land.sanctMed || 0) - beforeMed);
+      if (gained > 0) sim.years += gained;
+      if ((sim.sanctMed || 0) > sim.years) sim.years = sim.sanctMed || 0;
       sim.sanctGifts = sanctGiftSnapshot();
       if (first) sim.firstMed = true;
       const stars = Math.floor(land.stars || 0);
@@ -1644,6 +1648,7 @@ export function SolarXGame() {
       const years = Math.max(0, Number(sim.sanctMed) || 0, Number(land.sanctMed) || 0);
       sim.sanctMed = years;
       land.sanctMed = years;
+      if (years > sim.years) sim.years = years;
     }
     oneHeld.current = modeRef.current === "play";
     if (oneHeld.current) setModeBoth("paused");
@@ -1729,6 +1734,9 @@ export function SolarXGame() {
     clone.art = land.art || "push";
     clone.arts = land.arts || ["push"];
     clone.sanctMed = land.sanctMed || 0;
+    const satYears = Math.max(0, Number(clone.sanctMed) || 0);
+    if (satYears > (clone.years || 0)) clone.years = satYears;
+    if (sim && satYears > sim.years) sim.years = satYears;
     clone.sanctGifts = sanctGiftSnapshot();
     clone.firstWorld = firstWorldName();
     clone.taught = [...seenUnlocks.current];
@@ -2174,6 +2182,7 @@ export function SolarXGame() {
         audioRef.current?.setPower(0);
         audioRef.current?.setFlame(0);
         audioRef.current?.arkStorm(0);
+        audioRef.current?.weather("");
       }
       const near = (modeNow === "play" || modeNow === "paused") && foesClose(sim, w, h);
       if (near) threatHold.current = 0.7;
@@ -2255,6 +2264,8 @@ export function SolarXGame() {
         } else if (landRef.current.on && modeNow === "play") {
           sim.years += frameDt / 31557600;
           const landPre = landRef.current;
+          const satYears = Math.max(0, Number(sim.sanctMed) || 0, Number(landPre.sanctMed) || 0);
+          if (satYears > sim.years) sim.years = satYears;
           if ((landPre.arts || []).indexOf("ice") >= 0 && (landPre.sanctMed || 0) < ICE_YEARS) rememberArts(landPre);
           landPre.year = sim.years;
           if (landPre.promDelta) {
@@ -2346,6 +2357,8 @@ export function SolarXGame() {
               setLootAsk(null);
             }
             audioNow.arkStorm(onLand && (landNow.arkStorm || 0) > 0 ? 1 : 0);
+            const sky = onLand ? skyWeather(landNow) : "fair";
+            audioNow.weather(sky === "rain" || sky === "snow" || sky === "leaves" ? sky : "");
             if (onLand && (landNow.shock || 0) > 0 && gaitRef.current.shock === 0) {
               const art = landNow.art || "push";
               audioNow.play(art === "fire" ? "shock-fire" : art === "ki" ? "shock-ki" : art === "ice" ? "shock-ice" : art === "lightning" ? "lightning" : "shock-push");
@@ -2473,8 +2486,9 @@ export function SolarXGame() {
             const t = landNow.med;
             const shade = t < 1.5 ? 0 : t < 2.95 ? (t - 1.5) / 1.45 : t < 3.35 ? 1 : t < 4.95 ? Math.max(0, 1 - (t - 3.35) / 1.6) : 0;
             if (landNow.medGrant && t >= 2.95) {
-              sim.years += landNow.medGrant;
               landNow.medGrant = 0;
+              const satYears = Math.max(0, Number(sim.sanctMed) || 0, Number(landNow.sanctMed) || 0);
+              if (satYears > sim.years) sim.years = satYears;
               passPlanetYears(landNow);
               if (world) {
                 world.weather = landNow.weather;
@@ -5150,6 +5164,12 @@ export function SolarXGame() {
                 setLanded(false);
                 setLandName("");
               }
+              const satYears = Math.max(0, Number(next.sanctMed) || 0, Number(landRef.current.sanctMed) || 0);
+              next.sanctMed = satYears;
+              landRef.current.sanctMed = satYears;
+              if (satYears > (next.years || 0)) next.years = satYears;
+              landRef.current.year = next.years || 0;
+              rememberArts(landRef.current);
               setLeaveAsk(false);
               setMedAsk(null);
               setMedHide(false);

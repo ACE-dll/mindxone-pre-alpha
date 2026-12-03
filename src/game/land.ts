@@ -11613,7 +11613,7 @@ const ROOF = { house: 1, hall: 1, lab: 1, arena: 1, station: 1, fuel: 1, silo: 1
 function aboveGround(zone) {
 	return !!zone && !indoorZone(zone);
 }
-function skyWeather(land) {
+export function skyWeather(land) {
 	if (!land || !aboveGround(land.zone)) return "fair";
 	return climateOf(land.place).weather || "fair";
 }

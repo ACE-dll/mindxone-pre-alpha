@@ -34,6 +34,11 @@ export class AudioEngine {
   private arkOn = false;
   private arkGain: GainNode | null = null;
   private arkSources: AudioScheduledSourceNode[] = [];
+  private weatherKind = "";
+  private weatherOn = false;
+  private weatherGain: GainNode | null = null;
+  private weatherSources: AudioScheduledSourceNode[] = [];
+  private weatherNoise: AudioBuffer | null = null;
   private lastStormCrack = 0;
   private lastArkCrack = 0;
   private lastScream = 0;
@@ -170,6 +175,7 @@ export class AudioEngine {
       this.stopFlame();
       this.stopPower();
       this.stopArkStorm();
+      this.stopWeather();
     }
     if (!muted) this.solo();
   }
@@ -2164,6 +2170,134 @@ export class AudioEngine {
     const sources = this.arkSources;
     this.arkGain = null;
     this.arkSources = [];
+    this.hushBed(gain, sources);
+  }
+
+  weather(kind: string) {
+    const next = kind === "rain" || kind === "snow" || kind === "leaves" ? kind : "";
+    if (!next || this.muted || this.parked) {
+      this.stopWeather();
+      return;
+    }
+    if (this.weatherOn && this.weatherKind === next) return;
+    if (this.weatherKind !== next) this.stopWeather();
+    this.weatherKind = next;
+    this.startWeather();
+  }
+
+  private ensureWeatherNoise() {
+    if (!this.ctx) return null;
+    if (this.weatherNoise && this.weatherNoise.sampleRate === this.ctx.sampleRate) return this.weatherNoise;
+    const seconds = 6;
+    const n = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * seconds), this.ctx.sampleRate);
+    const data = n.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.weatherNoise = n;
+    return n;
+  }
+
+  private startWeather() {
+    if (this.weatherOn || this.muted || this.parked) return;
+    this.unlock();
+    if (!this.ctx || !this.sfx || !this.weatherKind) return;
+    const noise = this.ensureWeatherNoise();
+    if (!noise) return;
+    const ctx = this.ctx;
+    const kind = this.weatherKind;
+    const now = ctx.currentTime;
+    const peak = kind === "rain" ? 0.008 : kind === "snow" ? 0.005 : 0.009;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.7);
+    gain.connect(this.sfx);
+    const sources: AudioScheduledSourceNode[] = [];
+    const layer = (type: BiquadFilterType, freq: number, q: number, level: number) => {
+      const src = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      src.buffer = noise;
+      src.loop = true;
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      g.gain.value = level;
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(gain);
+      src.start();
+      sources.push(src);
+      return g;
+    };
+    if (kind === "rain") {
+      layer("highpass", 1500, 0.45, 0.62);
+      layer("bandpass", 2600, 0.5, 0.28);
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 0.11;
+      depth.gain.value = peak * 0.2;
+      lfo.connect(depth);
+      depth.connect(gain.gain);
+      lfo.start();
+      sources.push(lfo);
+    } else if (kind === "snow") {
+      layer("lowpass", 420, 0.35, 0.85);
+      layer("lowpass", 160, 0.4, 0.22);
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 0.06;
+      depth.gain.value = peak * 0.28;
+      lfo.connect(depth);
+      depth.connect(gain.gain);
+      lfo.start();
+      sources.push(lfo);
+    } else {
+      const rustle = layer("bandpass", 1800, 0.7, 0.16);
+      layer("highpass", 2200, 0.4, 0.18);
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 0.17;
+      depth.gain.value = 0.4;
+      lfo.connect(depth);
+      depth.connect(rustle.gain);
+      lfo.start();
+      sources.push(lfo);
+      const slow = ctx.createOscillator();
+      const slowDepth = ctx.createGain();
+      slow.frequency.value = 0.07;
+      slowDepth.gain.value = 0.2;
+      slow.connect(slowDepth);
+      slowDepth.connect(rustle.gain);
+      slow.start();
+      sources.push(slow);
+    }
+    this.weatherOn = true;
+    this.weatherGain = gain;
+    this.weatherSources = sources;
+  }
+
+  private stopWeather() {
+    if (!this.weatherOn && !this.weatherGain) return;
+    this.weatherOn = false;
+    this.weatherKind = "";
+    const gain = this.weatherGain;
+    const sources = this.weatherSources;
+    this.weatherGain = null;
+    this.weatherSources = [];
+    if (this.ctx && gain) {
+      const now = this.ctx.currentTime;
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+      } catch { /* already quiet */ }
+      window.setTimeout(() => {
+        for (const source of sources) {
+          try { source.stop(); } catch { /* already stopped */ }
+        }
+        try { gain.disconnect(); } catch { /* already quiet */ }
+      }, 520);
+      return;
+    }
     this.hushBed(gain, sources);
   }
 

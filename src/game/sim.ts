@@ -3543,7 +3543,7 @@ function plantBrownDwarf(sim, events, line) {
 	sim.rings = [];
 	sim.nextId = 1;
 	sim.mass = 42;
-	sim.years = 0;
+	sim.years = Math.max(0, Number(sim.sanctMed) || 0);
 	sim.ending = "";
 	sim.endingTime = 0;
 	sim.over = false;
@@ -8518,6 +8518,7 @@ export function stepSim(sim: Sim, dt: number, input: Input): SimEvent[] {
 		const pace = [1, .6, .1, .1, .1][massReadout(sim.mass).layer] ?? 1;
 		sim.years += dt / pace;
 	}
+	if ((sim.sanctMed || 0) > sim.years) sim.years = sim.sanctMed || 0;
 	if (sim.rebirth) {
 		playRebirth(sim, dt, events);
 		return events;
