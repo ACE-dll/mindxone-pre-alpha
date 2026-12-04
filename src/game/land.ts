@@ -95,6 +95,7 @@ export function freshLand() {
 		shock: 0,
 		shockCd: 0,
 		quake: 0,
+		jolt: 0,
 		strike: false,
 		rite: "",
 		riteT: 0,
@@ -8812,6 +8813,7 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 	}
 	if (land.shockCd > 0) land.shockCd = Math.max(0, land.shockCd - dt);
 	if (land.quake > 0) land.quake = Math.max(0, land.quake - dt);
+	if ((land.jolt || 0) > 0) land.jolt = Math.max(0, land.jolt - dt * 5.5);
 	if (land.shock > 0) stepShock(land, dt);
 	if (land.intro === "alert") {
 		land.posing = true;
@@ -9259,7 +9261,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			const earned = !!land.energyFilled || (land.powerHeld || 0) >= 1.2;
 			if (full && earned && (land.shockCd || 0) <= 0) {
 				land.shock = .001;
-				land.quake = .9;
+				land.quake = .42;
+				land.jolt = 1;
 				land.shockCd = 3.4;
 				land.swing += 1;
 			}
@@ -13966,9 +13969,14 @@ export function renderLand(ctx, w, h, land) {
 		shakeX = Math.sin((land.clock || 0) * 74) * mag;
 		shakeY = Math.cos((land.clock || 0) * 51) * mag * 0.72;
 	} else if (land.powering) {
-		const mag = 1.6 + (land.energy || 0) * 3.2;
+		const mag = (1.6 + (land.energy || 0) * 3.2) * 0.5;
 		shakeX = Math.sin((land.clock || 0) * 38) * mag;
 		shakeY = Math.cos((land.clock || 0) * 27) * mag * .7;
+	}
+	if ((land.jolt || 0) > 0) {
+		const mag = land.jolt * 6.5;
+		shakeX += Math.sin((land.clock || 0) * 86) * mag;
+		shakeY += Math.cos((land.clock || 0) * 63) * mag * 0.65;
 	}
 	ctx.translate(-camX * scale + shakeX, -camY * scale + shakeY);
 	ctx.scale(scale, scale);
@@ -14630,6 +14638,12 @@ export function renderLand(ctx, w, h, land) {
 			ctx.fill();
 			ctx.restore();
 			drawYangStar(ctx, fx, sy, charPx * 0.46, land.clock || 0, 1);
+		}
+		if (folk.hp > 0 && folk.key) {
+			const bob = Math.sin((land.clock || 0) * 3.2 + folk.x * 6) * charPx * 0.04;
+			let sy = fy - head - charPx * 0.42 + bob;
+			if (withChild(land, folk)) sy -= charPx * 0.46;
+			drawYangStar(ctx, fx, sy, charPx * 0.32, land.clock || 0, 1);
 		}
 		if (folk.hp > 0 && folk.hp < folk.max) {
 			const bw = charPx * .72;
