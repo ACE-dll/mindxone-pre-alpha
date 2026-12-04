@@ -1837,8 +1837,331 @@ function paintDojoRoom(kit, cols, rows, grid) {
 	groundCache.set(key, cnv);
 	return cnv;
 }
+const AUTHORED_OBELISK = { 0: 1, 1: 1, 2: 1, 3: 1, 6: 1 };
+const obeliskCache = new Map();
+function obeliskArt(kit) {
+	const n = ((kit % 64) + 64) % 64;
+	if (AUTHORED_OBELISK[n]) return pic(`/land/rebuild/${n}/spire.png?v=spire4`);
+	const hit = obeliskCache.get(n);
+	if (hit) return hit;
+	const painted = paintObelisk(n);
+	if (painted) obeliskCache.set(n, painted);
+	return painted || pic("/land/rebuild/0/spire.png?v=spire4");
+}
+function paintObelisk(n) {
+	if (typeof document === "undefined") return null;
+	const people = peopleById(n);
+	const hue = ((people.hue % 360) + 360) % 360;
+	const crystal = crystalWorld(n);
+	const species = String(people.species || "");
+	let seed = (Math.imul(n + 1, 0x9e3779b9) ^ 0x85ebca6b) >>> 0;
+	const rnd = () => {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	const W = 420;
+	const H = 1560;
+	const cnv = document.createElement("canvas");
+	cnv.width = W;
+	cnv.height = H;
+	const g = cnv.getContext("2d");
+	if (!g) return null;
+	const hot = hue < 36 || hue > 344;
+	const cold = hue > 165 && hue < 220;
+	const stone = crystal ? `hsl(${hue} 42% 58%)` : hot ? `hsl(${hue} 22% 34%)` : cold ? `hsl(${hue} 16% 72%)` : `hsl(${(hue + 28) % 360} 18% ${38 + (n % 5) * 2}%)`;
+	const shade = crystal ? `hsl(${hue} 48% 32%)` : hot ? `hsl(${hue} 28% 16%)` : `hsl(${hue} 16% 22%)`;
+	const lite = crystal ? `hsl(${(hue + 18) % 360} 55% 78%)` : `hsl(${(hue + 24) % 360} 22% 74%)`;
+	const ink = crystal ? `hsl(${(hue + 40) % 360} 70% 86%)` : `hsl(42 78% ${54 + (n % 3) * 4}%)`;
+	const inkDark = `hsl(${(hue + 20) % 360} 40% 28%)`;
+	const cx = W * 0.5;
+	const capH = 78 + rnd() * 34;
+	const plinth = 86 + rnd() * 28;
+	const top = 28 + capH;
+	const bot = H - plinth - 18;
+	const topW = 54 + rnd() * 22;
+	const botW = 168 + rnd() * 36;
+	const lx = (y) => {
+		const t = (y - top) / Math.max(1, bot - top);
+		return cx - (topW + (botW - topW) * t) * 0.5;
+	};
+	const rx = (y) => {
+		const t = (y - top) / Math.max(1, bot - top);
+		return cx + (topW + (botW - topW) * t) * 0.5;
+	};
+	g.beginPath();
+	g.moveTo(cx, top - capH);
+	g.lineTo(cx + topW * 0.56, top + 2);
+	g.lineTo(cx - topW * 0.56, top + 2);
+	g.closePath();
+	const cap = g.createLinearGradient(cx - topW, top - capH, cx + topW, top);
+	cap.addColorStop(0, lite);
+	cap.addColorStop(0.45, ink);
+	cap.addColorStop(1, shade);
+	g.fillStyle = cap;
+	g.fill();
+	g.strokeStyle = inkDark;
+	g.lineWidth = 2;
+	g.stroke();
+	g.beginPath();
+	g.moveTo(lx(top), top);
+	g.lineTo(rx(top), top);
+	g.lineTo(rx(bot), bot);
+	g.lineTo(lx(bot), bot);
+	g.closePath();
+	const shaft = g.createLinearGradient(lx(bot), 0, rx(bot), 0);
+	shaft.addColorStop(0, shade);
+	shaft.addColorStop(0.18, stone);
+	shaft.addColorStop(0.48, lite);
+	shaft.addColorStop(0.72, stone);
+	shaft.addColorStop(1, shade);
+	g.fillStyle = shaft;
+	g.fill();
+	g.save();
+	g.clip();
+	const bands = 2 + (n % 3);
+	for (let i = 0; i < bands; i++) {
+		const y = top + (bot - top) * (0.16 + i * (0.7 / bands));
+		g.fillStyle = ink;
+		g.globalAlpha = 0.9;
+		g.fillRect(lx(y) + 6, y, rx(y) - lx(y) - 12, 7 + (n % 2));
+		g.globalAlpha = 1;
+	}
+	const style = n % 7;
+	const rows = 7 + (n % 5);
+	const colX = cx;
+	for (let i = 0; i < rows; i++) {
+		const y = top + 36 + ((bot - top - 70) * (i + 0.5)) / rows;
+		const w = Math.min(rx(y) - lx(y) - 28, 78);
+		drawObeliskMark(g, colX, y, w, style, (n * 3 + i * 5) % 9, ink, inkDark);
+	}
+	if (n % 2 === 0) {
+		for (let i = 0; i < rows - 1; i++) {
+			const y = top + 48 + ((bot - top - 90) * (i + 0.5)) / rows;
+			const side = (i % 2 === 0 ? -1 : 1) * (18 + (n % 4) * 3);
+			drawObeliskMark(g, cx + side, y, 22, (style + 3) % 7, (i + n) % 9, inkDark, ink);
+		}
+	}
+	if (crystal) {
+		g.globalAlpha = 0.18;
+		g.strokeStyle = lite;
+		g.lineWidth = 2;
+		for (let i = 0; i < 5; i++) {
+			const y = top + (bot - top) * (0.12 + i * 0.16);
+			g.beginPath();
+			g.moveTo(cx, y);
+			g.lineTo(cx + 16, y + 22);
+			g.lineTo(cx, y + 44);
+			g.lineTo(cx - 16, y + 22);
+			g.closePath();
+			g.stroke();
+		}
+		g.globalAlpha = 1;
+	} else if (hot) {
+		g.strokeStyle = "rgba(255, 120, 40, 0.55)";
+		g.lineWidth = 2;
+		g.beginPath();
+		g.moveTo(cx - 8, top + 40);
+		g.lineTo(cx + 6, (top + bot) * 0.45);
+		g.lineTo(cx - 4, bot - 30);
+		g.stroke();
+	} else if (cold) {
+		g.strokeStyle = "rgba(255,255,255,0.45)";
+		g.lineWidth = 1.4;
+		for (let i = 0; i < 4; i++) {
+			const y = top + 50 + i * ((bot - top) / 5);
+			g.beginPath();
+			g.moveTo(lx(y) + 10, y);
+			g.lineTo(cx, y + 18);
+			g.lineTo(rx(y) - 10, y + 4);
+			g.stroke();
+		}
+	}
+	g.restore();
+	const wingY = top + 8;
+	g.strokeStyle = ink;
+	g.fillStyle = ink;
+	g.lineWidth = 3;
+	g.beginPath();
+	g.arc(cx, wingY + 10, 9 + (n % 3), 0, Math.PI * 2);
+	g.fill();
+	const span = 34 + (n % 5) * 6;
+	g.beginPath();
+	g.moveTo(cx - 8, wingY + 10);
+	g.quadraticCurveTo(cx - span, wingY - 8 - (n % 4) * 3, cx - span - 8, wingY + 16);
+	g.moveTo(cx + 8, wingY + 10);
+	g.quadraticCurveTo(cx + span, wingY - 8 - (n % 4) * 3, cx + span + 8, wingY + 16);
+	g.stroke();
+	const cartY = top + (bot - top) * 0.22;
+	g.strokeStyle = ink;
+	g.lineWidth = 3;
+	g.beginPath();
+	g.roundRect(cx - 28, cartY - 22, 56, 46, 16);
+	g.stroke();
+	drawSpeciesSigil(g, cx, cartY, species, ink);
+	const step = 1 + (n % 3);
+	for (let i = 0; i < step; i++) {
+		const y = bot + i * (plinth / step);
+		const grow = 16 + i * 14;
+		g.fillStyle = i % 2 ? shade : stone;
+		g.fillRect(lx(bot) - grow, y, rx(bot) - lx(bot) + grow * 2, plinth / step);
+		g.strokeStyle = inkDark;
+		g.strokeRect(lx(bot) - grow, y, rx(bot) - lx(bot) + grow * 2, plinth / step);
+	}
+	return cnv;
+}
+function drawObeliskMark(g, x, y, w, style, glyph, ink, dark) {
+	g.save();
+	g.translate(x, y);
+	g.strokeStyle = ink;
+	g.fillStyle = ink;
+	g.lineWidth = Math.max(1.6, w * 0.06);
+	g.lineCap = "round";
+	g.lineJoin = "round";
+	const h = w * 0.72;
+	if (style === 0) {
+		if (glyph % 3 === 0) {
+			g.beginPath();
+			g.arc(0, -h * 0.05, h * 0.28, 0, Math.PI * 2);
+			g.stroke();
+			g.beginPath();
+			g.moveTo(-h * 0.45, h * 0.15);
+			g.quadraticCurveTo(0, -h * 0.2, h * 0.5, h * 0.05);
+			g.stroke();
+		} else if (glyph % 3 === 1) {
+			g.beginPath();
+			g.moveTo(-w * 0.2, h * 0.35);
+			g.lineTo(0, -h * 0.4);
+			g.lineTo(w * 0.16, h * 0.35);
+			g.moveTo(0, -h * 0.05);
+			g.lineTo(w * 0.28, -h * 0.2);
+			g.stroke();
+		} else {
+			g.beginPath();
+			g.moveTo(-w * 0.32, -h * 0.2);
+			g.lineTo(w * 0.32, -h * 0.2);
+			g.moveTo(-w * 0.22, 0);
+			g.lineTo(w * 0.28, 0.08 * h);
+			g.moveTo(-w * 0.3, h * 0.22);
+			g.lineTo(w * 0.2, h * 0.28);
+			g.stroke();
+		}
+	} else if (style === 1) {
+		for (let i = 0; i < 3; i++) {
+			g.beginPath();
+			g.moveTo(-w * 0.28 + i * w * 0.18, h * 0.3);
+			g.lineTo(-w * 0.05 + i * w * 0.12, -h * 0.35);
+			g.stroke();
+		}
+	} else if (style === 2) {
+		g.beginPath();
+		g.arc(0, 0, h * 0.32, 0, Math.PI * 2);
+		g.stroke();
+		g.beginPath();
+		g.arc(0, 0, h * 0.12, 0, Math.PI * 2);
+		g.fill();
+	} else if (style === 3) {
+		g.strokeRect(-w * 0.22, -h * 0.32, w * 0.44, h * 0.64);
+		g.beginPath();
+		g.moveTo(0, -h * 0.32);
+		g.lineTo(0, h * 0.32);
+		g.stroke();
+	} else if (style === 4) {
+		g.beginPath();
+		g.moveTo(0, h * 0.34);
+		g.lineTo(-w * 0.16, 0);
+		g.lineTo(0, -h * 0.38);
+		g.lineTo(w * 0.16, -h * 0.02);
+		g.closePath();
+		g.stroke();
+	} else if (style === 5) {
+		g.beginPath();
+		g.moveTo(-w * 0.34, 0);
+		g.bezierCurveTo(-w * 0.1, -h * 0.4, w * 0.1, h * 0.4, w * 0.34, 0);
+		g.stroke();
+	} else {
+		g.beginPath();
+		g.moveTo(0, -h * 0.36);
+		g.lineTo(w * 0.2, 0);
+		g.lineTo(0, h * 0.36);
+		g.lineTo(-w * 0.2, 0);
+		g.closePath();
+		g.stroke();
+	}
+	if (dark && glyph % 4 === 0) {
+		g.strokeStyle = dark;
+		g.globalAlpha = 0.65;
+		g.beginPath();
+		g.moveTo(-w * 0.3, h * 0.42);
+		g.lineTo(w * 0.3, h * 0.42);
+		g.stroke();
+	}
+	g.restore();
+}
+function drawSpeciesSigil(g, x, y, species, ink) {
+	g.save();
+	g.translate(x, y);
+	g.strokeStyle = ink;
+	g.fillStyle = ink;
+	g.lineWidth = 2;
+	const s = species.toLowerCase();
+	if (s.includes("bat") || s.includes("moth") || s.includes("butterfly")) {
+		g.beginPath();
+		g.moveTo(0, 2);
+		g.quadraticCurveTo(-16, -10, -8, 8);
+		g.quadraticCurveTo(-4, 2, 0, 2);
+		g.quadraticCurveTo(4, 2, 8, 8);
+		g.quadraticCurveTo(16, -10, 0, 2);
+		g.stroke();
+	} else if (s.includes("crane") || s.includes("swan") || s.includes("bird") || s.includes("falcon") || s.includes("flamingo") || s.includes("owl")) {
+		g.beginPath();
+		g.moveTo(-8, 6);
+		g.quadraticCurveTo(0, -12, 10, 2);
+		g.lineTo(4, 4);
+		g.stroke();
+	} else if (s.includes("scarab") || s.includes("beetle") || s.includes("crab")) {
+		g.beginPath();
+		g.ellipse(0, 0, 8, 5, 0, 0, Math.PI * 2);
+		g.stroke();
+		g.beginPath();
+		g.moveTo(-6, -2);
+		g.lineTo(-12, -8);
+		g.moveTo(6, -2);
+		g.lineTo(12, -8);
+		g.stroke();
+	} else if (s.includes("fox") || s.includes("wolf") || s.includes("lynx") || s.includes("cat")) {
+		g.beginPath();
+		g.moveTo(-8, 6);
+		g.lineTo(-6, -8);
+		g.lineTo(0, -2);
+		g.lineTo(6, -8);
+		g.lineTo(8, 6);
+		g.stroke();
+	} else if (s.includes("squid") || s.includes("frog") || s.includes("seal") || s.includes("turtle") || s.includes("shrimp")) {
+		g.beginPath();
+		g.arc(0, -2, 5, 0, Math.PI * 2);
+		g.moveTo(-4, 4);
+		g.quadraticCurveTo(-10, 12, -2, 8);
+		g.moveTo(4, 4);
+		g.quadraticCurveTo(10, 12, 2, 8);
+		g.stroke();
+	} else {
+		g.beginPath();
+		g.arc(0, 0, 6, 0, Math.PI * 2);
+		g.moveTo(0, -11);
+		g.lineTo(0, -6);
+		g.moveTo(0, 6);
+		g.lineTo(0, 11);
+		g.moveTo(-11, 0);
+		g.lineTo(-6, 0);
+		g.moveTo(6, 0);
+		g.lineTo(11, 0);
+		g.stroke();
+	}
+	g.restore();
+}
 function propSprite(kit, kind) {
 	const own = ((kit % 64) + 64) % 64;
+	if (kind === "spire") return obeliskArt(own);
 	const style = styleOf(own);
 	if (style >= 10 && (kind === "house" || kind === "hall" || kind === "lab")) {
 		const built = pic(`/land/rebuild/${style}/house.png?v=style1`);
@@ -13632,7 +13955,7 @@ export function renderLand(ctx, w, h, land) {
 	ctx.translate(-camX * scale + shakeX, -camY * scale + shakeY);
 	ctx.scale(scale, scale);
 	ctx.imageSmoothingEnabled = true;
-	ctx.imageSmoothingQuality = "high";
+	ctx.imageSmoothingQuality = "medium";
 	const ground = paintGround(kit, land.zone);
 	if (ground) {
 		if (land.zone === "station") ctx.drawImage(ground, 0, 0, aw, ah);

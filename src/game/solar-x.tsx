@@ -2235,7 +2235,8 @@ export function SolarXGame() {
       }
       const w = viewW;
       const h = viewH;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rawDpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(Math.min(w, h) < 520 ? 1.5 : 2, rawDpr);
       const bw = Math.max(1, Math.floor(w * dpr));
       const bh = Math.max(1, Math.floor(h * dpr));
       if (view.width !== bw || view.height !== bh) {
@@ -2279,7 +2280,7 @@ export function SolarXGame() {
             }
           } else if (releaseLiveRef.current) {
             releaseEdge = true;
-            releasePowerRef.current = releaseAccRef.current >= 2 ? 2.7 : 1;
+            releasePowerRef.current = 1 + Math.min(1, releaseAccRef.current / 1.6) * 9;
             releaseLiveRef.current = false;
             releaseAccRef.current = 0;
           }
@@ -3435,7 +3436,14 @@ export function SolarXGame() {
           if (body) requestLand(body);
           return true;
         }
-        if (e.code === "KeyU" && hud.focusKind === "star") { openEvolve(hud.focusId); return true; }
+        if (e.code === "KeyU") {
+          const sim = simRef.current;
+          const focus = sim?.bodies.find((b) => b.id === sim.selectedId && !b.dead);
+          const star = sim ? starOf(sim) : null;
+          const id = focus && focus.kind === "planet" && focus.team === 0 ? focus.id : star?.id ?? -1;
+          if (id >= 0) openEvolve(id);
+          return true;
+        }
         if (e.code === "KeyB") {
           if (hud.holeNear && !hud.sealing) pressSeal();
           else pressHole();
@@ -4208,32 +4216,44 @@ export function SolarXGame() {
               </p>
             </div>
           ) : null}
-          {!landed && mode === "play" && hud.focusKind === "star" ? (
-            <button
-              type="button"
-              className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
-              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-              data-unlock="evolve"
-              onClick={() => openEvolve(hud.focusId)}
-            >
-              Evolve
-              <KeyHint k="U" />
-            </button>
-          ) : !landed && mode === "play" && hud.focusKind === "planet" ? (
-            <button
-              type="button"
-              className="pointer-events-auto relative mt-2 w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
-              style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-              data-unlock="land"
-              onClick={() => {
-                const sim = simRef.current;
-                const body = sim?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
-                if (body) requestLand(body);
-              }}
-            >
-              Land
-              <KeyHint k="Enter" />
-            </button>
+          {!landed && mode === "play" ? (
+            <div className="mt-2 flex items-center gap-1.5">
+              <button
+                type="button"
+                className="pointer-events-auto relative w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                data-unlock="evolve"
+                onClick={() => {
+                  const sim = simRef.current;
+                  const focus = sim?.bodies.find((b) => b.id === sim.selectedId && !b.dead);
+                  const star = sim ? starOf(sim) : null;
+                  const id = focus && focus.kind === "planet" && focus.team === 0 ? focus.id : star?.id ?? -1;
+                  if (id >= 0) openEvolve(id);
+                }}
+              >
+                Evolve
+                <KeyHint k="U" />
+              </button>
+              {hud.focusKind === "planet" && (() => {
+                const body = simRef.current?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
+                return !!body && (body.life >= 1 || !!body.accursed);
+              })() ? (
+                <button
+                  type="button"
+                  className="pointer-events-auto relative w-fit rounded-full bg-cover bg-center px-4 py-1.5 text-xs text-[#fff6e4] ring-1 ring-[#e8c56a]/80"
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  data-unlock="land"
+                  onClick={() => {
+                    const sim = simRef.current;
+                    const body = sim?.bodies.find((b) => b.id === hud.focusId && !b.dead && b.kind === "planet");
+                    if (body && (body.life >= 1 || body.accursed)) requestLand(body);
+                  }}
+                >
+                  Land
+                  <KeyHint k="Enter" />
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           {!landed && mode === "play" && hud.canWarp ? (
@@ -6615,11 +6635,10 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p><span className="text-[#e8c56a]">Camera.</span> Drag the sky to turn the view. Pinch, or scroll, to zoom. Center (C) snaps the view back onto the star.</p>
             <p><span className="text-[#e8c56a]">Select.</span> Tap a body. Absorb, Release, Land, Warp, Evolve, and Manage all act on the current selection.</p>
             <p><span className="text-[#e8c56a]">Absorb (E).</span> A tap takes the nearest loose body. Hold it and the star keeps pulling the next body into orbit. The name under the button is what you are holding.</p>
-            <p><span className="text-[#e8c56a]">Release (F or Space).</span> Throws what you are holding. Hold the button and a gold fill climbs it. A full hold throws harder and aims toward a nearby enemy. The button rings red when the throw is a planet.</p>
+            <p><span className="text-[#e8c56a]">Release (F or Space).</span> Throws what you are holding. Hold the button and a gold fill climbs it. The longer the hold, the harder the throw. A full hold leaves at about ten times the speed of a tap, and it aims toward a nearby enemy. The button rings red when the throw is a planet.</p>
             <p><span className="text-[#e8c56a]">Black Hole (B).</span> Asks first. It needs a Brilliant Star or hotter. At 90% of a singularity the same button is a gamma ray burst. Standing on a black hole’s warning, B seals the hole instead of opening one.</p>
-            <p><span className="text-[#e8c56a]">Land (Enter).</span> Appears when a living world is selected. Puts The One on that world.</p>
+            <p><span className="text-[#e8c56a]">Evolve (U).</span> Always on screen in the sky. It opens the selected world’s upgrades, or your star’s if no world is selected. Land (Enter) sits to its right when the selected world has life.</p>
             <p><span className="text-[#e8c56a]">Warp (V).</span> Appears once warp is charged. Jumps to another part of the universe.</p>
-            <p><span className="text-[#e8c56a]">Evolve (U).</span> Appears when your star is selected. Opens that star’s upgrades. From Manage, U evolves the selected world or star.</p>
             <p><span className="text-[#e8c56a]">Resources.</span> 1 gold, 2 diamonds, 3 helium-3, 4 manna. Each opens that store.</p>
             <p><span className="text-[#e8c56a]">Events (J).</span> The line under the center button is the latest thing that happened. Open it for the history and the year of each entry.</p>
             <p><span className="text-[#e8c56a]">Pause (P).</span> Volume is beside it (M). Save is K. In the save window, pick a file, then Save writes this visit over it or Load restores it. On the title screen, L opens Load. While paused: Guide is G, Create Planet is C, Manage is N. Manage can Land, Destroy, or Evolve the selection. Escape closes the open sheet.</p>

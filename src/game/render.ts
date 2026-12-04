@@ -189,9 +189,12 @@ function drawSky(ctx: CanvasRenderingContext2D, sim: Sim, w: number, h: number, 
     const y = ((s.sy * h + camY * s.d * 0.55) % h + h) % h;
     ctx.globalAlpha = s.a;
     ctx.fillStyle = s.c || (s.d > 0.6 ? "#efeae0" : "#9a958a");
-    ctx.beginPath();
-    ctx.arc(x, y, s.r, 0, Math.PI * 2);
-    ctx.fill();
+    if (s.r < 0.55) ctx.fillRect(x, y, 1, 1);
+    else {
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   drawMarvels(ctx, sim, w, h);

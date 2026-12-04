@@ -2511,7 +2511,7 @@ export function releaseNearest(sim, events, power = 1) {
 	let nx = (best.x - star.x) / bestD;
 	let ny = (best.y - star.y) / bestD;
 	const boost = Math.max(1, power);
-	if (boost > 1.5) {
+	if (boost > 6) {
 		let foe = null;
 		let foeD = 3400;
 		for (const b of sim.bodies) {
