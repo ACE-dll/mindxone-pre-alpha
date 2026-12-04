@@ -9,6 +9,7 @@ import { freshSky } from "./places";
 import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, applySpoils, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, spoilSnapshot, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
+import { LandMap } from "./land-map";
 import {
   createSim,
   createPreview,
@@ -528,6 +529,7 @@ export function SolarXGame() {
   const [mintBloom, setMintBloom] = useState(false);
   const [forgeOpen, setForgeOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [landed, setLanded] = useState(false);
   const [wheelOpen, setWheelOpen] = useState(false);
   const wheelRef = useRef(false);
@@ -798,6 +800,7 @@ export function SolarXGame() {
   function setModeBoth(next: Mode) {
     keysRef.current.clear();
     if (next === "play") {
+      setMapOpen(false);
       const active = document.activeElement;
       if (active instanceof HTMLElement && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) {
         active.blur();
@@ -3173,6 +3176,7 @@ export function SolarXGame() {
       if (fieldFocused()) return false;
       if (e.repeat && e.code !== "ArrowLeft" && e.code !== "ArrowRight") return false;
       if (e.code === "Escape") {
+        if (mapOpen) { setMapOpen(false); return true; }
         if (mixOpen) { setMixOpen(false); return true; }
         if (wheelOpen) { wheelRef.current = false; setWheelOpen(false); return true; }
         if (hintsOpen) { setHintsOpen(false); return true; }
@@ -3671,6 +3675,15 @@ export function SolarXGame() {
                 Guide
                 <KeyHint k="G" />
               </button>
+              {landed ? (
+                <button
+                  type="button"
+                  className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                  onClick={() => setMapOpen(true)}
+                >
+                  Map
+                </button>
+              ) : null}
               <button
                 type="button"
                 data-unlock="pauseMenu"
@@ -3721,6 +3734,17 @@ export function SolarXGame() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {mapOpen && landed && mode === "paused" ? (
+        <LandMap
+          zone={String(landRef.current.zone || "town")}
+          door={landRef.current.door | 0}
+          nx={Number.isFinite(Number(landRef.current.x)) ? Number(landRef.current.x) : 0.5}
+          ny={Number.isFinite(Number(landRef.current.y)) ? Number(landRef.current.y) : 0.5}
+          place={landName || "This world"}
+          onClose={() => setMapOpen(false)}
+        />
       ) : null}
 
       {guideOpen ? (
@@ -4585,15 +4609,25 @@ export function SolarXGame() {
             return (
               <>
                 {landed ? (
-                  <button
-                    type="button"
-                    className="relative mb-3 w-full rounded-full bg-cover bg-center py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
-                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                    onClick={openOne}
-                  >
-                    The One
-                    <KeyHint k="O" />
-                  </button>
+                  <div className="mb-3 flex gap-2">
+                    <button
+                      type="button"
+                      className="relative min-w-0 flex-1 rounded-full bg-cover bg-center py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={openOne}
+                    >
+                      The One
+                      <KeyHint k="O" />
+                    </button>
+                    <button
+                      type="button"
+                      className="relative min-w-0 flex-1 rounded-full bg-cover bg-center py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => setMapOpen(true)}
+                    >
+                      Map
+                    </button>
+                  </div>
                 ) : null}
                 {living ? (
                   <div className="mb-3 flex items-center gap-2">
@@ -5241,6 +5275,7 @@ export function SolarXGame() {
             logHeld.current = false;
             setGuideOpen(false);
             setManageOpen(false);
+            setMapOpen(false);
             guideHeld.current = false;
             gammaAskRef.current = false;
             setGammaAsk(false);
@@ -6489,7 +6524,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
             <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
             <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
-            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong. They cost 100 tons, then 1,000 tons, then 10,000 tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
+            <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. Map, beside it, is this world: every tile, the paths between them, and the key buildings. The gold hole is you. North is up. Pinch or use the buttons to zoom. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong. They cost 100 tons, then 1,000 tons, then 10,000 tons of manna. Manage still holds Land, Destroy, and Evolve.</p>
           </GuideBlock>
           <GuideBlock title="The One">
             <p>You are The One. There are two ways to play. Star Lord mode is the sky. Land mode is a world under your feet.</p>
