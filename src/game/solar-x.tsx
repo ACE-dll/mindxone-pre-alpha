@@ -6,7 +6,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
 import { freshSky } from "./places";
-import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, applySpoils, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, spoilSnapshot, stepLand, stepLevelUp, takeLoot } from "./land";
+import { DROP_END, DROP_FALL, ICE_YEARS, adoptClimate, answerDuel, answerStay, applyArk, applyArkFlee, applyArkTale, applyLoot, applyScars, applySpoils, arkFledOf, arkManaGift, arkRecord, arkSeenOf, arkToldOf, armLandArt, beginLand, beginLevelUp, bindWar, chooseArt, clearLandMemory, dojoChoices, dojoSnapshot, endLandClip, enterHearth, firstWorldName, forceScriptFire, freshLand, grantInnatePush, grantSanctuaryYears, guideSanctuary, invadeGodLives, kinSnapshot, landClipActive, landScreen, lootNear, lootPoint, lootSnapshot, nextSanctArt, pardonArk, passPlanetYears, skyWeather, nearLivingSpire, pickLandFolk, planetScars, rememberArts, rememberDojo, rememberKin, renderLand, resetVant, restoreDojo, restoreGuideSanctuary, restoreKin, restoreSanctGifts, resumeLand, sanctGiftSnapshot, sealDojo, setFirstWorld, spoilSnapshot, stepLand, stepLevelUp, takeLoot } from "./land";
 import { arkWatchState, resetArkWatch, restoreArkWatch } from "./land-world";
 import { footGround, planInvasion } from "./land-world";
 import { LandMap } from "./land-map";
@@ -552,7 +552,9 @@ export function SolarXGame() {
   const bankHeld = useRef(false);
   const duelAskRef = useRef<null | string>(null);
   duelAskRef.current = duelAsk;
-  const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean }>({ masterWait: 0, student: true });
+  const [duelMeta, setDuelMeta] = useState<{ masterWait: number; student: boolean; masterGone?: boolean; pupil?: boolean }>({ masterWait: 0, student: true });
+  const [stayAsk, setStayAsk] = useState<null | { id: string; name?: string; reconsider?: boolean }>(null);
+  const stayAskRef = useRef("");
   const [lootAsk, setLootAsk] = useState<null | { id: string; kind: string; amount: number; name: string; purse?: string }>(null);
   const lootRef = useRef(lootAsk);
   lootRef.current = lootAsk;
@@ -564,10 +566,11 @@ export function SolarXGame() {
   const [medHide, setMedHide] = useState(false);
   const [medShade, setMedShade] = useState(0);
   const medShadeRef = useRef(0);
-  const veilRef = useRef({ on: false, t: 0, applied: false, hidUi: false, land: false });
+  const veilRef = useRef({ on: false, t: 0, applied: false, hidUi: false, land: false, slow: false });
   const veilApply = useRef<null | (() => void)>(null);
   const washShown = useRef(0);
   const [wash, setWash] = useState(0);
+  const [veilDark, setVeilDark] = useState(false);
   const [uiGone, setUiGone] = useState(false);
   const bannerRef = useRef("");
   const [banner, setBanner] = useState<null | { text: string; alpha: number; red: boolean; gold?: boolean }>(null);
@@ -991,6 +994,9 @@ export function SolarXGame() {
         else delete body.arkSeen;
         if (arkFledOf(land.place)) body.arkFled = true;
         else delete body.arkFled;
+        const kin = kinSnapshot(land.place);
+        if (kin) body.kin = kin;
+        else delete body.kin;
       }
     }
     land.on = false;
@@ -1002,6 +1008,9 @@ export function SolarXGame() {
     land.med = 0;
     land.intro = "";
     land.pendingWar = false;
+    land.kinAsk = null;
+    land.hearth = false;
+    land.hearthSaid = false;
     setLanded(false);
     setLandName("");
     setLeaveAsk(false);
@@ -1010,6 +1019,8 @@ export function SolarXGame() {
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
+    setStayAsk(null);
+    stayAskRef.current = "";
     setTradeAsk(false);
     tradeAskRef.current = false;
     setTradeOpen(false);
@@ -1023,18 +1034,21 @@ export function SolarXGame() {
     pushBanner("", 0, false);
   }
 
-  function beginVeil(apply: () => void, land = false) {
+  function beginVeil(apply: () => void, land = false, slow = false) {
     if (veilRef.current.on) return;
-    veilRef.current = { on: true, t: 0, applied: false, hidUi: true, land };
+    veilRef.current = { on: true, t: 0, applied: false, hidUi: true, land, slow };
     veilApply.current = apply;
     washShown.current = 0;
     setWash(0);
+    setVeilDark(!!slow);
     setUiGone(true);
     setManageOpen(false);
     setLeaveAsk(false);
     setMedAsk(null);
     setDuelAsk(null);
     duelAskRef.current = null;
+    setStayAsk(null);
+    stayAskRef.current = "";
     setTradeAsk(false);
     tradeAskRef.current = false;
     setTradeOpen(false);
@@ -1075,6 +1089,15 @@ export function SolarXGame() {
     duelAskRef.current = next;
     setDuelAsk(next);
     if (next === "who") setDuelMeta(dojoChoices(land));
+  }
+
+  function pickStay(yes: boolean) {
+    const land = landRef.current;
+    const go = answerStay(land, yes);
+    const ask = land.kinAsk || null;
+    stayAskRef.current = ask ? ask.id + (ask.reconsider ? ":2" : ":1") : "";
+    setStayAsk(ask);
+    if (go) beginVeil(() => enterHearth(landRef.current), false, true);
   }
 
   function invasionBrief(prefix = "") {
@@ -1310,7 +1333,7 @@ export function SolarXGame() {
     }
   }, [cue]);
 
-  function landBody(body: { id: number; name: string; life: number; prominence?: number; spoils?: { zone: string; door: number; id: string; kind: string; amount: number; x: number; y: number; name: string; purse: string }[]; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } } }) {
+  function landBody(body: { id: number; name: string; life: number; prominence?: number; spoils?: { zone: string; door: number; id: string; kind: string; amount: number; x: number; y: number; name: string; purse: string }[]; accursed?: boolean; weather?: string; folkEra?: number; ruins?: { id: string; at: number; need: number; forever?: boolean }[]; loot?: string[]; arkAt?: number; arkPeace?: boolean; arkTold?: boolean; arkSeen?: boolean; arkFled?: boolean; dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number } }; kin?: { women: { id: string; name: string }[]; home: number; asks: Record<string, number>; union: number; arts: Record<string, number> } }) {
     const sim = simRef.current;
     if (!sim) return;
     if (!(body.life >= 1 || body.accursed)) {
@@ -1337,6 +1360,7 @@ export function SolarXGame() {
     applyArkTale(body.name || "", !!body.arkSeen);
     applyArkFlee(body.name || "", !!body.arkFled);
     restoreDojo(body.name || "", body.dojo);
+    restoreKin(body.name || "", body.kin);
     landRef.current.year = sim.years;
     grantInnatePush(body.name || "", sim.years, Math.floor(body.life));
     landRef.current.planetId = body.id;
@@ -1727,6 +1751,9 @@ export function SolarXGame() {
         else delete body.arkFled;
         const snap = dojoSnapshot(land.place);
         if (snap) body.dojo = snap;
+        const kin = kinSnapshot(land.place);
+        if (kin) body.kin = kin;
+        else delete body.kin;
       }
       clone.land = {
         on: true,
@@ -2137,25 +2164,44 @@ export function SolarXGame() {
       if (veil.on) {
         veil.t += frameDt;
         const t = veil.t;
-        const landDive = veil.land;
-        const hand = 0.32;
-        const flight = 1.9;
-        const rise = landDive ? hand + flight - 0.45 : 0.9;
-        const fadeIn = landDive ? 0.45 : 0.55;
-        const hold = 1.16;
-        const fadeOut = 0.85;
-        const peak = rise + fadeIn;
         let nextWash = 0;
-        if (t < rise) nextWash = landDive ? 0 : (t / rise) * 0.28;
-        else if (t < peak) {
-          const u = (t - rise) / fadeIn;
-          const s = landDive ? u * u * u : u * u * (3 - 2 * u);
-          nextWash = landDive ? s : 0.28 + s * 0.72;
-        } else if (t < peak + hold) nextWash = 1;
-        else {
-          const u = Math.min(1, (t - peak - hold) / fadeOut);
-          const s = u * u * (3 - 2 * u);
-          nextWash = 1 - s;
+        let peak = 0;
+        let hold = 0;
+        let fadeOut = 0;
+        if (veil.slow) {
+          const fadeTo = 5;
+          hold = 0.25;
+          fadeOut = 1.8;
+          peak = fadeTo;
+          if (t < fadeTo) {
+            const u = t / fadeTo;
+            nextWash = u * u * (3 - 2 * u);
+          } else if (t < fadeTo + hold) nextWash = 1;
+          else {
+            const u = Math.min(1, (t - fadeTo - hold) / fadeOut);
+            const s = u * u * (3 - 2 * u);
+            nextWash = 1 - s;
+          }
+        } else {
+          const landDive = veil.land;
+          const hand = 0.32;
+          const flight = 1.9;
+          const rise = landDive ? hand + flight - 0.45 : 0.9;
+          const fadeIn = landDive ? 0.45 : 0.55;
+          hold = 1.16;
+          fadeOut = 0.85;
+          peak = rise + fadeIn;
+          if (t < rise) nextWash = landDive ? 0 : (t / rise) * 0.28;
+          else if (t < peak) {
+            const u = (t - rise) / fadeIn;
+            const s = landDive ? u * u * u : u * u * (3 - 2 * u);
+            nextWash = landDive ? s : 0.28 + s * 0.72;
+          } else if (t < peak + hold) nextWash = 1;
+          else {
+            const u = Math.min(1, (t - peak - hold) / fadeOut);
+            const s = u * u * (3 - 2 * u);
+            nextWash = 1 - s;
+          }
         }
         if (t >= peak && !veil.applied) {
           veil.applied = true;
@@ -2167,10 +2213,12 @@ export function SolarXGame() {
           setWash(nextWash);
         }
         const whiteDone = t >= peak + hold + fadeOut && nextWash <= 0.02;
-        if (whiteDone || t > 12) {
+        if (whiteDone || t > 14) {
           veil.on = false;
+          veil.slow = false;
           washShown.current = 0;
           setWash(0);
+          setVeilDark(false);
         }
       }
       if (veilRef.current.hidUi && !veilRef.current.on && !(landRef.current.on && landRef.current.dropping)) {
@@ -2299,6 +2347,7 @@ export function SolarXGame() {
           if (landPre.on) sim.prominence = landPre.prominence || 0;
           if (world) {
             rememberDojo(world.name, world.dojo);
+            rememberKin(world.name, world.kin);
             if (world.accursed && world.life >= 4) {
               world.accursed = false;
               landPre.accursed = false;
@@ -2310,7 +2359,7 @@ export function SolarXGame() {
           }
           const axes = readAxes();
           const veiled = veilRef.current.on;
-          const asking = medAskRef.current != null || !!(landPre.duelPrompt);
+          const asking = medAskRef.current != null || !!(landPre.duelPrompt) || !!landPre.kinAsk;
           landRef.current.posing = asking || !!landRef.current.downed;
           if (landRef.current.downed) landRef.current.dropT = (landRef.current.dropT || 0) + frameDt;
           const keys = qaRef.current ? new Set(qaRef.current) : keysRef.current;
@@ -2463,12 +2512,21 @@ export function SolarXGame() {
             else delete world.arkFled;
             const snap = dojoSnapshot(landNow.place);
             if (snap) world.dojo = snap;
+            const kin = kinSnapshot(landNow.place);
+            if (kin) world.kin = kin;
+            else delete world.kin;
           }
           const prompt = landNow.duelPrompt || "";
           if ((prompt || null) !== (duelAskRef.current || null)) {
             duelAskRef.current = prompt || null;
             setDuelAsk(prompt || null);
             if (prompt === "who") setDuelMeta(dojoChoices(landNow));
+          }
+          const stay = landNow.kinAsk || null;
+          const stayKey = stay ? stay.id + (stay.reconsider ? ":2" : ":1") : "";
+          if (stayKey !== stayAskRef.current) {
+            stayAskRef.current = stayKey;
+            setStayAsk(stay);
           }
           const trading = landNow.tradePrompt === "offer";
           if (trading !== tradeAskRef.current) {
@@ -3100,7 +3158,7 @@ export function SolarXGame() {
     if (found.name === "fruit") {
       if (gained < 0) {
         ensureAudio().play("coins", 0.6);
-        showHint(found.kind === "basket" ? "The offering is sweet." : "The fruit is sweet. You feel steadier.");
+        showHint(found.kind === "basket" ? "The offering is sweet. Energy returns." : "The fruit is sweet. You feel steadier.");
       }
     } else if (sim && gained > 0) {
       const manna = found.purse === "manna" || found.kind === "manna";
@@ -3193,6 +3251,7 @@ export function SolarXGame() {
         if (bankOpen) { closeBank(); return true; }
         if (leaveAsk) { setLeaveAsk(false); return true; }
         if (medAsk) { setMedAsk(null); return true; }
+        if (stayAsk) { pickStay(false); return true; }
         if (duelAsk) { pickDuel("no"); return true; }
         if (tradeAsk && !tradeOpen) {
           landRef.current.tradePrompt = "";
@@ -3279,10 +3338,16 @@ export function SolarXGame() {
         }
         return true;
       }
+      if (stayAsk) {
+        if (e.code === "KeyY" || e.code === "Enter") { pickStay(true); return true; }
+        if (e.code === "KeyN") { pickStay(false); return true; }
+        return true;
+      }
       if (duelAsk) {
         if (duelAsk === "who") {
           if (e.code === "Digit1" || e.code === "KeyM") { pickDuel("master"); return true; }
           if (e.code === "Digit2" || e.code === "KeyS") { pickDuel("student"); return true; }
+          if (e.code === "Digit3" || e.code === "KeyP") { if (duelMeta.pupil) pickDuel("pupil"); return true; }
           if (e.code === "KeyN") { pickDuel("no"); return true; }
           return true;
         }
@@ -4226,7 +4291,7 @@ export function SolarXGame() {
                     ) : (
                     <button
                       type="button"
-                      className="relative rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                      className="relative z-30 shrink-0 rounded-full bg-cover bg-center px-5 py-2 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
                       onClick={grabLoot}
                     >
@@ -4993,6 +5058,35 @@ export function SolarXGame() {
         </div>
       ) : null}
 
+      {stayAsk ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[75] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
+            <h2 className="font-display text-2xl leading-tight text-white">
+              {stayAsk.reconsider ? "Will you stay with me? It would mean the world to me if you reconsidered." : "Will you stay with me?"}
+            </h2>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                onClick={() => pickStay(true)}
+              >
+                Yes
+                <KeyHint k="Y" />
+              </button>
+              <button
+                type="button"
+                className="relative flex-1 rounded-full bg-black/40 py-2.5 text-sm font-medium text-white ring-1 ring-[#e8c56a]"
+                onClick={() => pickStay(false)}
+              >
+                No
+                <KeyHint k="N" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {duelAsk ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[74] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto w-full max-w-xs rounded-2xl bg-[#0c0d12]/95 p-5 text-center ring-1 ring-[#e8c56a]/80">
@@ -5027,6 +5121,17 @@ export function SolarXGame() {
                     <KeyHint k="2" inset />
                   </button>
                 </div>
+                {duelMeta.pupil ? (
+                  <button
+                    type="button"
+                    className="relative mt-3 w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                    style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                    onClick={() => pickDuel("pupil")}
+                  >
+                    Star Pupil
+                    <KeyHint k="3" inset />
+                  </button>
+                ) : null}
                 <button type="button" className="mt-3 text-xs uppercase tracking-[0.16em] text-white/55" onClick={() => pickDuel("no")}>
                   No
                 <KeyHint k="N" />t now
@@ -5096,7 +5201,7 @@ export function SolarXGame() {
       ) : null}
 
       <div className="med-shade pointer-events-none absolute inset-0 z-[90] bg-black" style={{ opacity: medShade }} />
-      <div className="med-shade pointer-events-none absolute inset-0 z-[100] bg-white" style={{ opacity: wash }} />
+      <div className={"med-shade pointer-events-none absolute inset-0 z-[100] " + (veilDark ? "bg-black" : "bg-white")} style={{ opacity: wash }} />
       <div className="pointer-events-none absolute inset-0 z-[92] bg-black" style={{ opacity: wakeShade }} />
       {banner ? (
         <div className="med-shade pointer-events-none absolute inset-0 z-[96] grid place-items-center px-6">
@@ -5190,6 +5295,7 @@ export function SolarXGame() {
               for (const body of next.bodies) {
                 if (body.kind !== "planet" || !body.name) continue;
                 if (body.dojo) restoreDojo(body.name, body.dojo);
+                if (body.kin) restoreKin(body.name, body.kin);
                 applyLoot(body.name, body.loot);
                 applySpoils(body.name, body.spoils);
                 applyArk(body.name, body.arkAt, body.arkPeace);
@@ -6521,7 +6627,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p>A short tap of Energy, while he is not already dashing, opens the art wheel and time stops. Push the stick toward a slot, or press 1 through 5. 1 is Air, 2 is Ki, 3 is Fire, 4 is Ice, 5 is Lightning. Empty slots stay blank until the art is earned. The mark on the button is the art you have now.</p>
             <p>Melee is the upper round button, the E key. Tap it to punch. Hold it, then let go, to kick. A kick lunges the way he is facing.</p>
             <p>Energy Attack is the large round button, F or Space. A tap fires the equipped art. Hold it and a gold circle fills on the button. Let go to release the charged attack. Hold Lightning and, after one second of rising, the bolts keep coming until you let go or the Energy bar is empty.</p>
-            <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman you have selected is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
+            <p>Loot, or Eat, appears above Energy when you are close enough. It is the R key. Fruit from a woman near you is Eat. The Ark is different: hold the button. It counts down from ten seconds, and letting go stops the pull.</p>
             <p>Leave is at the top, the L key. It asks before you go. Yes is Y or Enter. No is N.</p>
             <p>Tap a person to learn their name. The camera eases in on them, and eases back out when you tap the ground. Scroll the wheel, or pinch, to zoom.</p>
             <p>Pause, volume, save, and the event line work the same as in the sky. The Guide is in the pause menu. Map, beside it, is this world: every tile, the paths between them, and the key buildings. The gold hole is you. North is up. Pinch or use the buttons to zoom. The One sits under the Energy bar. The O key opens it. Manna buys Flight Speed, Energy, Charge Speed, Defense, Melee, and Health. Each has three levels. Every level is half again as strong. They cost 100 tons, then 1,000 tons, then 10,000 tons of manna. Manage still holds Land, Destroy, and Evolve.</p>

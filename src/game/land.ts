@@ -355,6 +355,7 @@ var TALL = [
 var folks = [];
 var folkKey = "";
 var dojos = /* @__PURE__ */ new Map();
+var kinships = /* @__PURE__ */ new Map();
 var bolts = [];
 var civDown = [];
 var civSide = [];
@@ -935,6 +936,7 @@ export function clearLandMemory() {
 	weatherCache.clear();
 	thawSheets.clear();
 	dojos.clear();
+	kinships.clear();
 	sanctGifts.clear();
 	podSeen.clear();
 	godRoam.clear();
@@ -981,6 +983,7 @@ function holdWorld() {
 		bolts,
 		godGreeted,
 		dojos,
+		kinships,
 		prints,
 		motes,
 		sandMark,
@@ -1015,6 +1018,7 @@ function blankWorld() {
 	bolts = [];
 	godGreeted = false;
 	dojos = /* @__PURE__ */ new Map();
+	kinships = /* @__PURE__ */ new Map();
 	prints = [];
 	motes = [];
 	sandMark = /* @__PURE__ */ new Map();
@@ -1047,6 +1051,7 @@ function restoreWorld(snap) {
 	bolts = snap.bolts;
 	godGreeted = snap.godGreeted;
 	if (snap.dojos) dojos = snap.dojos;
+	if (snap.kinships) kinships = snap.kinships;
 	prints = snap.prints;
 	motes = snap.motes;
 	sandMark = snap.sandMark;
@@ -2073,38 +2078,157 @@ export function lootNear(land) {
 	}
 	return best;
 }
+function kinOf(place) {
+	const key = place || "";
+	let rec = kinships.get(key);
+	if (!rec) {
+		rec = { women: [], home: -1, asks: {}, union: -1, arts: {} };
+		kinships.set(key, rec);
+	}
+	return rec;
+}
+function childDue(land) {
+	const kin = land && kinships.get(land.place || "");
+	if (!kin || !(kin.women && kin.women.length) || !(kin.union >= 0)) return false;
+	return (land.year || 0) - kin.union >= 1;
+}
+function childMax(land) {
+	const def = oneMul(land, 3) * oneMul(land, 5);
+	return Math.max(30, Math.round(90 * def * 0.5));
+}
+function childPost(land) {
+	if (!childDue(land)) return "";
+	if (land.hearth && land.zone === "house") return "";
+	if (land.war && !land.warFlee) return "war";
+	if (land.zone === "arena") return "dojo";
+	if (land.zone === "sanctuary") return "seat";
+	return "";
+}
+function motherOf(land, id) {
+	const kin = land && kinships.get(land.place || "");
+	return !!(kin && kin.women && kin.women.some((w) => w.id === id));
+}
+function birthMother(land, id) {
+	const kin = land && kinships.get(land.place || "");
+	return !!(childDue(land) && kin && kin.women && kin.women[0] && kin.women[0].id === id);
+}
+function offerStay(land, folk) {
+	if (!land || !folk || land.kinAsk) return false;
+	const kin = kinOf(land.place);
+	if (kin.women.some((w) => w.id === folk.id)) return false;
+	if (kin.women.length >= 3) return false;
+	const asked = kin.asks[folk.id] || 0;
+	if (asked >= 2) return false;
+	land.kinAsk = { id: folk.id, name: folk.name || "She", reconsider: asked === 1 };
+	folk.say = asked === 1 ? "Will you stay with me? It would mean the world to me if you reconsidered." : STAY_LINES[Math.abs(kinHash(folk.id)) % STAY_LINES.length];
+	folk.sayT = 3.8;
+	folk.sayCd = 2.4;
+	return true;
+}
+export function answerStay(land, yes) {
+	if (!land || !land.kinAsk) return false;
+	const id = land.kinAsk.id;
+	const reconsider = !!land.kinAsk.reconsider;
+	const folk = folks.find((one) => one.id === id);
+	const kin = kinOf(land.place);
+	land.kinAsk = null;
+	if (!yes) {
+		if (!reconsider) {
+			kin.asks[id] = 1;
+			if (folk) {
+				folk.reask = true;
+				folk.reaskT = 0;
+			}
+		} else kin.asks[id] = 2;
+		return false;
+	}
+	if (kin.women.length >= 3 && !kin.women.some((w) => w.id === id)) return false;
+	if (!kin.women.some((w) => w.id === id)) kin.women.push({ id, name: (folk && folk.name) || "She" });
+	if (!(kin.home >= 0)) kin.home = Math.abs(kinHash(id)) % 6;
+	if (!(kin.union >= 0)) kin.union = land.year || 0;
+	kin.asks[id] = 2;
+	if (folk) folk.reask = false;
+	return true;
+}
+export function kinSnapshot(place) {
+	const rec = kinships.get(place || "");
+	if (!rec) return null;
+	const women = (rec.women || []).slice(0, 3).map((w) => ({ id: w.id, name: w.name || "" }));
+	const asks = {};
+	if (rec.asks) {
+		for (const key of Object.keys(rec.asks)) {
+			const n = rec.asks[key] | 0;
+			if (n) asks[key] = n;
+		}
+	}
+	const arts = {};
+	if (rec.arts) {
+		for (const name of ["fire", "ice", "push", "ki", "lightning"]) if (rec.arts[name]) arts[name] = 1;
+	}
+	if (!women.length && !(rec.union >= 0) && !Object.keys(asks).length && !Object.keys(arts).length) return null;
+	return { women, home: typeof rec.home === "number" ? rec.home : -1, asks, union: rec.union >= 0 ? rec.union : -1, arts };
+}
+export function restoreKin(place, snap) {
+	if (!place || !snap) return;
+	const women = [];
+	const src = Array.isArray(snap.women) ? snap.women : [];
+	for (let i = 0; i < src.length && women.length < 3; i++) {
+		const id = String(src[i] && src[i].id || "");
+		if (!id || women.some((w) => w.id === id)) continue;
+		women.push({ id, name: String(src[i].name || "") });
+	}
+	const asks = {};
+	if (snap.asks) for (const key of Object.keys(snap.asks)) asks[key] = snap.asks[key] | 0;
+	const arts = {};
+	if (snap.arts) for (const name of ["fire", "ice", "push", "ki", "lightning"]) if (snap.arts[name]) arts[name] = 1;
+	kinships.set(place, {
+		women,
+		home: typeof snap.home === "number" ? snap.home : -1,
+		asks,
+		union: typeof snap.union === "number" ? snap.union : -1,
+		arts
+	});
+}
+export function rememberKin(place, snap) {
+	if (!place || !snap || kinships.has(place)) return;
+	restoreKin(place, snap);
+}
 function basketNear(land) {
 	const { cols, rows } = metrics(land.zone);
 	let best = null;
-	let bestD = 1.65;
+	let bestD = 2.8;
+	let marked = null;
 	for (const folk of folks) {
 		if (folk.camp !== "admire" || folk.hp <= 0 || (folk.fruit ?? 3) <= 0 || (folk.strikes || 0) >= 2) continue;
-		if (land.mark !== folk.id) continue;
 		const d = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+		const reach = land.mark === folk.id ? 3.6 : 2.8;
+		if (d > reach) continue;
+		if (land.mark === folk.id) marked = folk;
 		if (d < bestD) {
 			bestD = d;
 			best = folk;
 		}
 	}
-	if (!best) return null;
-	return { id: best.id, kind: "basket", amount: best.fruit ?? 3, name: "fruit" };
+	const pick = marked || best;
+	if (!pick) return null;
+	return { id: pick.id, kind: "basket", amount: pick.fruit ?? 3, name: "fruit" };
 }
-function tasteFruit(land) {
+function tasteFruit(land, offering) {
 	land.hp = Math.min(1, (land.hp || 0) + 0.06);
-	land.energy = Math.min(1, (land.energy || 0) + 1 / 3);
+	land.energy = Math.min(1, (land.energy || 0) + (offering ? 0.30 : 1 / 3));
 }
 export function takeLoot(land, id) {
 	if (!land?.on) return 0;
 	if (String(id).indexOf("admire-") === 0) {
 		const folk = folks.find((one) => one.id === id && one.camp === "admire" && one.hp > 0);
-		if (!folk || land.mark !== folk.id || (folk.fruit ?? 3) <= 0) return 0;
+		if (!folk || (folk.fruit ?? 3) <= 0) return 0;
 		const { cols, rows } = metrics(land.zone);
-		if (Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows) > 1.65) return 0;
+		if (Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows) > 3.6) return 0;
 		folk.fruit = (folk.fruit ?? 3) - 1;
 		fruitLeft.set(`${land.place}:${folk.id}`, folk.fruit);
-		tasteFruit(land);
+		tasteFruit(land, true);
 		queueProminence(land, 0.035);
-		if (folk.fruit <= 0) {
+		if (folk.fruit <= 0 && !offerStay(land, folk)) {
 			folk.say = STAY_LINES[Math.abs(kinHash(folk.id)) % STAY_LINES.length];
 			folk.sayT = 3.4;
 			folk.sayCd = 3.2;
@@ -2639,7 +2763,7 @@ function stepFlightAura(land, dt) {
 		const dist = Math.hypot((folk.x - land.x) * cols, (folk.y - land.y) * rows);
 		if (dist > reach) continue;
 		if (art === "ice") {
-			if (flightTouch(folk, land, 0.2)) freezeFolk(folk, 3);
+			if (flightTouch(folk, land, 0.2)) freezeFolk(folk, 3, land);
 			continue;
 		}
 		if (!flightTouch(folk, land, art === "lightning" ? 0.34 : 0.4)) continue;
@@ -2660,6 +2784,10 @@ function indoorZone(zone) {
 	return zone === "house" || zone === "hall" || zone === "arena" || zone === "lab" || zone === "bridge" || zone === "depot" || zone === "maze" || zone === "vault" || zone === "ark";
 }
 function enter(land, zone, x, y) {
+	if (land.hearth && land.zone === "house" && zone !== "house") {
+		land.hearth = false;
+		land.hearthSaid = false;
+	}
 	land.zone = zone;
 	land.x = x;
 	land.y = y;
@@ -2734,6 +2862,7 @@ function landingCell(land, gate, srcC, srcR) {
 }
 function door(land) {
 	if (land.preview || land.veilPhase) return;
+	if (stopHearth(land)) return;
 	const { cols, rows } = metrics(land.zone);
 	const c = Math.min(cols - 1, Math.max(0, Math.floor(land.x * cols)));
 	const r = Math.min(rows - 1, Math.max(0, Math.floor(land.y * rows)));
@@ -2820,6 +2949,8 @@ function blankFolk(spot) {
 		hp: folkLife(spot),
 		max: folkLife(spot),
 		camp: spot.camp || "",
+		child: !!spot.child,
+		post: spot.post || "",
 		skin: spot.skin || 0,
 		boss: !!spot.boss,
 		ward: spot.ward || "",
@@ -2965,7 +3096,8 @@ function ensureFolks(land) {
 	const night = nightNow(land.clock);
 	const masterOut = masterAbsent(land) ? 1 : 0;
 	const duelId = land.duel && land.duel.on ? land.duel.id || "" : "";
-	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}`;
+	const post = childPost(land);
+	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}:${post}:${land.hearth ? 1 : 0}`;
 	if (folkKey === key) return;
 	if (land.zone === "ark" && land.place && !looted.has(`${land.place}:ark:ark`) && !broken.has(`${land.place}:ark:ark`)) armArkWatch(land.place);
 	folkKey = key;
@@ -3053,6 +3185,8 @@ function ensureFolks(land) {
 		}
 	}
 	if (masterOut) spots = spots.filter((spot) => spot.id !== "dojo-master");
+	if (hearthVisit(land)) spots = hearthSpots(land);
+	else if (post) spots.push(childSpot(land, post));
 	if (land.zone === "arena" && land.duel && land.duel.on) seatDojo(spots, land);
 	const keptPlace = new Map();
 	for (let i = 0; i < folks.length; i++) {
@@ -3096,6 +3230,15 @@ function ensureFolks(land) {
 			folk.fruit = fruitLeft.has(key) ? fruitLeft.get(key) : 3;
 			folk.strikes = basketStrikes.get(key) || 0;
 			folk.met = false;
+		}
+		if (spot.child) {
+			folk.child = true;
+			folk.post = spot.post || post;
+			folk.name = "Star Pupil";
+			folk.scale = 0.62;
+			folk.max = childMax(land);
+			folk.hp = folk.max;
+			gone.delete(`${land.place}:star-pupil`);
 		}
 		const prev = keptPlace.get(folk.id);
 		if (prev && (folk.camp === "admire" || folk.camp === "watch")) {
@@ -3143,7 +3286,10 @@ function folkLine(land, folk) {
 		return lines[(Math.random() * lines.length) | 0];
 	}
 	if (land.hero && folk.camp !== "vant") {
-		if (folk.camp === "admire") return offeringLine(land, folk, true);
+		if (folk.camp === "admire") {
+			if (birthMother(land, folk.id)) return "I have a son that has taken a liking to you. Please teach him what you can. I am forever grateful for your blessing to me and this planet.";
+			return offeringLine(land, folk, true);
+		}
 		return HERO_LINES[Math.abs(kinHash(folk.id)) % HERO_LINES.length];
 	}
 	const lines = folk.chat.length ? folk.chat : [`Welcome to ${land.place || "this world"}.`];
@@ -3167,6 +3313,10 @@ function maybeGodSpeak(folk, land, distTiles) {
 	folk.sayCd = 5.8;
 }
 function hurtFolk(folk, land, amount) {
+	if (folk.child) {
+		const dueling = !!(land.duel && land.duel.on && !land.duel.paused && land.duel.id === folk.id);
+		if (!dueling) return;
+	}
 	if (folk.hp <= 0 || folk.hit === land.swing) return;
 	folk.hit = land.swing;
 	folk.hp = Math.max(0, folk.hp - amount);
@@ -3197,6 +3347,13 @@ function hurtFolk(folk, land, amount) {
 	const official = dueling && !land.duel.paused;
 	if (folk.role === "master" && !(land.swing >= 4000)) noteMasterLesson(land, folk);
 	if (folk.hp <= 0) {
+		if (folk.child) {
+			folk.hp = Math.max(1, folk.max || 1);
+			folk.burn = 0;
+			keepFolkHp(land, folk);
+			if (dueling && !land.duel.paused && !(land.swing >= 4000)) winDuel(land, folk);
+			return;
+		}
 		if (dueling && !(land.swing >= 4000)) {
 			folk.hp = Math.max(1, folk.max || 1);
 			folk.burn = 0;
@@ -3245,8 +3402,12 @@ function hurtFolk(folk, land, amount) {
 		folk.ai = roll < .7 ? "flee" : roll < .9 ? "fight" : "still";
 	}
 }
-function freezeFolk(folk, seconds) {
+function freezeFolk(folk, seconds, land) {
 	if (!folk || folk.hp <= 0) return;
+	if (folk.child) {
+		const dueling = !!(land && land.duel && land.duel.on && !land.duel.paused && land.duel.id === folk.id);
+		if (!dueling) return;
+	}
 	folk.burn = 0;
 	folk.burnAcc = 0;
 	folk.freeze = Math.max(folk.freeze || 0, seconds || 3);
@@ -3263,6 +3424,10 @@ function thawFolk(folk) {
 }
 function igniteFolk(folk, dps, land) {
 	if (!folk || folk.hp <= 0) return;
+	if (folk.child) {
+		const dueling = !!(land && land.duel && land.duel.on && !land.duel.paused && land.duel.id === folk.id);
+		if (!dueling) return;
+	}
 	const add = dps || 4;
 	folk.burn = Math.min(12, (folk.burn || 0) + 2.2);
 	folk.burnDps = Math.min(40, (folk.burnDps || 0) + add);
@@ -3292,6 +3457,10 @@ function igniteProp(p, kit) {
 	p.burn = Math.max(p.burn || 0, 10);
 }
 function scorchFolk(folk, land, amount) {
+	if (folk.child) {
+		const dueling = !!(land && land.duel && land.duel.on && !land.duel.paused && land.duel.id === folk.id);
+		if (!dueling) return;
+	}
 	if (folk.hp <= 0) return;
 	folk.hp = Math.max(0, folk.hp - amount);
 	folk.hurt = .28;
@@ -3953,7 +4122,7 @@ function strike(land) {
 					shoveFolk(folk, land, true);
 					if (folk.hp > 0) igniteFolk(folk, 4, land);
 				}
-				if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3);
+				if (land.iceBeam && land.firing > 0) freezeFolk(folk, 3, land);
 				else if (beamFire || ballFire && !(land.jab > 0.04) && !(land.firing > 0)) thawFolk(folk);
 			}
 		}
@@ -4440,6 +4609,10 @@ function beginDuel(land, kind) {
 	if (kind === "master") {
 		if (masterAbsent(land) || gone.has(`${land.place}:dojo-master`)) return false;
 		id = "dojo-master";
+	} else if (kind === "pupil") {
+		if (!childDue(land)) return false;
+		id = "star-pupil";
+		gone.delete(`${land.place}:star-pupil`);
 	} else {
 		for (let i = 0; i < 4; i++) {
 			const sid = `dojo-s${i}`;
@@ -4458,7 +4631,7 @@ function beginDuel(land, kind) {
 	land.duel = { on: true, kind, id, used: {}, paused: false, first };
 	land.duelPrompt = "";
 	const foe = folks.find((one) => one.id === id);
-	const max = foe && foe.max ? foe.max : kind === "master" ? 380 : 90;
+	const max = kind === "pupil" ? childMax(land) : foe && foe.max ? foe.max : kind === "master" ? 380 : 90;
 	if (foe) {
 		foe.hp = max;
 		foe.max = max;
@@ -4485,7 +4658,7 @@ function rematchDuel(land) {
 	land.ball = 0;
 	land.jab = 0;
 	const foe = folks.find((one) => one.id === duel.id);
-	const max = foe && foe.max ? foe.max : duel.kind === "master" ? 380 : 90;
+	const max = duel.kind === "pupil" ? childMax(land) : foe && foe.max ? foe.max : duel.kind === "master" ? 380 : 90;
 	if (foe) {
 		foe.hp = max;
 		foe.max = max;
@@ -4510,7 +4683,7 @@ export function answerDuel(land, pick) {
 		return;
 	}
 	if (prompt === "who") {
-		if (pick === "master" || pick === "student") beginDuel(land, pick);
+		if (pick === "master" || pick === "student" || pick === "pupil") beginDuel(land, pick);
 		else if (pick === "no") land.duelPrompt = "";
 		return;
 	}
@@ -4537,7 +4710,7 @@ export function dojoChoices(land) {
 	}
 	let student = false;
 	for (let i = 0; i < 4; i++) if (!gone.has(`${place}:dojo-s${i}`)) student = true;
-	return { masterWait, student, masterGone };
+	return { masterWait, student, masterGone, pupil: childDue(land) };
 }
 export function dojoSnapshot(place) {
 	const rec = dojos.get(place || "");
@@ -4662,7 +4835,7 @@ function masterBeamHits(folk, land, cols, rows) {
 		if (!beamFolk(folk, other, cols, rows, len)) continue;
 		if (folk.art === "ice") {
 			pokeFolk(other, land, 6, folk.id);
-			freezeFolk(other, 1);
+			freezeFolk(other, 1, land);
 		} else if (folk.art === "fire") {
 			thawFolk(other);
 			pokeFolk(other, land, 8, folk.id);
@@ -5075,6 +5248,19 @@ function defendMark(folk, cols, rows) {
 }
 function invadeMark(folk, land, cols, rows) {
 	const pDist = Math.hypot((land.x - folk.x) * cols, (land.y - folk.y) * rows);
+	if (folk.woke) {
+		let child = null;
+		let wd = 1e9;
+		for (const other of folks) {
+			if (!other.child || other.hp <= 0) continue;
+			const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+			if (d < wd) {
+				wd = d;
+				child = other;
+			}
+		}
+		if (child && wd <= pDist + 0.25) return { kind: "folk", x: child.x, y: child.y, folk: child, dist: wd };
+	}
 	if (land.firstWar) {
 		const defender = folks.find((one) => one.camp === "defend" && one.hp > 0);
 		if (defender) {
@@ -5371,7 +5557,7 @@ function castIceBeam(folk, land, cols, rows) {
 		if (guard && other.camp !== "vant" && other.camp !== "siege") continue;
 		if (!beamFolk(folk, other, cols, rows, len)) continue;
 		pokeFolk(other, land, 16, folk.id);
-		freezeFolk(other, 3);
+		freezeFolk(other, 3, land);
 	}
 	if (guard) {
 		hear(land, "ice-beam");
@@ -5973,7 +6159,7 @@ function nearestNative(folk, cols, rows, reach) {
 	let dist = reach;
 	for (const other of folks) {
 		if (other === folk || other.hp <= 0) continue;
-		if (other.camp === "vant" || other.camp === "siege" || other.camp === "admire" || other.cast === "twin") continue;
+		if (other.camp === "vant" || other.camp === "siege" || other.camp === "admire" || other.cast === "twin" || other.child) continue;
 		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
 		if (d < dist) {
 			dist = d;
@@ -6107,7 +6293,28 @@ function stepVant(folk, land, dt, cols, rows) {
 	let td = pDist;
 	let victim = null;
 	let prop = null;
-	if (pDist < 6.2) {
+	if (folk.woke) {
+		let child = null;
+		let wd = 1e9;
+		for (const other of folks) {
+			if (!other.child || other.hp <= 0) continue;
+			const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+			if (d < wd) {
+				wd = d;
+				child = other;
+			}
+		}
+		if (child && wd <= pDist + 0.25) {
+			tx = child.x;
+			ty = child.y;
+			td = wd;
+			victim = child;
+		}
+	}
+	if (victim) {
+		tx = victim.x;
+		ty = victim.y;
+	} else if (pDist < 6.2) {
 		tx = land.x;
 		ty = land.y;
 		td = pDist;
@@ -6291,10 +6498,36 @@ function stepAdmire(folk, land, dt, cols, rows) {
 		return;
 	}
 	if (folk.fruit == null) folk.fruit = 3;
+	const born = birthMother(land, folk.id);
+	if (folk.reask) {
+		folk.reaskT = (folk.reaskT || 0) + dt;
+		const adx = land.x - folk.x;
+		const ady = land.y - folk.y;
+		const adist = Math.hypot(adx * cols, ady * rows);
+		if (adist > 0.55) {
+			const n = Math.hypot(adx, ady) || 1e-4;
+			moveFolk(folk, land, adx / n, ady / n, 1.7, dt, cols, rows);
+		} else folk.gait = false;
+		folk.face = Math.abs(adx * cols) > Math.abs(ady * rows) ? adx < 0 ? 1 : 2 : ady < 0 ? 3 : 0;
+		if ((adist < 0.72 || folk.reaskT > 5) && !land.kinAsk) {
+			folk.reask = false;
+			offerStay(land, folk);
+		}
+		return;
+	}
 	const greeted = !!folk.met;
 	let tx = land.x;
 	let ty = land.y;
-	if (greeted) {
+	if (greeted && (folk.fruit ?? 3) > 0) {
+		const pack = campLiving(folk.camp);
+		const count = Math.max(1, pack.length);
+		const slot = Math.max(0, pack.indexOf(folk));
+		const spread = slot - (count - 1) / 2;
+		const fx = land.face === 1 ? -1 : land.face === 2 ? 1 : 0;
+		const fy = land.face === 3 ? -1 : land.face === 0 ? 1 : 0;
+		tx = Math.min(.96, Math.max(.04, land.x + (fx * 0.95 + fy * spread * 0.7) / cols));
+		ty = Math.min(.96, Math.max(.04, land.y + (fy * 0.95 - fx * spread * 0.7) / rows));
+	} else if (greeted) {
 		const pack = campLiving(folk.camp);
 		const count = Math.max(1, pack.length);
 		const slot = Math.max(0, pack.indexOf(folk));
@@ -6328,8 +6561,18 @@ function stepAdmire(folk, land, dt, cols, rows) {
 		folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
 	}
 	if (!folk.met || folk.sayCd > 0) return;
-	if ((folk.fruit || 0) <= 0) folk.say = STAY_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % STAY_LINES.length];
-	else folk.say = offeringLine(land, folk, false);
+	if (born) {
+		folk.say = "I have a son that has taken a liking to you. Please teach him what you can. I am forever grateful for your blessing to me and this planet.";
+		folk.sayT = 4.4;
+		folk.sayCd = 9;
+		return;
+	}
+	if (motherOf(land, folk.id)) return;
+	if ((folk.fruit || 0) <= 0) {
+		const kin = kinships.get(land.place || "");
+		if (kin && (kin.asks[folk.id] || 0) >= 2) return;
+		folk.say = STAY_LINES[Math.abs(kinHash(folk.id + "|" + ((land.clock || 0) | 0))) % STAY_LINES.length];
+	} else folk.say = offeringLine(land, folk, false);
 	folk.sayT = 2.8;
 	folk.sayCd = folk.camp === "watch" ? 4.2 : 4.6;
 }
@@ -6749,6 +6992,378 @@ function stepArkFolk(folk, land, dt, cols, rows) {
 	}
 	return true;
 }
+function sanctWater() {
+	const { cols, rows } = metrics("sanctuary");
+	let best = null;
+	let score = 1e9;
+	for (let r = 0; r < rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			if (groundAt("sanctuary", c, r) !== "w") continue;
+			const pos = centerOf("sanctuary", c, r);
+			const d = Math.abs(pos.x - 0.5) + Math.abs(pos.y - 0.18);
+			if (d < score) {
+				score = d;
+				best = pos;
+			}
+		}
+	}
+	return best || { x: 0.5, y: 0.22 };
+}
+function hearthVisit(land) {
+	if (!land || !land.hearth || land.zone !== "house") return false;
+	const kin = kinships.get(land.place || "");
+	if (!kin || !(kin.home >= 0)) return false;
+	return (land.door | 0) === (kin.home | 0);
+}
+function hearthSpots(land) {
+	const kin = kinOf(land.place);
+	const seats = [[4, 4], [8, 4], [6, 3]];
+	return kin.women.slice(0, 3).map((w, i) => {
+		const cell = seats[i] || seats[0];
+		const at = centerOf("house", cell[0], cell[1]);
+		return {
+			id: w.id,
+			x: at.x,
+			y: at.y,
+			face: 0,
+			pose: "stand",
+			scale: 1,
+			key: "",
+			wander: false,
+			chat: [],
+			role: "folk",
+			gender: "f",
+			cast: "",
+			era: "plain",
+			beast: "",
+			ride: "",
+			hostile: false,
+			arm: "",
+			god: "",
+			art: "",
+			title: "",
+			hover: false,
+			vow: false,
+			camp: "hearth",
+			skin: 0,
+			boss: false,
+			ward: ""
+		};
+	});
+}
+function childSpot(land, post) {
+	let x = land.x;
+	let y = land.y;
+	if (post === "seat") {
+		const at = sanctWater();
+		x = at.x;
+		y = at.y;
+	} else if (post === "dojo") {
+		const at = centerOf("arena", 6, 2);
+		x = at.x;
+		y = at.y;
+	} else {
+		const { cols, rows } = metrics(land.zone);
+		x = Math.min(0.94, Math.max(0.06, land.x - 1.4 / cols));
+		y = Math.min(0.94, Math.max(0.06, land.y));
+	}
+	return {
+		id: "star-pupil",
+		x,
+		y,
+		face: post === "seat" ? 0 : 2,
+		pose: post === "seat" ? "hover" : "stand",
+		scale: 0.62,
+		key: "",
+		wander: false,
+		chat: [],
+		role: "folk",
+		gender: "m",
+		cast: "",
+		era: "plain",
+		beast: "",
+		ride: "",
+		hostile: false,
+		arm: "",
+		god: "",
+		art: "",
+		title: "",
+		hover: post === "seat",
+		vow: false,
+		camp: "kin",
+		skin: 0,
+		boss: false,
+		ward: "",
+		child: true,
+		post
+	};
+}
+function stopHearth(land) {
+	if (!land.hearth || land.hearthSaid || land.zone !== "house") return false;
+	const cells = portalCells("house", land.door | 0, land.kit | 0);
+	if (!cells.length) return false;
+	const { cols, rows } = metrics("house");
+	let door = null;
+	for (const cell of cells) {
+		const at = centerOf("house", cell.c, cell.r);
+		if (Math.hypot((land.x - at.x) * cols, (land.y - at.y) * rows) < 1.45) {
+			door = cell;
+			break;
+		}
+	}
+	if (!door) return false;
+	const back = centerOf("house", door.c, Math.max(1, door.r - 2));
+	land.x = back.x;
+	land.y = back.y;
+	let speaker = null;
+	for (let i = folks.length - 1; i >= 0; i--) {
+		if (folks[i].hp > 0 && folks[i].camp === "hearth") {
+			speaker = folks[i];
+			break;
+		}
+	}
+	if (speaker) {
+		const at = centerOf("house", door.c, Math.max(1, door.r - 1));
+		speaker.x = at.x;
+		speaker.y = at.y;
+		speaker.face = 3;
+		speaker.say = "Please remember me, I'll never forget you.";
+		speaker.sayT = 4.2;
+		speaker.sayCd = 6;
+	}
+	land.hearthSaid = true;
+	return true;
+}
+export function enterHearth(land) {
+	if (!land) return;
+	const kin = kinOf(land.place);
+	const door = kin.home >= 0 ? kin.home : 0;
+	const spot = centerOf("house", 6, 5);
+	land.hearth = true;
+	land.hearthSaid = false;
+	land.kinAsk = null;
+	land.door = door;
+	enter(land, "house", spot.x, spot.y);
+	land.door = door;
+	land.veilPhase = "";
+	land.veil = 0;
+	land.veilGo = null;
+	folkKey = "";
+}
+function childArts(land) {
+	const kin = kinships.get(land && land.place || "");
+	const arts = [];
+	if (!kin || !kin.arts) return arts;
+	for (const name of ["push", "fire", "ice", "ki", "lightning"]) if (kin.arts[name]) arts.push(name);
+	return arts;
+}
+function childVsOne(land, raw) {
+	const def = oneMul(land, 3) * oneMul(land, 5);
+	const bar = Math.max(30, 90 * def * 0.5);
+	const frac = Math.max(1, raw) * 0.5 / bar;
+	nick(land, frac * def / 0.64);
+}
+function childStrike(target, land, raw) {
+	if (!target || target.hp <= 0) return;
+	if (target.camp === "vant" || target.camp === "siege") target.woke = true;
+	pokeFolk(target, land, Math.max(1, Math.round(raw * 0.5)), "star-pupil");
+}
+function nearestInvader(folk, cols, rows) {
+	let best = null;
+	let dist = 80;
+	for (const other of folks) {
+		if (other.hp <= 0 || (other.camp !== "vant" && other.camp !== "siege")) continue;
+		const d = Math.hypot((other.x - folk.x) * cols, (other.y - folk.y) * rows);
+		if (d < dist) {
+			dist = d;
+			best = other;
+		}
+	}
+	return best;
+}
+function watchChildLesson(land) {
+	const duel = land && land.duel;
+	if (!duel || !duel.on || duel.paused || duel.kind !== "pupil") return;
+	const art = land.art || "";
+	if (art !== "fire" && art !== "ice" && art !== "push" && art !== "ki" && art !== "lightning") return;
+	const using = (land.firing || 0) > 0 || (land.ball || 0) > 0 || (land.shock || 0) > 0 || land.boltFlurry || (land.shot || 0) > 0;
+	if (!using) return;
+	const kin = kinOf(land.place);
+	if (!kin.arts) kin.arts = {};
+	kin.arts[art] = 1;
+}
+function castChildArt(folk, land, art, victim, live, dist, cols, rows) {
+	folk.art = art;
+	folk.beamHit = false;
+	folk.beamTravel = 0;
+	const raw = art === "lightning" ? 36 * oneMul(land, 1) : art === "fire" ? 28 * oneMul(land, 1) : art === "ice" ? 22 * oneMul(land, 1) : 16 * oneMul(land, 1);
+	if (art === "lightning" || dist < 3.2) {
+		folk.firing = art === "lightning" ? 0.34 : 0.28;
+		folk.beamLen = art === "lightning" ? 0.28 : 0.16;
+		folk.atkCd = 0.9;
+		hear(land, art === "fire" ? "flame" : art === "ice" ? "ice-beam" : art === "ki" ? "ki" : art === "lightning" ? "lightning" : "push");
+		folk.pendingRaw = raw;
+		return;
+	}
+	const tx = live ? land.x : victim ? victim.x : land.x;
+	const ty = live ? land.y : victim ? victim.y : land.y;
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const n = Math.hypot(dx, dy) || 1e-4;
+	const speed = art === "ice" ? 1.4 : 0.7;
+	folk.bvx = dx / n * speed;
+	folk.bvy = dy / n * speed;
+	folk.bx = folk.x + folk.bvx * 0.05;
+	folk.by = folk.y + folk.bvy * 0.05;
+	folk.ball = 0.9;
+	folk.ballHit = false;
+	folk.ballDmg = raw;
+	folk.ballKind = art;
+	folk.atkCd = 1;
+	hear(land, art === "fire" ? "flame" : art === "ice" ? "ice" : art === "ki" ? "ki" : "push");
+}
+function stepChild(folk, land, dt, cols, rows) {
+	const dueling = !!(land.duel && land.duel.on && land.duel.id === folk.id);
+	const live = dueling && !land.duel.paused;
+	if (!live) {
+		folk.burn = 0;
+		folk.freeze = 0;
+		folk.max = childMax(land);
+		if (!(folk.hp > 0)) folk.hp = folk.max;
+		else folk.hp = folk.max;
+	}
+	if (folk.firing > 0) {
+		folk.firing = Math.max(0, folk.firing - dt);
+		folk.beamTravel = Math.min(1, (folk.beamTravel || 0) + dt * 1.8);
+		if (!folk.beamHit && folk.beamTravel > 0.4 && folk.pendingRaw) {
+			folk.beamHit = true;
+			if (live) childVsOne(land, folk.pendingRaw);
+			else {
+				const foe = nearestInvader(folk, cols, rows);
+				if (foe && Math.hypot((foe.x - folk.x) * cols, (foe.y - folk.y) * rows) < 4.8) childStrike(foe, land, folk.pendingRaw);
+			}
+		}
+	} else folk.beamHit = false;
+	if (folk.jab > 0) folk.jab = Math.max(0, folk.jab - dt);
+	else folk.kick = 0;
+	if (folk.shot > 0) folk.shot = Math.max(0, folk.shot - dt);
+	if (folk.ball > 0) {
+		folk.ball -= dt;
+		folk.bx += (folk.bvx || 0) * dt;
+		folk.by += (folk.bvy || 0) * dt;
+		if (!folk.ballHit) {
+			const tx = live ? land.x : folk.aimX;
+			const ty = live ? land.y : folk.aimY;
+			if (tx != null && Math.hypot((folk.bx - tx) * cols, (folk.by - ty) * rows) < 1.05) {
+				folk.ballHit = true;
+				if (live) childVsOne(land, folk.ballDmg || 16);
+				else {
+					const foe = nearestInvader(folk, cols, rows);
+					if (foe) childStrike(foe, land, folk.ballDmg || 16);
+				}
+			}
+		}
+		if (folk.ball <= 0 || folk.bx < -0.04 || folk.bx > 1.04 || folk.by < -0.04 || folk.by > 1.04) folk.ball = 0;
+	}
+	if ((folk.atkCd || 0) > 0) folk.atkCd = Math.max(0, folk.atkCd - dt);
+	if (folk.post === "seat" && !land.war) {
+		const at = sanctWater();
+		folk.x = at.x;
+		folk.y = at.y;
+		folk.pose = "hover";
+		folk.gear = "hover";
+		folk.face = 0;
+		folk.gait = false;
+		folk.firing = 0;
+		folk.ball = 0;
+		return;
+	}
+	if (dueling && land.duel.paused) {
+		folk.gait = false;
+		folk.pose = "sit";
+		folk.gear = "walk";
+		folk.firing = 0;
+		folk.ball = 0;
+		return;
+	}
+	if (!live && land.zone === "arena" && !land.war) {
+		const watching = !!(land.duel && land.duel.on && land.duel.id !== folk.id);
+		const spot = centerOf("arena", watching ? 2 : 6, 2);
+		folk.pose = watching ? "sit" : "stand";
+		folk.gear = "walk";
+		const dx = spot.x - folk.x;
+		const dy = spot.y - folk.y;
+		const dist = Math.hypot(dx * cols, dy * rows);
+		if (dist > 0.35) {
+			const n = Math.hypot(dx, dy) || 1e-4;
+			moveFolk(folk, land, dx / n, dy / n, 1.8, dt, cols, rows);
+		} else folk.gait = false;
+		return;
+	}
+	let tx = land.x;
+	let ty = land.y;
+	let victim = null;
+	if (!live) {
+		victim = nearestInvader(folk, cols, rows);
+		if (!victim) {
+			const dx = land.x - folk.x;
+			const dy = land.y - folk.y;
+			const dist = Math.hypot(dx * cols, dy * rows);
+			folk.pose = "hover";
+			if (dist > 1.8) {
+				const n = Math.hypot(dx, dy) || 1e-4;
+				folk.gear = "fly";
+				moveFolk(folk, land, dx / n, dy / n, 3.3, dt, cols, rows);
+			} else {
+				folk.gear = "hover";
+				folk.gait = false;
+			}
+			return;
+		}
+		tx = victim.x;
+		ty = victim.y;
+	}
+	const dx = tx - folk.x;
+	const dy = ty - folk.y;
+	const dist = Math.hypot(dx * cols, dy * rows) || 1e-4;
+	folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	folk.aimX = tx;
+	folk.aimY = ty;
+	const busy = folk.jab > 0 || folk.firing > 0 || folk.ball > 0;
+	const arts = childArts(land);
+	if (!busy && folk.atkCd <= 0) {
+		const rawMelee = dmg() * oneMul(land, 4);
+		if (dist < 1.15) {
+			folk.jab = 0.16;
+			folk.pose = "stand";
+			folk.gear = live ? "walk" : "hover";
+			folk.atkCd = 0.72;
+			if (live) childVsOne(land, rawMelee);
+			else childStrike(victim, land, rawMelee);
+		} else if (arts.length && dist < 6.8) {
+			const art = arts[(folk.artIx || 0) % arts.length];
+			folk.artIx = (folk.artIx || 0) + 1;
+			castChildArt(folk, land, art, victim, live, dist, cols, rows);
+		}
+	}
+	if (dist > 1.08) {
+		folk.gear = "fly";
+		folk.pose = "walk";
+		const n = Math.hypot(dx, dy) || 1e-4;
+		const pace = 3.35;
+		const nx = folk.x + dx / n * pace * dt / cols;
+		const ny = folk.y + dy / n * pace * dt / rows;
+		if (openWalk(land, nx, ny, true)) {
+			folk.x = nx;
+			folk.y = ny;
+		} else moveFolk(folk, land, dx / n, dy / n, pace, dt, cols, rows);
+		folk.gait = false;
+		folk.step += dt;
+	} else {
+		folk.gait = false;
+		folk.gear = "hover";
+	}
+}
 function stepFolks(land, dt) {
 	if (land.zone !== "arena") {
 		land.dojoAsked = false;
@@ -6759,6 +7374,7 @@ function stepFolks(land, dt) {
 		} else if (land.duelPrompt) land.duelPrompt = "";
 	}
 	ensureFolks(land);
+	watchChildLesson(land);
 	syncPods(land, dt);
 	refreshArk(land);
 	if ((land.tradeCd || 0) > 0) land.tradeCd = Math.max(0, land.tradeCd - dt);
@@ -6867,6 +7483,17 @@ function stepFolks(land, dt) {
 		}
 		if (folk.camp === "admire" || folk.camp === "watch") {
 			stepAdmire(folk, land, dt, cols, rows);
+			continue;
+		}
+		if (folk.camp === "hearth") {
+			folk.gait = false;
+			const hx = land.x - folk.x;
+			const hy = land.y - folk.y;
+			if (Math.hypot(hx * cols, hy * rows) < 5) folk.face = Math.abs(hx * cols) > Math.abs(hy * rows) ? hx < 0 ? 1 : 2 : hy < 0 ? 3 : 0;
+			continue;
+		}
+		if (folk.child) {
+			stepChild(folk, land, dt, cols, rows);
 			continue;
 		}
 		if (folk.camp === "defend") {
@@ -12853,6 +13480,40 @@ export function renderLand(ctx, w, h, land) {
 		ctx.fillStyle = "rgba(0,0,0,0.35)";
 		ctx.fill();
 		const flash = folk.hurt > .04 && Math.floor(folk.hurt / .09) % 2 === 0;
+		if (folk.child) {
+			const pose = onePose({
+				dropping: false,
+				dropT: 0,
+				charging: false,
+				firing: folk.firing,
+				fireBeam: folk.art === "fire" && folk.firing > 0,
+				iceBeam: folk.art === "ice" && folk.firing > 0,
+				pushTap: folk.art === "push" && folk.firing > 0,
+				shot: folk.shot || 0,
+				jab: folk.jab,
+				fist: 1,
+				guard: 0,
+				kick: folk.kick || 0,
+				face: folk.face,
+				side: folk.side || 1,
+				step: Math.floor((folk.step || 0) * 8) % 4,
+				walkAnim: folk.gait ? folk.step : 0,
+				med: 0,
+				posing: false,
+				art: folk.art || "push",
+				pose: folk.pose === "hover" || folk.gear === "hover" ? "hover" : "walk",
+				gear: folk.gear === "fly" ? "fly" : "walk"
+			});
+			const aloft = folk.pose === "hover" || folk.gear === "fly" || folk.gear === "hover";
+			const bob = aloft ? Math.sin((land.clock || 0) * 7) * charPx * 0.05 : 0;
+			const lift = aloft ? charPx * 0.2 + bob : 0;
+			const tinted = pose.img ? tintOne(pose.img, land.place) : null;
+			const height = charPx * (pose.mul || 1) * 1.26 * 0.6;
+			const bodyW = spanOf(tinted, height);
+			if (pose.beam && bodyW > 0) folkBeam(ctx, folk, fx, fy - lift, height, bodyW, aw);
+			paint(ctx, tinted, fx, fy - lift, height, pose.flip, flash);
+			return;
+		}
 		if (folk.role === "master" && folk.god) {
 			const sprite = godSprite(folk.god) || civOf(kit, 0);
 			const aloft = folk.gear === "fly" || folk.gear === "hover";

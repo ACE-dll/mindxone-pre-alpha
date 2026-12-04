@@ -51,6 +51,7 @@ export type Body = {
   spoils?: { zone: string; door: number; id: string; kind: string; amount: number; x: number; y: number; name: string; purse: string }[];
   prominence?: number;
   dojo?: { deadAt: number; arts: { fire?: number; ice?: number; push?: number; ki?: number }; bouts?: number; shown?: boolean };
+  kin?: { women: { id: string; name: string }[]; home: number; asks: Record<string, number>; union: number; arts: Record<string, number> };
 };
 
 export type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; radius: number; color: string; hot: boolean };
