@@ -53,6 +53,9 @@ export class AudioEngine {
   private pushBuffer: AudioBuffer | null = null;
   private pushLoading: Promise<AudioBuffer | null> | null = null;
   private pushSrc: AudioBufferSourceNode | null = null;
+  private fireBuffer: AudioBuffer | null = null;
+  private fireLoading: Promise<AudioBuffer | null> | null = null;
+  private fireSrc: AudioBufferSourceNode | null = null;
   private kiCut: (() => void) | null = null;
   private boltBuffer: AudioBuffer | null = null;
   private boltLoading: Promise<AudioBuffer | null> | null = null;
@@ -1665,7 +1668,57 @@ export class AudioEngine {
   }
 
   private fireBall() {
-    this.campfire(0.5, 0.78);
+    if (!this.ctx || !this.sfx || this.muted) return;
+    const ctx = this.ctx;
+    const start = (buffer: AudioBuffer) => {
+      if (!this.sfx) return;
+      if (this.fireSrc) {
+        try { this.fireSrc.stop(); } catch { /* already finished */ }
+        this.fireSrc = null;
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      const peak = 0.664;
+      const offset = Math.min(peak, Math.max(0, buffer.duration - 0.2));
+      const when = ctx.currentTime;
+      const hold = Math.min(1.15, Math.max(0.2, buffer.duration - offset));
+      gain.gain.setValueAtTime(0.9, when);
+      gain.gain.setValueAtTime(0.9, when + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, when + hold);
+      src.connect(gain);
+      gain.connect(this.sfx);
+      src.onended = () => {
+        if (this.fireSrc === src) this.fireSrc = null;
+      };
+      src.start(when, offset, hold);
+      this.fireSrc = src;
+    };
+    if (this.fireBuffer) {
+      start(this.fireBuffer);
+      return;
+    }
+    this.armFireball();
+    void this.fireLoading?.then((audio) => {
+      if (audio) start(audio);
+      else this.campfire(0.5, 0.78);
+    });
+  }
+
+  private armFireball() {
+    if (!this.ctx || this.fireBuffer || this.fireLoading) return;
+    const ctx = this.ctx;
+    this.fireLoading = fetch("/sfx/fireball.mp3")
+      .then((res) => res.arrayBuffer())
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((audio) => {
+        this.fireBuffer = audio;
+        return audio;
+      })
+      .catch(() => {
+        this.fireLoading = null;
+        return null;
+      });
   }
 
   private flameIgnite() {

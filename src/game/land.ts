@@ -199,6 +199,7 @@ var chargeLeft = null;
 var releaseDown = null;
 var releaseUp = null;
 var releaseSide = null;
+var releaseLeft = null;
 var hoverSide = null;
 var hoverDown = null;
 var hoverUp = null;
@@ -442,19 +443,21 @@ export function armLandArt() {
 		kiSide = new Image();
 		kiSide.src = "/land/one/ki-side.png?v=neo1";
 		chargeDown = new Image();
-		chargeDown.src = "/land/one/charge-down.png?v=neo1";
+		chargeDown.src = "/land/one/charge-down.png?v=ki5";
 		chargeUp = new Image();
-		chargeUp.src = "/land/one/charge-up.png?v=neo1";
+		chargeUp.src = "/land/one/charge-up.png?v=ki5";
 		chargeSide = new Image();
-		chargeSide.src = "/land/one/charge-side.png?v=neo1";
+		chargeSide.src = "/land/one/charge-side.png?v=ki5";
 		chargeLeft = new Image();
-		chargeLeft.src = "/land/one/charge-left.png?v=neo1";
+		chargeLeft.src = "/land/one/charge-left.png?v=ki5";
 		releaseDown = new Image();
-		releaseDown.src = "/land/one/release-down.png?v=neo1";
+		releaseDown.src = "/land/one/release-down.png?v=ki5";
 		releaseUp = new Image();
-		releaseUp.src = "/land/one/release-up.png?v=neo1";
+		releaseUp.src = "/land/one/release-up.png?v=ki5";
 		releaseSide = new Image();
-		releaseSide.src = "/land/one/release-side.png?v=neo1";
+		releaseSide.src = "/land/one/release-side.png?v=ki5";
+		releaseLeft = new Image();
+		releaseLeft.src = "/land/one/release-left.png?v=ki5";
 		hoverSide = new Image();
 		hoverSide.src = "/land/one/hover-side.png?v=neo1";
 		hoverDown = new Image();
@@ -4714,6 +4717,7 @@ function lightFire(ctx, land, aw, ah, charPx, heroY) {
 	const ball = land.ball > 0 && land.ballKind === "fire";
 	const jet = (land.art || "") === "fire" && land.firing > 0 && land.fireBeam;
 	if (!ball && !jet) return;
+	if (land.face === 3) return;
 	ctx.save();
 	ctx.globalCompositeOperation = "lighter";
 	if (ball) {
@@ -8543,6 +8547,13 @@ function archiveBall(land) {
 	if (land.orbs.length > 14) land.orbs.shift();
 	land.ball = 0;
 }
+function kiShotImg(face) {
+	if (face === 0 && ready(releaseDown)) return releaseDown;
+	if (face === 3 && ready(releaseUp)) return releaseUp;
+	if (face === 1 && ready(releaseLeft)) return releaseLeft;
+	if (ready(releaseSide)) return releaseSide;
+	return null;
+}
 function fireTapImg(face) {
 	if (face === 0 && ready(fireTapDown)) return fireTapDown;
 	if (face === 3 && ready(fireTapUp)) return fireTapUp;
@@ -8569,8 +8580,9 @@ function launchBall(land, kind) {
 	const reachX = CHAR * .42;
 	const handY = CHAR * .8;
 	let planted = false;
-	if (kind === "fire" || kind === "ice") {
-		const posed = kind === "ice" ? iceTapImg(land.face) : fireTapImg(land.face);
+	const shotKind = kind === "fire" ? "fire" : kind === "ice" ? "ice" : "ki";
+	{
+		const posed = shotKind === "ice" ? iceTapImg(land.face) : shotKind === "fire" ? fireTapImg(land.face) : kiShotImg(land.face);
 		const src = posed || (ready(shotPose) ? shotPose : null);
 		if (src) {
 			const img = stageOne(src);
@@ -8581,9 +8593,9 @@ function launchBall(land, kind) {
 				const height = 768 * CHAR * 1.26;
 				const bodyW = spanOf(img, height);
 				const flip = !posed && land.face === 1;
-				const [hx, hy] = (kind === "ice" ? iceHand : fireHand)(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
+				const [hx, hy] = (shotKind === "ice" ? iceHand : fireHand)(img, land.face, land.x * aw, land.y * ah, bodyW, height, flip);
 				const ang = heading(land.face);
-				const nudge = height * (kind === "ice" ? 0.16 : 0.14);
+				const nudge = height * (shotKind === "ice" ? 0.16 : 0.12);
 				land.bx = (hx + Math.cos(ang) * nudge) / aw;
 				land.by = (hy + Math.sin(ang) * nudge) / ah;
 				planted = true;
@@ -10452,7 +10464,7 @@ function pickOnePose(state) {
 			down = firing ? releaseDown : chargeDown;
 			up = firing ? releaseUp : chargeUp;
 			side = firing ? releaseSide : chargeSide;
-			left = firing ? null : chargeLeft;
+			left = firing ? releaseLeft : chargeLeft;
 		}
 		const beam = art === "ki" && firing;
 		if (state.face === 0 && ready(down)) return { img: down, flip: false, mul: 1, beam };
@@ -10465,6 +10477,12 @@ function pickOnePose(state) {
 			mul: 1,
 			beam
 		};
+	}
+	if ((state.art || "ki") === "ki" && state.shot > 0 && ready(releaseDown)) {
+		if (state.face === 0) return { img: releaseDown, flip: false, mul: 1, beam: false };
+		if (state.face === 3 && ready(releaseUp)) return { img: releaseUp, flip: false, mul: 1, beam: false };
+		if (state.face === 1 && ready(releaseLeft)) return { img: releaseLeft, flip: false, mul: 1, beam: false };
+		if (ready(releaseSide)) return { img: releaseSide, flip: false, mul: 1, beam: false };
 	}
 	if (state.shot > 0) return {
 		img: shotPose,
@@ -14275,48 +14293,49 @@ export function renderLand(ctx, w, h, land) {
 			drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, false, land.kit, land.zone, under);
 		}
 		if (land.boom > 0) drawBoom(ctx, hx, hy - lift - height * .48, land.face, height, 1 - land.boom / .4);
-		if (pose.beam && bodyW > 0 && (land.art || "ki") !== "fire") {
-			const ang = heading(land.face);
-			const [bx, by] = beamOrigin(land.face, hx, hy - lift, bodyW, height, pose.flip);
-			drawKame(ctx, bx, by, ang, land.beamLen * aw, charPx * .42, land.beamTravel);
-		}
+		const castShots = () => {
+			if (pose.beam && bodyW > 0 && (land.art || "ki") !== "fire") {
+				const ang = heading(land.face);
+				const [bx, by] = fireHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
+				drawKame(ctx, bx, by, ang, land.beamLen * aw, charPx * .42, land.beamTravel);
+			}
+			if ((land.art || "") === "lightning" && land.firing > 0 && bodyW > 0) {
+				const shot = heroBoltOrigins(land, hx, hy, charPx);
+				const fade = Math.max(0, Math.min(1, land.firing / (land.boltFlurry ? 0.8 : 0.36)));
+				const len = Math.max(height * 2.1, (land.beamLen || 0) * aw);
+				if (land.boltFlurry) drawBoltFlurry(ctx, shot.hands, shot.ang, len, Math.max(6, height * 0.16), fade, land.swing || 1, land.clock || 0);
+				else drawBolt(ctx, shot.hands[0][0], shot.hands[0][1], shot.ang, len, Math.max(6, height * 0.2), fade, land.swing || 1);
+			}
+			if ((land.art || "") === "fire" && land.firing > 0 && land.fireBeam && bodyW > 0) {
+				const ang = heading(land.face);
+				const [bx, by] = fireHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
+				const shaped = beamShape(land, aw);
+				drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, land.clock || 0);
+			}
+			if ((land.art || "") === "ice" && land.firing > 0 && land.iceBeam && bodyW > 0) {
+				const ang = heading(land.face);
+				const [bx, by] = iceHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
+				const shaped = beamShape(land, aw);
+				drawIce(ctx, bx, by, ang, shaped.reach, shaped.girth, land.beamTravel);
+			}
+			if ((land.art || "ki") === "push" && land.firing > 0) {
+				let px = hx;
+				let py = hy - lift - height * .46;
+				if (bodyW > 0) {
+					const [bx, by] = fireHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
+					px = bx;
+					py = by;
+				}
+				drawPush(ctx, px, py, land.face, height, land.beamLen * aw, land.beamTravel, !!land.pushTap);
+			}
+		};
+		if (land.face === 3) castShots();
 		paint(ctx, pose.img, hx, hy - lift, height, pose.flip, hurt);
 		if (land.levelUp) drawLevelUp(ctx, hx, hy - lift, height, land);
 		if (land.flightGlow) drawFlightRadiance(ctx, land.flightGlow, hx, hy - lift - height * 0.46, height, land.clock || 0);
 		if ((land.art || "") === "lightning" && land.boltArmed) drawBodyArc(ctx, hx, hy - lift - height * 0.46, land.clock || 0, height);
-		if ((land.art || "") === "lightning" && land.firing > 0 && bodyW > 0) {
-			const shot = heroBoltOrigins(land, hx, hy, charPx);
-			const fade = Math.max(0, Math.min(1, land.firing / (land.boltFlurry ? 0.8 : 0.36)));
-			const len = Math.max(height * 2.1, (land.beamLen || 0) * aw);
-			if (land.boltFlurry) drawBoltFlurry(ctx, shot.hands, shot.ang, len, Math.max(6, height * 0.16), fade, land.swing || 1, land.clock || 0);
-			else drawBolt(ctx, shot.hands[0][0], shot.hands[0][1], shot.ang, len, Math.max(6, height * 0.2), fade, land.swing || 1);
-		}
-		if ((land.art || "") === "fire" && land.firing > 0 && land.fireBeam && bodyW > 0) {
-			const ang = heading(land.face);
-			const [bx, by] = fireHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
-			const shaped = beamShape(land, aw);
-			drawFlame(ctx, bx, by, ang, shaped.reach, shaped.girth, land.clock || 0);
-		}
-		if ((land.art || "") === "ice" && land.firing > 0 && land.iceBeam && bodyW > 0) {
-			const ang = heading(land.face);
-			const [bx, by] = iceHand(pose.img, land.face, hx, hy - lift, bodyW, height, pose.flip);
-			const shaped = beamShape(land, aw);
-			drawIce(ctx, bx, by, ang, shaped.reach, shaped.girth, land.beamTravel);
-		}
+		if (land.face !== 3) castShots();
 		if (land.powering && land.powerStill) drawChargeRocks(ctx, hx, hy - lift - height * .4, height, land.clock || 0, land.energy || 0, true, land.kit, land.zone, footGround(land.zone, land.x, land.y, land.kit | 0));
-		if ((land.art || "ki") === "push" && land.firing > 0) {
-			let ox = hx;
-			let oy = hy - lift - height * .46;
-			if (land.pushTap) {
-				const aspect = land.face === 1 || land.face === 2 ? 1.06 : land.face === 0 ? 1.04 : .96;
-				const bodyW = height * aspect;
-				const fx = land.face === 1 ? .1 : land.face === 2 ? .9 : land.face === 0 ? .34 : .38;
-				const fy = land.face === 3 ? .16 : .2;
-				ox = hx - bodyW / 2 + fx * bodyW;
-				oy = hy - lift - height + fy * height;
-			}
-			drawPush(ctx, ox, oy, land.face, height, land.beamLen * aw, land.beamTravel, !!land.pushTap);
-		}
 	};
 	const layers = [];
 	for (const item of placed) {
@@ -14425,7 +14444,7 @@ export function renderLand(ctx, w, h, land) {
 		draw: drawHero
 	});
 	if (land.ball > 0) layers.push({
-		y: land.by,
+		y: land.face === 3 ? Math.min(land.by, land.y - 0.02) : land.face === 0 ? Math.max(land.by, land.y + 0.004) : land.by,
 		draw: () => {
 			if (land.ballKind === "ice") drawIcicle(ctx, land.bx * aw, land.by * ah, charPx * .1, Math.atan2(land.bvy || 0, land.bvx || 0));
 			else drawOrb(ctx, land.bx * aw, land.by * ah, charPx * .16, land.ballKind);
