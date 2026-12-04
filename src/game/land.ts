@@ -3369,12 +3369,13 @@ function hurtFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
-		if (folk.role === "general" && !(land.swing >= 4000)) queueProminence(land, 0.5);
-		else if (!(land.swing >= 4000) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
+		if (handsOfOne(land) && invaderOf(folk) && invading(land)) queueProminence(land, invaderFall(folk));
+		else if (handsOfOne(land) && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 		fellByOne(land, folk);
 		return;
 	}
+	if (handsOfOne(land) && invaderOf(folk) && invading(land)) queueProminence(land, invaderHit(folk));
 	if (folk.camp === "admire" && (folk.strikes || 0) >= 2) {
 		folk.ai = "flee";
 		return;
@@ -3480,11 +3481,11 @@ function scorchFolk(folk, land, amount) {
 		if (folk.camp === "vant" && !folk.boss) folk.down = 11;
 		else gone.add(`${land.place}:${folk.id}`);
 		if (land.mark === folk.id) land.mark = "";
-		if (folk.role === "general" && folk.playerBurn) queueProminence(land, 0.5);
+		if (folk.playerBurn && invaderOf(folk) && invading(land)) queueProminence(land, invaderFall(folk));
 		else if (folk.playerBurn && !folk.beast && folk.camp !== "vant" && folk.camp !== "siege" && folk.camp !== "watch") queueProminence(land, -0.05);
 		if (folk.boss) crushInvasion(land);
 		fellByOne(land, folk, true);
-	}
+	} else if (folk.playerBurn && invaderOf(folk) && invading(land)) queueProminence(land, invaderHit(folk) * 0.65);
 }
 function covers(p, c, r) {
 	return c >= p.c && r >= p.r && c < p.c + p.cw && r < p.r + p.ch;
@@ -3550,7 +3551,7 @@ function hurtProp(land, p, amount) {
 		if (p.kind === "titan") fellTitan(land);
 		if (p.kind === "silo") detonateSilo(land, p, true);
 		else wreckProp(land, p);
-		if (INFRA[p.kind]) queueProminence(land, -0.025);
+		if (INFRA[p.kind] && !(invading(land) && handsOfOne(land))) queueProminence(land, -0.025);
 		judgeStars(land, p);
 	}
 }
@@ -3657,7 +3658,7 @@ function detonateSilo(land, p, blamed) {
 		broken.add(saveKey(land, other.id));
 		markRuin(land, other);
 		if (blamed) {
-			queueProminence(land, -0.025);
+			if (!invading(land)) queueProminence(land, -0.025);
 			judgeStars(land, other);
 		}
 		detonateSilo(land, other, blamed);
@@ -5959,6 +5960,21 @@ const WATCH_LINES = [
 	"Turn around. The pad is that way.",
 	"We saw what you did. So did everyone."
 ];
+function invading(land) {
+	return !!(land && land.war && !land.warFlee);
+}
+function handsOfOne(land) {
+	return !!(land && !(land.swing >= 4000));
+}
+function invaderOf(folk) {
+	return !!(folk && (folk.camp === "vant" || folk.camp === "siege"));
+}
+function invaderHit(folk) {
+	return folk.boss || folk.role === "general" || folk.role === "god" ? 0.02 : 0.012;
+}
+function invaderFall(folk) {
+	return folk.boss || folk.role === "general" || folk.role === "god" ? 0.5 : 0.22;
+}
 function queueProminence(land, delta) {
 	land.promDelta = (land.promDelta || 0) + delta;
 	land.prominence = Math.max(-1, Math.min(1, (Number(land.prominence) || 0) + delta));
