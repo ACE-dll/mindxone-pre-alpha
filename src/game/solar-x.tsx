@@ -6625,8 +6625,8 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p><span className="text-[#e8c56a]">Pause (P).</span> Volume is beside it (M). Save is K. In the save window, pick a file, then Save writes this visit over it or Load restores it. On the title screen, L opens Load. While paused: Guide is G, Create Planet is C, Manage is N. Manage can Land, Destroy, or Evolve the selection. Escape closes the open sheet.</p>
           </GuideBlock>
           <GuideBlock title="Land controls">
-            <p><span className="text-[#e8c56a]">Move.</span> The same stick, or W A S D and the arrows. A tap of direction walks. Hold a direction and he flies, with a thin white trail. Release and he stops. Standing still over water hovers. Walking does not cross water. Flight does.</p>
-            <p><span className="text-[#e8c56a]">Energy (Q).</span> Hold it while he is already moving and he goes supersonic, half again as fast as ordinary flight. That speed spends Energy for as long as you hold it. Release, or empty the bar, and he drops back to ordinary flight. An empty bar cannot break the barrier. While the bar still has charge he climbs further, thirty percent past supersonic, or seventy percent if Lightning is equipped, and the equipped art pours off him. Hold Energy while he is standing still to fill the bar. It fills in about seven seconds, and the longer the hold, the faster it climbs. A short tap, when he is not already dashing, opens the art wheel and stops time.</p>
+            <p><span className="text-[#e8c56a]">Move.</span> The same stick, or W A S D and the arrows. He flies as soon as he moves, at the old walking pace. After three seconds of uninterrupted flight he reaches full flight speed. Release and he stops. Standing still over water hovers. Flight crosses water.</p>
+            <p><span className="text-[#e8c56a]">Energy (Q).</span> Hold it while he is moving and he breaks the sound barrier, whether or not the Energy bar has charge. The barrier still spends Energy while the bar has any. When the bar is empty he stays supersonic, but the equipped art does not pour off him and he does not climb past the barrier. While the bar has charge he climbs further, thirty percent past supersonic, or seventy percent if Lightning is equipped. Release Energy and he drops back to ordinary flight. Hold Energy while he is standing still to fill the bar. It fills in about seven seconds, and the longer the hold, the faster it climbs. A short tap, when he is not already dashing, opens the art wheel and stops time.</p>
             <p><span className="text-[#e8c56a]">Art wheel.</span> Push the stick toward a slot, or press 1 through 5. 1 Air, 2 Ki, 3 Fire, 4 Ice, 5 Lightning. Slots stay blank until that art is earned. The mark on the Energy button is the art equipped now.</p>
             <p><span className="text-[#e8c56a]">Melee (E).</span> Tap to punch. Hold, then release, to kick. A kick lunges the way he is facing.</p>
             <p><span className="text-[#e8c56a]">Energy Attack (F or Space).</span> A tap fires the equipped art. Hold it and a gold circle fills the button. Release to fire the charged attack. Hold Lightning and, after one second of rising, bolts keep coming until you release or the Energy bar is empty.</p>
@@ -6667,7 +6667,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p>An Accursed world leaves your side in Star Lord mode. It keeps its place in the sky, but its ships invade. They attack neighboring worlds, strip what they can, and fire on your star and on Thanastra. They attack on sight if you land again. The sanctuary will not open while they still name you. Raise that world back to four stars and the name is lifted.</p>
           </GuideBlock>
           <GuideBlock title="On the ground">
-            <p>He lands on the pad or the pyramid at the center of a world. The impact shakes the ground. Footsteps change with grass, stone, sand, and wood. Flight is quiet. He stops against people. At supersonic speed he knocks them back.</p>
+            <p>He flies the moment he moves, first at a walking pace, then at full flight speed after three seconds. He still comes down on the pad or the pyramid, and the impact shakes the ground. Flight is quiet. He stops against people. At supersonic speed he knocks them back. Holding Energy breaks the barrier even on an empty bar. The art around him only appears while the bar still has Energy.</p>
             <p>Towns, homes, farms, sanctuaries, bases, stations, and fuel yards belong to that world. Walk into a door to enter. At night, homes hold two to four people, some asleep. By day, fewer are home. Walls, desks, and hulls are solid.</p>
             <p>A pale opening at the edge of a tile is a road. North of town, the scenic road reaches the sanctuary. West is the neighborhood, then the bank, and south of the houses the farm. East is the dojo, with the base north of it and the abandoned temple south. South of town the camera tips to the horizon, then the pyramid. The slopes are solid. The stairs are the way down, and the door is cut into the base. Inside is a gold room. Hold Loot on the Ark for ten seconds. South of the pyramid a high-tech road reaches the station. The station’s left side is the command center. Its right side is the launch pads. From the station, one road is the beach overlook and the other is the beach.</p>
             <p>Farm fruit can be eaten. Crops burn if a fire attack hits them. The banker stands behind the counter. A few worlds grow one sky-tree, in the town square or on a quiet tile. Three to five monks kneel to it. Cut it down and those monks stand, fight, and never forget who destroyed it. At the station, rockets stand on painted launch pads. Some worlds keep a large exotic ship there instead. Ancient temples open into labyrinths. Gold pottery, artifacts, and sarcophagi can be looted. The chest is the hardest to find and pays far more.</p>
@@ -8167,15 +8167,16 @@ function ManaMint({
 
 function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const streak = useRef<HTMLDivElement>(null);
+  const streaks = useRef<(HTMLDivElement | null)[]>([]);
   const head = useRef<HTMLDivElement>(null);
   const sparks = useRef<(HTMLSpanElement | null)[]>([]);
   const done = useRef(onArrive);
   done.current = onArrive;
   const manna = mote.kind === "manna";
-  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#7ec8ff" : manna ? "#ffffff" : "#5dffb0";
-  const hot = mote.kind === "gold" ? "#fff6c8" : mote.kind === "gem" ? "#f4fbff" : manna ? "#ffffff" : "#eafff4";
-  const SPARKS = 8;
+  const color = mote.kind === "gold" ? "#ffd56a" : mote.kind === "gem" ? "#7ec8ff" : manna ? "#fff6e4" : "#5dffb0";
+  const hot = mote.kind === "gold" ? "#fff6c8" : mote.kind === "gem" ? "#f4fbff" : manna ? "#fff6e4" : "#eafff4";
+  const SPARKS = 14;
+  const RIBBONS = 3;
   useEffect(() => {
     const dx = mote.tx - mote.x;
     const dy = mote.ty - mote.y;
@@ -8197,40 +8198,49 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
       const ty = 2 * u * (cy - mote.y) + 2 * t * (mote.ty - cy);
       const ang = Math.atan2(ty, tx);
       const speed = Math.hypot(tx, ty) || 1;
-      const len = Math.max(52, Math.min(124, speed * 0.24));
+      const len = Math.max(48, Math.min(110, speed * 0.22));
       trail.unshift({ x, y });
-      if (trail.length > 14) trail.pop();
+      if (trail.length > 22) trail.pop();
       const fade = t > 0.88 ? 1 - (t - 0.88) / 0.12 : 1;
       const rootEl = root.current;
       if (rootEl) {
         rootEl.style.left = `${x}px`;
         rootEl.style.top = `${y}px`;
-        rootEl.style.opacity = String(0.96 * fade);
-      }
-      const streakEl = streak.current;
-      if (streakEl) {
-        streakEl.style.width = `${len}px`;
-        streakEl.style.transform = `translate(${-len}px, -1.6px) rotate(${ang}rad)`;
-      }
-      const headEl = head.current;
-      if (headEl) {
-        const pulse = 0.82 + 0.18 * Math.sin(t * 42);
-        headEl.style.transform = `translate(-7px, -7px) scale(${pulse})`;
+        rootEl.style.opacity = String(0.72 * fade);
       }
       const nx = -ty / speed;
       const ny = tx / speed;
+      for (let i = 0; i < RIBBONS; i++) {
+        const el = streaks.current[i];
+        if (!el) continue;
+        const phase = t * 16 + i * ((Math.PI * 2) / 3);
+        const braid = Math.sin(phase) * 5.2;
+        const ox = nx * braid;
+        const oy = ny * braid;
+        const span = len * (i === 1 ? 1 : 0.78);
+        el.style.width = `${span}px`;
+        el.style.opacity = String(0.55 * fade);
+        el.style.transform = `translate(${-span + ox}px, ${-1.2 + oy}px) rotate(${ang}rad)`;
+      }
+      const headEl = head.current;
+      if (headEl) {
+        const pulse = 0.86 + 0.1 * Math.sin(t * 42);
+        headEl.style.transform = `translate(-6px, -6px) scale(${pulse})`;
+      }
       for (let i = 0; i < SPARKS; i++) {
         const el = sparks.current[i];
-        const sample = trail[Math.min(trail.length - 1, 1 + i)];
+        const back = i < 6 ? 1 + i : 4 + i;
+        const sample = trail[Math.min(trail.length - 1, back)];
         if (!el || !sample) continue;
-        const side = (i % 2 === 0 ? 1 : -1) * (2.4 + (i % 3) * 1.6);
-        const wobble = Math.sin(t * 30 + i * 1.7) * 3.1;
+        const tail = i >= 6;
+        const side = tail ? (i % 2 === 0 ? 1 : -1) * (1.1 + (i % 3) * 0.7) : (i % 2 === 0 ? 1 : -1) * (2.2 + (i % 3));
+        const wobble = Math.sin(t * 22 + i * 1.4) * (tail ? 1.6 : 2.4);
         el.style.left = `${sample.x - x + nx * (side + wobble)}px`;
         el.style.top = `${sample.y - y + ny * (side + wobble)}px`;
-        const s = i < 2 ? 6 : Math.max(2.2, 4.2 - i * 0.28);
+        const s = tail ? Math.max(1.6, 3.2 - (i - 6) * 0.22) : i < 2 ? 4.4 : Math.max(2, 3.6 - i * 0.22);
         el.style.width = `${s}px`;
         el.style.height = `${s}px`;
-        el.style.opacity = String(Math.max(0, fade * (0.92 - i * 0.08)));
+        el.style.opacity = String(Math.max(0, fade * (tail ? 0.55 - (i - 6) * 0.05 : 0.62 - i * 0.05)));
       }
       if (t < 1) raf = requestAnimationFrame(step);
       else timer = window.setTimeout(() => done.current(mote.id), 36);
@@ -8243,17 +8253,22 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
   }, [mote.id, mote.x, mote.y, mote.tx, mote.ty]);
   return (
     <div ref={root} className="pointer-events-none absolute z-30" style={{ left: mote.x, top: mote.y, width: 0, height: 0 }}>
-      <div
-        ref={streak}
-        style={{
-          position: "absolute",
-          height: manna ? 4 : 3,
-          borderRadius: 999,
-          transformOrigin: "100% 50%",
-          background: `linear-gradient(90deg, transparent 0%, ${color}33 18%, ${color} 58%, ${hot} 86%, #ffffff 100%)`,
-          boxShadow: `0 0 10px ${color}, 0 0 18px ${hot}, 0 0 32px ${color}`,
-        }}
-      />
+      {Array.from({ length: RIBBONS }, (_, i) => (
+        <div
+          key={i}
+          ref={(el) => {
+            streaks.current[i] = el;
+          }}
+          style={{
+            position: "absolute",
+            height: i === 1 ? 2.4 : 1.7,
+            borderRadius: 999,
+            transformOrigin: "100% 50%",
+            background: `linear-gradient(90deg, transparent 0%, ${color}22 24%, ${color}88 64%, ${hot}aa 100%)`,
+            boxShadow: `0 0 5px ${color}66, 0 0 10px ${hot}44`,
+          }}
+        />
+      ))}
       {Array.from({ length: SPARKS }, (_, i) => (
         <span
           key={i}
@@ -8263,8 +8278,8 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
           style={{
             position: "absolute",
             borderRadius: 999,
-            background: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? hot : color,
-            boxShadow: `0 0 8px ${hot}, 0 0 14px ${color}`,
+            background: i % 3 === 0 ? hot : color,
+            boxShadow: `0 0 4px ${hot}88, 0 0 8px ${color}55`,
             transform: "translate(-50%, -50%)",
           }}
         />
@@ -8273,11 +8288,11 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
         ref={head}
         style={{
           position: "absolute",
-          width: 14,
-          height: 14,
+          width: 11,
+          height: 11,
           borderRadius: 999,
-          background: `radial-gradient(circle, #ffffff 0%, ${hot} 36%, ${color} 68%, transparent 100%)`,
-          boxShadow: `0 0 12px #fff, 0 0 22px ${hot}, 0 0 36px ${color}`,
+          background: `radial-gradient(circle, ${hot} 0%, ${color} 58%, transparent 100%)`,
+          boxShadow: `0 0 6px ${hot}99, 0 0 12px ${color}66`,
         }}
       />
     </div>

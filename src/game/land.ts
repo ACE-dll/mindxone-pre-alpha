@@ -8970,30 +8970,35 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.rush = Math.min(9, (land.rush || 0) + dt);
 			const flightJuice = (land.energy || 0) > 0.012;
 			const wantBoom = !!energy && land.jab <= 0 && land.firing <= 0 && land.stance <= 0 && !land.dropping;
-			const wasFly = land.gear === "fly";
 			const wasSonic = !!land.sonic;
-			if (wantBoom && flightJuice) {
+			const wasCruise = (land.flyTime || 0) >= 3;
+			land.flyTime = (land.flyTime || 0) + dt;
+			land.gear = "fly";
+			land.pose = "fly";
+			if (wantBoom) {
 				land.burst = true;
 				land.rush = Math.max(land.rush, 2);
-				land.gear = "fly";
-				const cap = (land.art || "") === "lightning" ? 0.7 : 0.3;
-				if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
-				else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
-			} else {
-				land.burst = false;
-				if (energy && !flightJuice) {
+				if (flightJuice) {
+					const cap = (land.art || "") === "lightning" ? 0.7 : 0.3;
+					if ((land.boost || 0) > cap) land.boost = Math.max(cap, land.boost - dt * 0.9);
+					else land.boost = Math.min(cap, (land.boost || 0) + dt * (cap > 0.3 ? 2.4 : 0.2));
+				} else {
 					land.boost = 0;
 					land.powering = false;
 					land.kiWard = false;
 					land.flightGlow = "";
-				} else land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
-				land.gear = land.rush >= 2 ? "fly" : "walk";
+				}
+			} else {
+				land.burst = false;
+				land.boost = Math.max(0, (land.boost || 0) - dt * 0.75);
+				land.flightGlow = "";
+				land.kiWard = false;
 			}
-			if (!wasFly && land.gear === "fly" && !wantBoom) {
+			land.sonic = wantBoom;
+			if (!wasCruise && land.flyTime >= 3 && !land.sonic) {
 				land.boom = .4;
 				hear(land, "sonic-arm");
 			}
-			land.sonic = land.gear === "fly" && wantBoom && flightJuice;
 			if (land.sonic && !wasSonic) {
 				land.boom = Math.max(land.boom || 0, .55);
 				land.cone = 2.6;
@@ -9001,10 +9006,9 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			}
 			if (land.sonic) land.cone = Math.max(0, (land.cone || 0) - dt);
 			else land.cone = 0;
-			land.pose = land.gear;
-			const flying = land.gear === "fly" || land.skim;
-			const pace = land.gear === "fly" ? (land.sonic ? 10.65 * (1 + (land.boost || 0)) : 7.1) * oneMul(land, 0) : 2.5;
-			const room = (x, y) => openWalk(land, x, y, flying) && (land.sonic || !folkNear(land, x, y));
+			const cruise = land.flyTime >= 3 ? 7.1 * oneMul(land, 0) : 2.5;
+			const pace = land.sonic ? 10.65 * (1 + (land.boost || 0)) * oneMul(land, 0) : cruise;
+			const room = (x, y) => openWalk(land, x, y, true) && (land.sonic || !folkNear(land, x, y));
 			const nx = land.x + ax * pace * dt / cols;
 			const ny = land.y - ay * pace * dt / rows;
 			if (room(nx, ny)) {
@@ -9015,16 +9019,10 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.x = Math.min(0.999, Math.max(0.0008, land.x));
 			land.y = Math.min(0.999, Math.max(0.0008, land.y));
 			if (land.sonic) ramFolks(land);
-			if (land.gear === "walk") land.walkAnim = (land.walkAnim || 0) + dt;
-			else land.walkAnim = 0;
-			land.skim = (land.gear === "fly" || land.skim) && overWater(land, land.x, land.y);
-			if (land.skim) {
-				land.gear = "fly";
-				land.pose = "fly";
-			}
-			if (land.gear === "walk") stampSand(land, land.x, land.y, land.face, "one", false);
+			land.walkAnim = 0;
+			land.skim = overWater(land, land.x, land.y);
 			land.anim += dt;
-			const stepEvery = land.sonic ? .08 : land.gear === "fly" ? .12 : .46;
+			const stepEvery = land.sonic ? .08 : land.flyTime >= 3 ? .12 : .28;
 			if (land.anim >= stepEvery) {
 				land.anim = 0;
 				land.step = (land.step + 1) % 4;
@@ -9033,17 +9031,19 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			else land.face = ay > 0 ? 3 : 0;
 			if (Math.abs(ax) > .12) land.side = ax < 0 ? -1 : 1;
 			door(land);
-			if (land.sonic && land.pose !== "hover") {
+			if (land.sonic && flightJuice) {
 				spendEnergy(land, dt * 0.07);
 				if ((land.energy || 0) <= 0.012) {
 					land.energy = 0;
-					land.sonic = false;
 					land.powering = false;
 					land.kiWard = false;
 					land.flightGlow = "";
-					land.burst = false;
 					land.boost = 0;
-				} else if (wantBoom) stepFlightAura(land, dt);
+				} else stepFlightAura(land, dt);
+			} else if (land.sonic) {
+				land.flightGlow = "";
+				land.kiWard = false;
+				land.boost = 0;
 			}
 		} else if (land.skim || overWater(land, land.x, land.y)) {
 			land.skim = true;
@@ -9051,6 +9051,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.cone = 0;
 			land.boost = 0;
 			land.flyTime = 0;
+			land.flightGlow = "";
+			land.kiWard = false;
 			land.gear = "fly";
 			land.pose = "hover";
 			land.rush = Math.min(4.2, Math.max(2.4, land.rush || 2.4));
@@ -9062,6 +9064,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 			land.cone = 0;
 			land.boost = 0;
 			land.flyTime = 0;
+			land.flightGlow = "";
+			land.kiWard = false;
 			land.rush = 0;
 			land.gear = "walk";
 			land.pose = "walk";
@@ -9075,6 +9079,8 @@ export function stepLand(land, ax, ay, melee, energy, dt, attack) {
 		land.cone = 0;
 		land.boost = 0;
 		land.flyTime = 0;
+		land.flightGlow = "";
+		land.kiWard = false;
 	}
 	const here = metrics(land.zone);
 	land.seat = land.med <= 0 && !land.accursed && seatHere(land.zone, Math.floor(land.x * here.cols), Math.floor(land.y * here.rows)) && !broken.has(`${land.place}:sanctuary:seat-arch`);
