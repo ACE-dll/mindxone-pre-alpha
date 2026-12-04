@@ -234,15 +234,25 @@ export function SavesDialog({
               <p className="mt-1 text-xs text-[#e8c56a]">Meditation · {picked.med.toLocaleString("en-US")} years</p>
             ) : null}
             {mode === "save" ? (
-              <button
-                type="button"
-                disabled={busy}
-                className="mt-4 w-full rounded-full bg-cover bg-center py-2.5 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
-                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                onClick={pressSave}
-              >
-                Save
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="mt-4 w-full rounded-full bg-cover bg-center py-2.5 text-sm text-[#fff6e4] ring-1 ring-[#e8c56a] disabled:opacity-40"
+                  style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                  onClick={pressSave}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !picked.updatedAt}
+                  className="mt-2 w-full rounded-full bg-black/40 py-2.5 text-sm ring-1 ring-white/30 disabled:opacity-40"
+                  onClick={pressLoad}
+                >
+                  Load
+                </button>
+              </>
             ) : (
               <button
                 type="button"

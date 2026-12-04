@@ -7265,10 +7265,9 @@ function stopHearth(land) {
 		}
 	}
 	if (speaker) {
-		const at = centerOf("house", door.c, Math.max(1, door.r - 1));
-		speaker.x = at.x;
-		speaker.y = at.y;
-		speaker.face = 3;
+		const dx = land.x - speaker.x;
+		const dy = land.y - speaker.y;
+		speaker.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
 		speaker.say = "Please remember me, I'll never forget you.";
 		speaker.sayT = 4.2;
 		speaker.sayCd = 6;
@@ -7291,6 +7290,14 @@ export function enterHearth(land) {
 	land.veil = 0;
 	land.veilGo = null;
 	folkKey = "";
+	ensureFolks(land);
+	const last = kin.women[kin.women.length - 1];
+	const speaker = last && folks.find((one) => one.id === last.id && one.hp > 0);
+	if (speaker) {
+		speaker.say = "You made me very happy. I am unworthy.";
+		speaker.sayT = 6.5;
+		speaker.sayCd = 8;
+	}
 }
 function childArts(land) {
 	const kin = kinships.get(land && land.place || "");
