@@ -3097,7 +3097,11 @@ function ensureFolks(land) {
 	const masterOut = masterAbsent(land) ? 1 : 0;
 	const duelId = land.duel && land.duel.on ? land.duel.id || "" : "";
 	const post = childPost(land);
-	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}:${post}:${land.hearth ? 1 : 0}`;
+	const kinMark = (() => {
+		const kin = kinships.get(land.place || "");
+		return kin && kin.women && kin.women.length ? kin.women.map((w) => w.id).join(",") : "";
+	})();
+	const key = `${land.place}:${land.zone}:${land.kit}:${land.stars}:${land.accursed ? 1 : 0}:${night}:${land.door}:${climateOf(land.place).era}:${land.war ? 1 : 0}:${land.hero ? 1 : 0}:${repBand(land)}:${land.warSeed || 0}:${land.invadeGod || ""}:${land.defendGod || ""}:${masterOut}:${duelId}:${post}:${land.hearth ? 1 : 0}:${kinMark}`;
 	if (folkKey === key) return;
 	if (land.zone === "ark" && land.place && !looted.has(`${land.place}:ark:ark`) && !broken.has(`${land.place}:ark:ark`)) armArkWatch(land.place);
 	folkKey = key;
@@ -3185,8 +3189,10 @@ function ensureFolks(land) {
 		}
 	}
 	if (masterOut) spots = spots.filter((spot) => spot.id !== "dojo-master");
-	if (hearthVisit(land)) spots = hearthSpots(land);
-	else if (post) spots.push(childSpot(land, post));
+	if (kinHome(land)) {
+		spots = hearthSpots(land);
+		if (post === "war") spots.push(childSpot(land, post));
+	} else if (post) spots.push(childSpot(land, post));
 	if (land.zone === "arena" && land.duel && land.duel.on) seatDojo(spots, land);
 	const keptPlace = new Map();
 	for (let i = 0; i < folks.length; i++) {
@@ -3199,6 +3205,11 @@ function ensureFolks(land) {
 		else if (spot.camp === "vant") folk.name = vantName(land.place, spot.id, folk.gender);
 		else if (spot.role === "master") folk.name = spot.title || "Master";
 		else folk.name = spot.role === "god" && spot.title ? spot.title : folkName(land.kit, land.place, spot.id, folk.gender, folk.beast);
+		if (spot.camp === "hearth") {
+			const kin = kinships.get(land.place || "");
+			const kept = kin && kin.women && kin.women.find((w) => w.id === spot.id);
+			if (kept && kept.name) folk.name = kept.name;
+		}
 		if (spot.boss) {
 			folk.max = 840;
 			folk.hp = 840;
@@ -6144,7 +6155,107 @@ function escortSpots(land) {
 			camp: "admire"
 		});
 	}
+	const kin = kinships.get(land.place || "");
+	if (kin && kin.women && kin.women.length) {
+		const stay = new Set(kin.women.map((w) => w.id));
+		return spots.filter((spot) => !stay.has(spot.id));
+	}
 	return spots;
+}
+var gifted = /* @__PURE__ */ new Set();
+function yangLoved(land) {
+	return !!(land && !land.war && (Number(land.prominence) || 0) >= 0.5);
+}
+function residentOf(folk) {
+	if (!folk || folk.hp <= 0 || folk.beast || folk.child || folk.hostile) return false;
+	const camp = folk.camp;
+	if (camp === "vant" || camp === "siege" || camp === "watch" || camp === "defend" || camp === "hearth" || camp === "kin") return false;
+	if (folk.role === "god" || folk.role === "master" || folk.role === "banker") return false;
+	if (folk.ai === "fight" || folk.ai === "flee") return false;
+	if (folk.pose === "sleep") return false;
+	return true;
+}
+function bowingNow(folk, land) {
+	const phase = (land.clock || 0) + (kinHash(folk.id) % 90) * 0.13;
+	return phase % 4.8 < 1.65;
+}
+function layCoin(land, folk) {
+	if (!land || !land.place || land.hearth) return;
+	const year = Math.floor(Number(land.year) || 0);
+	const key = `${land.place}:${folk.id}:${year}`;
+	if (gifted.has(key)) return;
+	gifted.add(key);
+	const door = spoilDoor(land);
+	const id = `spoil-${land.zone}-${door}-gift-${folk.id}-${year}`;
+	if (spoils.some((drop) => drop.id === id && drop.place === land.place)) return;
+	const { cols, rows } = metrics(land.zone);
+	const dx = land.x - folk.x;
+	const dy = land.y - folk.y;
+	const n = Math.hypot(dx, dy) || 1e-4;
+	let x = folk.x + (dx / n) * 0.75 / cols;
+	let y = folk.y + (dy / n) * 0.75 / rows;
+	if (solid(land, x, y)) {
+		x = folk.x;
+		y = Math.min(0.96, folk.y + 0.4 / rows);
+	}
+	spoils.push({
+		place: land.place,
+		zone: land.zone,
+		door,
+		id,
+		kind: "piece",
+		amount: 6 + (kinHash(key) % 8),
+		x: Math.max(0.04, Math.min(0.96, x)),
+		y: Math.max(0.04, Math.min(0.96, y)),
+		name: "gold piece",
+		purse: "gold"
+	});
+}
+function stepHomage(folk, land, dt, cols, rows) {
+	if (!yangLoved(land) || !residentOf(folk)) {
+		if (folk.pose === "bow") folk.pose = "stand";
+		if (folk.gift === 1) folk.gift = 0;
+		return false;
+	}
+	const dx = (land.x - folk.x) * cols;
+	const dy = (land.y - folk.y) * rows;
+	const dist = Math.hypot(dx, dy);
+	if (folk.gift === 1) {
+		folk.pose = "stand";
+		if (dist > 1.25) {
+			moveFolk(folk, land, dx / (dist || 1), dy / (dist || 1), 2.35, dt, cols, rows);
+			return true;
+		}
+		layCoin(land, folk);
+		folk.gift = 2;
+		folk.pose = "bow";
+		folk.gait = false;
+		folk.say = "For you.";
+		folk.sayT = 1.6;
+		folk.sayCd = 5;
+		return true;
+	}
+	if (dist > 9.2) {
+		if (folk.pose === "bow") folk.pose = "stand";
+		return false;
+	}
+	const year = Math.floor(Number(land.year) || 0);
+	const key = `${land.place}:${folk.id}:${year}`;
+	const offers = kinHash(folk.id + "|gift") % 5 < 3;
+	if (offers && folk.gift !== 2 && !gifted.has(key) && dist > 1.35 && dist < 8.6) {
+		folk.gift = 1;
+		folk.pose = "stand";
+		return true;
+	}
+	folk.face = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+	if (bowingNow(folk, land)) {
+		folk.pose = "bow";
+		folk.gait = false;
+		folk.wander = false;
+		return true;
+	}
+	if (folk.pose === "bow") folk.pose = "stand";
+	return false;
 }
 function moveFolk(folk, land, mx, my, speed, dt, cols, rows) {
 	if (!mx && !my) return false;
@@ -6575,6 +6686,9 @@ function stepAdmire(folk, land, dt, cols, rows) {
 		const faceX = land.x - folk.x;
 		const faceY = land.y - folk.y;
 		folk.face = Math.abs(faceX) > Math.abs(faceY) ? faceX < 0 ? 1 : 2 : faceY < 0 ? 3 : 0;
+		if (yangLoved(land) && (folk.fruit || 0) <= 0 && bowingNow(folk, land)) folk.pose = "bow";
+		else if (folk.pose === "bow") folk.pose = "stand";
+		if (yangLoved(land) && (folk.fruit || 0) <= 0 && kinHash(folk.id + "|gift") % 5 < 3) layCoin(land, folk);
 	}
 	if (!folk.met || folk.sayCd > 0) return;
 	if (born) {
@@ -7024,6 +7138,18 @@ function sanctWater() {
 		}
 	}
 	return best || { x: 0.5, y: 0.22 };
+}
+function kinHome(land) {
+	if (!land || land.zone !== "house") return false;
+	const kin = kinships.get(land.place || "");
+	if (!kin || !(kin.women && kin.women.length) || !(kin.home >= 0)) return false;
+	return (land.door | 0) === (kin.home | 0);
+}
+function withChild(land, folk) {
+	if (!land || !folk || folk.hp <= 0) return false;
+	const kin = kinships.get(land.place || "");
+	if (!kin || !(kin.union >= 0) || !kin.women || !kin.women[0] || kin.women[0].id !== folk.id) return false;
+	return (land.year || 0) - kin.union < 1;
 }
 function hearthVisit(land) {
 	if (!land || !land.hearth || land.zone !== "house") return false;
@@ -7501,13 +7627,26 @@ function stepFolks(land, dt) {
 			stepAdmire(folk, land, dt, cols, rows);
 			continue;
 		}
-		if (folk.camp === "hearth") {
-			folk.gait = false;
-			const hx = land.x - folk.x;
-			const hy = land.y - folk.y;
-			if (Math.hypot(hx * cols, hy * rows) < 5) folk.face = Math.abs(hx * cols) > Math.abs(hy * rows) ? hx < 0 ? 1 : 2 : hy < 0 ? 3 : 0;
-			continue;
+	if (folk.camp === "hearth") {
+		const hx = (folk.homeX || folk.x) - folk.x;
+		const hy = (folk.homeY || folk.y) - folk.y;
+		const home = Math.hypot(hx * cols, hy * rows);
+		if (home > 0.35) moveFolk(folk, land, hx / (Math.hypot(hx, hy) || 1), hy / (Math.hypot(hx, hy) || 1), 1.15, dt, cols, rows);
+		else folk.gait = false;
+		const dx = land.x - folk.x;
+		const dy = land.y - folk.y;
+		const near = Math.hypot(dx * cols, dy * rows);
+		if (near < 6) folk.face = Math.abs(dx * cols) > Math.abs(dy * rows) ? dx < 0 ? 1 : 2 : dy < 0 ? 3 : 0;
+		if (yangLoved(land) && near < 6 && bowingNow(folk, land)) folk.pose = "bow";
+		else if (folk.pose === "bow") folk.pose = "stand";
+		if (!land.hearth && yangLoved(land) && near < 3.4 && kinHash(folk.id + "|gift") % 2 === 0) layCoin(land, folk);
+		if (birthMother(land, folk.id) && near < 2.4 && folk.sayCd <= 0 && land.jab <= 0 && land.firing <= 0) {
+			folk.say = "I have a son that has taken a liking to you. Please teach him what you can. I am forever grateful for your blessing to me and this planet.";
+			folk.sayT = 4.4;
+			folk.sayCd = 9;
 		}
+		continue;
+	}
 		if (folk.child) {
 			stepChild(folk, land, dt, cols, rows);
 			continue;
@@ -7521,6 +7660,7 @@ function stepFolks(land, dt) {
 			continue;
 		}
 		if (stepDojoFolk(folk, land, dt, cols, rows)) continue;
+		if (stepHomage(folk, land, dt, cols, rows)) continue;
 		folk.gait = false;
 		const flyingNow = folk.gear === "fly" || folk.gear === "hover";
 		const ashore = flyingNow ? null : pullDry(land, folk.x, folk.y);
@@ -9274,6 +9414,38 @@ function drawArkStorm(ctx, land, aw, ah) {
 	ctx.fill();
 	ctx.restore();
 }
+function drawYangStar(ctx, x, y, size, time, glow) {
+	const pulse = 0.72 + 0.28 * Math.sin((time || 0) * 4.4);
+	const s = size || 16;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(s / 64, s / 64);
+	ctx.translate(-32, -32);
+	ctx.shadowColor = "rgba(255, 220, 120, 0.98)";
+	ctx.shadowBlur = (glow == null ? 16 : 22) * pulse;
+	ctx.fillStyle = "#fff4c2";
+	ctx.strokeStyle = "#fff6d2";
+	ctx.lineWidth = 3.2;
+	ctx.lineJoin = "round";
+	ctx.beginPath();
+	ctx.moveTo(32, 1.5);
+	ctx.lineTo(37.2, 24.2);
+	ctx.lineTo(60.5, 32);
+	ctx.lineTo(37.2, 39.8);
+	ctx.lineTo(32, 62.5);
+	ctx.lineTo(26.8, 39.8);
+	ctx.lineTo(3.5, 32);
+	ctx.lineTo(26.8, 24.2);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.globalCompositeOperation = "lighter";
+	ctx.fillStyle = `rgba(255, 255, 236, ${0.55 * pulse})`;
+	ctx.beginPath();
+	ctx.arc(32, 32, 7, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
 function lootRing(ctx, x, y, rx, ry, time) {
 	const pulse = 0.55 + 0.45 * Math.sin((time || 0) * 3.2);
 	ctx.save();
@@ -9344,40 +9516,63 @@ function drawSpoil(ctx, x, y, drop, time) {
 		lootRing(ctx, x, py - s * 0.62, s * 0.85, s * 0.72, time);
 	} else if (drop.kind === "nugget") {
 		ctx.beginPath();
-		ctx.moveTo(x - 15, py - 8);
-		ctx.bezierCurveTo(x - 18, py - 24, x - 4, py - 28, x + 1, py - 18);
-		ctx.bezierCurveTo(x + 12, py - 30, x + 22, py - 16, x + 15, py - 6);
-		ctx.bezierCurveTo(x + 20, py + 2, x + 6, py + 3, x, py - 1);
-		ctx.bezierCurveTo(x - 12, py + 4, x - 20, py - 2, x - 15, py - 8);
+		ctx.moveTo(x - 17, py - 8);
+		ctx.lineTo(x - 20, py - 16);
+		ctx.lineTo(x - 12, py - 22);
+		ctx.lineTo(x - 6, py - 15);
+		ctx.lineTo(x - 1, py - 24);
+		ctx.lineTo(x + 7, py - 18);
+		ctx.lineTo(x + 16, py - 20);
+		ctx.lineTo(x + 20, py - 11);
+		ctx.lineTo(x + 15, py - 4);
+		ctx.lineTo(x + 7, py - 1);
+		ctx.lineTo(x - 1, py - 3);
+		ctx.lineTo(x - 9, py + 1);
+		ctx.lineTo(x - 16, py - 2);
 		ctx.closePath();
-		const lump = ctx.createLinearGradient(x - 16, py - 26, x + 14, py);
+		const lump = ctx.createLinearGradient(x - 16, py - 24, x + 14, py);
 		lump.addColorStop(0, "#fff6d0");
-		lump.addColorStop(0.4, "#f0c14a");
-		lump.addColorStop(1, "#a87420");
+		lump.addColorStop(0.35, "#f2c14b");
+		lump.addColorStop(0.72, "#c48a22");
+		lump.addColorStop(1, "#8a5a14");
 		ctx.fillStyle = lump;
 		ctx.fill();
 		ctx.strokeStyle = "rgba(255, 236, 180, 0.95)";
-		ctx.lineWidth = 1.7;
+		ctx.lineWidth = 1.5;
 		ctx.stroke();
-		lootRing(ctx, x, py - 14, 18, 14, time);
+		ctx.beginPath();
+		ctx.moveTo(x - 8, py - 16);
+		ctx.lineTo(x - 2, py - 12);
+		ctx.lineTo(x + 4, py - 17);
+		ctx.strokeStyle = "rgba(255, 250, 220, 0.85)";
+		ctx.lineWidth = 1.4;
+		ctx.stroke();
+		lootRing(ctx, x, py - 12, 20, 14, time);
 	} else {
-		const coins = [[-7, 0], [6, 2], [0, -8]];
-		for (let i = 0; i < coins.length; i++) {
-			const cx = x + coins[i][0];
-			const cy = py - 8 + coins[i][1];
-			ctx.beginPath();
-			ctx.ellipse(cx, cy, 7.2, 4.2, 0.15, 0, Math.PI * 2);
-			ctx.fillStyle = i === 2 ? "#fff1c4" : "#e8c56a";
-			ctx.fill();
-			ctx.lineWidth = 1.3;
-			ctx.strokeStyle = "#fff8dc";
-			ctx.stroke();
-			ctx.beginPath();
-			ctx.ellipse(cx, cy, 3.2, 1.8, 0.15, 0, Math.PI * 2);
-			ctx.strokeStyle = "rgba(120, 78, 16, 0.45)";
-			ctx.stroke();
-		}
-		lootRing(ctx, x, py - 10, 16, 12, time);
+		const r = 13;
+		const cy = py - 12;
+		ctx.beginPath();
+		ctx.ellipse(x, cy + 3.2, r, r * 0.42, 0, 0, Math.PI * 2);
+		ctx.fillStyle = "#8a5a14";
+		ctx.fill();
+		const face = ctx.createRadialGradient(x - 4, cy - 4, 1.5, x, cy, r);
+		face.addColorStop(0, "#fff8dc");
+		face.addColorStop(0.42, "#f0c14a");
+		face.addColorStop(1, "#b8862a");
+		ctx.beginPath();
+		ctx.arc(x, cy, r, 0, Math.PI * 2);
+		ctx.fillStyle = face;
+		ctx.fill();
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = "#fff6d4";
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.arc(x, cy, r * 0.72, 0, Math.PI * 2);
+		ctx.lineWidth = 1.3;
+		ctx.strokeStyle = "rgba(120, 72, 16, 0.6)";
+		ctx.stroke();
+		drawYangStar(ctx, x, cy, 11, time, 0.85);
+		lootRing(ctx, x, cy, 16, 16, time);
 	}
 	ctx.restore();
 }
@@ -13843,7 +14038,18 @@ export function renderLand(ctx, w, h, land) {
 		layers.push({
 		y: folk.y + (folk.ride ? .004 : folk.pose === "sleep" ? .12 : .001),
 		draw: () => {
+			const bow = folk.pose === "bow" && folk.hp > 0;
+			if (bow) {
+				const ax = folk.x * aw;
+				const ay = folk.y * ah;
+				ctx.save();
+				ctx.translate(ax, ay);
+				ctx.rotate(folk.face === 1 ? 0.62 : -0.62);
+				ctx.scale(1, 0.88);
+				ctx.translate(-ax, -ay);
+			}
 			drawFolk(folk);
+			if (bow) ctx.restore();
 			if (folk.role === "master" && folk.hp > 0) {
 				const mx = folk.x * aw;
 				const my = folk.y * ah;
@@ -14055,6 +14261,21 @@ export function renderLand(ctx, w, h, land) {
 		const fy = folk.y * ah;
 		if (!see(fx - charPx * 4.2, fy - tall * 2.4, fx + charPx * 4.2, fy + charPx)) continue;
 		const head = folk.cast === "twin" ? charPx : tall * folk.scale;
+		if (folk.hp > 0 && withChild(land, folk)) {
+			const bob = Math.sin((land.clock || 0) * 3.2 + folk.x * 6) * charPx * 0.04;
+			const sy = fy - head - charPx * 0.28 + bob;
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			const glow = ctx.createRadialGradient(fx, sy, 1, fx, sy, charPx * 0.42);
+			glow.addColorStop(0, "rgba(255, 236, 170, 0.85)");
+			glow.addColorStop(1, "rgba(255, 196, 80, 0)");
+			ctx.fillStyle = glow;
+			ctx.beginPath();
+			ctx.arc(fx, sy, charPx * 0.42, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+			drawYangStar(ctx, fx, sy, charPx * 0.46, land.clock || 0, 1);
+		}
 		if (folk.hp > 0 && folk.hp < folk.max) {
 			const bw = charPx * .72;
 			const bh = Math.max(3, charPx * .07);
