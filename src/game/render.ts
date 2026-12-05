@@ -3122,9 +3122,9 @@ function drawDioramaPlanet(
       b.shape?.[2] ?? 0,
     );
     const room = mindRoom(sim, b);
-    if (room.cap > 0 && (room.stars > 0 || b.life > 0.02)) {
-      const pip = Math.max(2.2, rad * (room.cap > 5 ? 0.28 : 0.42));
-      drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room, b.team === 1 ? "#e85d4c" : "#f0a202");
+    if (room.stars > 0) {
+      const pip = Math.max(2.2, rad * (room.stars > 5 ? 0.28 : 0.42));
+      drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room.stars, b.team === 1 ? "#e85d4c" : "#f0a202");
     }
     if (b.team === 0 && b.affinity === 3 && room.stars >= 1) drawManaHalo(ctx, x, y, rad);
     return;
@@ -3180,9 +3180,9 @@ function drawDioramaPlanet(
   }
 
   const room = mindRoom(sim, b);
-  if (room.cap > 0 && (room.stars > 0 || b.life > 0.02)) {
-    const pip = Math.max(2.2, rad * (room.cap > 5 ? 0.28 : 0.42));
-    drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room, b.team === 1 ? "#e85d4c" : "#f0a202");
+  if (room.stars > 0) {
+    const pip = Math.max(2.2, rad * (room.stars > 5 ? 0.28 : 0.42));
+    drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room.stars, b.team === 1 ? "#e85d4c" : "#f0a202");
   }
   if (b.team === 0 && b.affinity === 3 && room.stars >= 1) drawManaHalo(ctx, x, y, rad);
 }
@@ -3611,9 +3611,9 @@ function drawPlanet(
       ctx.stroke();
     }
   }
-  if (room.cap > 0 && (stars > 0 || b.life > 0.02)) {
-    const pip = rad * (room.cap > 5 ? 0.3 : 0.46);
-    drawMindStars(ctx, px, py - rad - pip * 2.2, pip, room, hostile ? "#e85d4c" : "#f0a202");
+  if (stars > 0) {
+    const pip = rad * (stars > 5 ? 0.3 : 0.46);
+    drawMindStars(ctx, px, py - rad - pip * 2.2, pip, stars, hostile ? "#e85d4c" : "#f0a202");
   }
 }
 
@@ -3627,12 +3627,12 @@ function drawMindStars(
   x: number,
   y: number,
   pip: number,
-  room: { stars: number; cap: number },
+  stars: number,
   fill: string,
 ) {
   const gap = pip * 2.45;
-  for (let i = 0; i < room.cap; i++) {
-    glyphStar(ctx, x + (i - (room.cap - 1) / 2) * gap, y, pip, fill, i >= room.stars);
+  for (let i = 0; i < stars; i++) {
+    glyphStar(ctx, x + (i - (stars - 1) / 2) * gap, y, pip, fill);
   }
 }
 
@@ -3642,10 +3642,10 @@ function glyphStar(
   y: number,
   r: number,
   fill: string,
-  outline = false,
 ) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.fillStyle = fill;
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + i * (Math.PI / 5);
@@ -3656,14 +3656,7 @@ function glyphStar(
     else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  if (outline) {
-    ctx.strokeStyle = fill;
-    ctx.lineWidth = Math.max(0.7, r * 0.22);
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
+  ctx.fill();
   ctx.restore();
 }
 
