@@ -8229,7 +8229,7 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
       const ty = 2 * u * (cy - mote.y) + 2 * t * (mote.ty - cy);
       const ang = Math.atan2(ty, tx);
       const speed = Math.hypot(tx, ty) || 1;
-      const len = Math.max(48, Math.min(110, speed * 0.22));
+      const len = Math.max(24, Math.min(55, speed * 0.11));
       trail.unshift({ x, y });
       if (trail.length > 22) trail.pop();
       const fade = t > 0.88 ? 1 - (t - 0.88) / 0.12 : 1;
@@ -8245,30 +8245,30 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
         const el = streaks.current[i];
         if (!el) continue;
         const phase = t * 16 + i * ((Math.PI * 2) / 3);
-        const braid = Math.sin(phase) * 5.2;
+        const braid = Math.sin(phase) * 2.6;
         const ox = nx * braid;
         const oy = ny * braid;
         const span = len * (i === 1 ? 1 : 0.78);
         el.style.width = `${span}px`;
         el.style.opacity = String(0.55 * fade);
-        el.style.transform = `translate(${-span + ox}px, ${-1.2 + oy}px) rotate(${ang}rad)`;
+        el.style.transform = `translate(${-span + ox}px, ${-0.6 + oy}px) rotate(${ang}rad)`;
       }
       const headEl = head.current;
       if (headEl) {
         const pulse = 0.86 + 0.1 * Math.sin(t * 42);
-        headEl.style.transform = `translate(-6px, -6px) scale(${pulse})`;
+        headEl.style.transform = `translate(-2.75px, -2.75px) scale(${pulse})`;
       }
       for (let i = 0; i < SPARKS; i++) {
         const el = sparks.current[i];
-        const back = i < 6 ? 1 + i : 4 + i;
+        const back = Math.max(1, Math.round((i < 6 ? 1 + i : 4 + i) * 0.5));
         const sample = trail[Math.min(trail.length - 1, back)];
         if (!el || !sample) continue;
         const tail = i >= 6;
-        const side = tail ? (i % 2 === 0 ? 1 : -1) * (1.1 + (i % 3) * 0.7) : (i % 2 === 0 ? 1 : -1) * (2.2 + (i % 3));
-        const wobble = Math.sin(t * 22 + i * 1.4) * (tail ? 1.6 : 2.4);
+        const side = tail ? (i % 2 === 0 ? 1 : -1) * (0.55 + (i % 3) * 0.35) : (i % 2 === 0 ? 1 : -1) * (1.1 + (i % 3) * 0.5);
+        const wobble = Math.sin(t * 22 + i * 1.4) * (tail ? 0.8 : 1.2);
         el.style.left = `${sample.x - x + nx * (side + wobble)}px`;
         el.style.top = `${sample.y - y + ny * (side + wobble)}px`;
-        const s = tail ? Math.max(1.6, 3.2 - (i - 6) * 0.22) : i < 2 ? 4.4 : Math.max(2, 3.6 - i * 0.22);
+        const s = tail ? Math.max(0.8, 1.6 - (i - 6) * 0.11) : i < 2 ? 2.2 : Math.max(1, 1.8 - i * 0.11);
         el.style.width = `${s}px`;
         el.style.height = `${s}px`;
         el.style.opacity = String(Math.max(0, fade * (tail ? 0.55 - (i - 6) * 0.05 : 0.62 - i * 0.05)));
@@ -8292,11 +8292,11 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
           }}
           style={{
             position: "absolute",
-            height: i === 1 ? 2.4 : 1.7,
+            height: i === 1 ? 1.2 : 0.85,
             borderRadius: 999,
             transformOrigin: "100% 50%",
             background: `linear-gradient(90deg, transparent 0%, ${color}22 24%, ${color}88 64%, ${hot}aa 100%)`,
-            boxShadow: `0 0 5px ${color}66, 0 0 10px ${hot}44`,
+            boxShadow: `0 0 2.5px ${color}66, 0 0 5px ${hot}44`,
           }}
         />
       ))}
@@ -8310,7 +8310,7 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
             position: "absolute",
             borderRadius: 999,
             background: i % 3 === 0 ? hot : color,
-            boxShadow: `0 0 4px ${hot}88, 0 0 8px ${color}55`,
+            boxShadow: `0 0 2px ${hot}88, 0 0 4px ${color}55`,
             transform: "translate(-50%, -50%)",
           }}
         />
@@ -8319,11 +8319,11 @@ function FlyingOre({ mote, onArrive }: { mote: LootMote; onArrive: (id: number) 
         ref={head}
         style={{
           position: "absolute",
-          width: 11,
-          height: 11,
+          width: 5.5,
+          height: 5.5,
           borderRadius: 999,
           background: `radial-gradient(circle, ${hot} 0%, ${color} 58%, transparent 100%)`,
-          boxShadow: `0 0 6px ${hot}99, 0 0 12px ${color}66`,
+          boxShadow: `0 0 3px ${hot}99, 0 0 6px ${color}66`,
         }}
       />
     </div>
