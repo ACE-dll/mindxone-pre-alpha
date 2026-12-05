@@ -52,7 +52,7 @@ import {
   sealHole,
   scrapPlanet,
   worldFromScreen,
-  planetClimb,
+  mindSlots,
   stageLabel,
   type Input,
   type Sim,
@@ -683,6 +683,7 @@ export function SolarXGame() {
   }, [authPending, signedIn]);
   const [evolveId, setEvolveId] = useState(-1);
   const flareAskRef = useRef(false);
+  const pauseTeachRef = useRef(false);
   const guideHeld = useRef(false);
   const gammaAskRef = useRef(false);
   const mintHeld = useRef(false);
@@ -924,6 +925,11 @@ export function SolarXGame() {
       setCueWaiting(unlockQueue.current.length);
     }
     modeRef.current = next;
+    if (next === "paused" && was === "play" && pauseTeachRef.current) {
+      pauseTeachRef.current = false;
+      offerFront(["pauseMenu", "pauseMint"]);
+      presentUnlock();
+    }
     if (next === "paused" && was !== "paused" && simRef.current) {
       const sim = simRef.current;
       const star = starOf(sim);
@@ -1301,12 +1307,15 @@ export function SolarXGame() {
       tuckQueued();
       return;
     }
-    if (cueRef.current || riteRef.current || modeRef.current !== "play") return;
+    if (cueRef.current || riteRef.current) return;
+    const paused = modeRef.current === "paused";
+    if (modeRef.current !== "play" && !paused) return;
     if (flareAskRef.current || gammaAskRef.current) return;
     if (forgeOpen || manageOpen || guideOpen || hintsOpen || evolveOpen || oneOpen || mintOpen || tradeOpen || bankOpen || logOpen || mixOpen || account !== null) return;
     if (landRef.current.on && !groundSettled()) return;
     const onLand = landRef.current.on;
-    const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand, groundSettled()));
+    const ready = (id: UnlockId) => paused ? id === "pauseMenu" || id === "pauseMint" : unlockReady(id, onLand, groundSettled());
+    const index = unlockQueue.current.findIndex(ready);
     if (index < 0) return;
     const [id] = unlockQueue.current.splice(index, 1);
     cueRef.current = id ?? null;
@@ -1325,11 +1334,12 @@ export function SolarXGame() {
       unlockQueue.current = [];
     }
     rememberUnlocks(gone);
-    if (was === "pauseMenu" && modeRef.current === "paused") setModeBoth("play");
     const onLand = landRef.current.on;
     let next: UnlockId | null = null;
-    if (!all && hintsOnRef.current && modeRef.current === "play" && !riteRef.current) {
-      const index = unlockQueue.current.findIndex((id) => unlockReady(id, onLand, groundSettled()));
+    const paused = modeRef.current === "paused";
+    if (!all && hintsOnRef.current && (modeRef.current === "play" || paused) && !riteRef.current) {
+      const ready = (id: UnlockId) => paused ? id === "pauseMenu" || id === "pauseMint" : unlockReady(id, onLand, groundSettled());
+      const index = unlockQueue.current.findIndex(ready);
       if (index >= 0) {
         next = unlockQueue.current.splice(index, 1)[0] ?? null;
       }
@@ -2156,8 +2166,10 @@ export function SolarXGame() {
           setFlareAsk(false);
           setGammaAsk(false);
           setModeBoth("play");
-        } else if (modeRef.current === "play") setModeBoth("paused");
-        else if (modeRef.current === "paused") setModeBoth("play");
+        } else if (modeRef.current === "play") {
+          pauseTeachRef.current = true;
+          setModeBoth("paused");
+        } else if (modeRef.current === "paused") setModeBoth("play");
       }
       if (e.code === "KeyM") {
         ensureAudio().unlock();
@@ -4059,6 +4071,7 @@ export function SolarXGame() {
               <div className={"pointer-events-auto absolute inset-x-0 z-40 flex justify-center " + (phoneSide ? "top-[3.2rem]" : "top-[3.45rem]")}>
                 <button
                   type="button"
+                  data-unlock="pauseMenu"
                   className={
                     "relative rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
                     (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs")
@@ -4165,8 +4178,11 @@ export function SolarXGame() {
                       setAffinityOpen(false);
                       setOneOpen(false);
                       oneHeld.current = false;
+                      setModeBoth("play");
+                      return;
                     }
-                    setModeBoth(mode === "paused" ? "play" : "paused");
+                    pauseTeachRef.current = true;
+                    setModeBoth("paused");
                   }}
                 >
                   {mode === "paused" ? <Play className="size-4" /> : <Pause className="size-4" />}
@@ -4184,21 +4200,6 @@ export function SolarXGame() {
               >
                 Center
                 <KeyHint k="C" />
-              </button>
-            ) : null}
-            {mode === "paused" && !flareAsk && !leveling ? (
-              <button
-                type="button"
-                data-unlock="pauseMenu"
-                className={
-                  "relative rounded-full bg-cover bg-center font-medium tracking-wide text-[#fff6e4] ring-1 ring-[#e8c56a] " +
-                  (phoneSide ? "px-2.5 py-1 text-[11px]" : "mt-5 px-3.5 py-1.5 text-xs")
-                }
-                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                onClick={() => setManageOpen(true)}
-              >
-                Manage
-                <KeyHint k="N" />
               </button>
             ) : null}
             </div>
@@ -4923,15 +4924,29 @@ export function SolarXGame() {
                     <p className="min-w-0 truncate text-[10px] uppercase tracking-[0.22em] text-white">{body.name}</p>
                     <button
                       type="button"
+                      data-unlock="pauseMenu"
                       className="relative shrink-0 rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                      onClick={() => setAffinityOpen(true)}
+                      onClick={() => setManageOpen(true)}
                     >
-                      Affinity
-                      <KeyHint k="A" />
+                      Manage
+                      <KeyHint k="N" />
                     </button>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="mb-3">
+                    <button
+                      type="button"
+                      data-unlock="pauseMenu"
+                      className="relative rounded-full bg-cover bg-center px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-[#e8c56a]"
+                      style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                      onClick={() => setManageOpen(true)}
+                    >
+                      Manage
+                      <KeyHint k="N" />
+                    </button>
+                  </div>
+                )}
                 {sim && body && body.kind === "planet" ? <PlanetMind sim={sim} body={body} /> : null}
                 {selectedId >= 0 ? (
                   <label className="block text-[10px] uppercase tracking-[0.22em] text-white">
@@ -5034,7 +5049,19 @@ export function SolarXGame() {
                 <>
                   <p className="mt-3 text-sm text-white/80">{landOn ? landOn.name : picked ? `${picked.name} has no life yet.` : starPick ? starPick.name : "Select one of your worlds."}</p>
                   {cursed ? <p className="mt-1 text-sm text-[#e8c56a]">They call you The Accursed One.</p> : null}
-                  <div className="mt-5 flex gap-2">
+                  <div className="mt-5 flex flex-col gap-2">
+                    {landOn && Math.floor(landOn.life) >= 1 ? (
+                      <button
+                        type="button"
+                        className="relative w-full rounded-full bg-cover bg-center py-2.5 text-sm font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                        style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
+                        onClick={() => setAffinityOpen(true)}
+                      >
+                        Affinity
+                        <KeyHint k="A" />
+                      </button>
+                    ) : null}
+                    <div className="flex gap-2">
                     <button
                       type="button"
                       disabled={!landed && !landOn}
@@ -5072,6 +5099,7 @@ export function SolarXGame() {
                       Evolve
                       <KeyHint k="U" />
                     </button>
+                    </div>
                   </div>
                 </>
               );
@@ -6767,7 +6795,7 @@ function AffinityWindow({
   if (!body || Math.floor(body.life) < 1) return null;
   const locked = !!(body.affinityLock || Math.floor(body.life) >= 4);
   return (
-    <div className="side-sheet absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3" data-tick={tick}>
+    <div className="side-sheet absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/75 p-3" data-tick={tick}>
       <div className="side-fit flex max-h-[min(88%,100dvh-1.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-[#0c0d12] ring-1 ring-[#e8c56a]/80">
         <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
           <div className="min-w-0">
@@ -6874,7 +6902,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p>Catch a planet and it takes an orbit. Rocks and ice are mines. Gold, diamonds, and helium-3 come off them. Ten tons of gold mint one ton of manna. Manna buys the next star of consciousness on a world. The second and third stars cost twice as much. Life grows into stars of consciousness, up to seven. One star wakes the world and launches ships. Three stars can change its fate. Four stars lock an affinity. Five stars ascend the system. Seven stars is empathy: wars go quiet.</p>
             <p>Create Planet forges a world from gold, diamonds, and helium-3. Size, color, rings, tilt, a moon, and a near or far orbit are yours. A moon levels the world faster and costs more. Name it Earth or Nibiru and it becomes that world, with that world’s people and sky.</p>
             <p>Evolve a world for Growth, Crust, Moons, Bounty, and Beacon. Ships from that world can take Armor, Guns, Engines, Hold, and Wings.</p>
-            <p>Affinity sits next to a living world’s name. The four choices are Aggressive, Explorers, Warden, and Manna. Aggressive hits harder, hunts, and mines more. Explorers grow a little faster and their scouts trade. Warden takes less damage and, from three stars, turns shots aside. Manna grows twice as fast, calls its ships home, and does not fire. At four stars the choice locks. Seven stars is empathy: an Aggressive world becomes Explorers, and wars go quiet.</p>
+            <p>Affinity is inside Manage, beside the selected world's name. The four choices are Aggressive, Explorers, Warden, and Manna. Aggressive hits harder, hunts, and mines more. Explorers grow a little faster and their scouts trade. Warden takes less damage and, from three stars, turns shots aside. Manna grows twice as fast, calls its ships home, and does not fire. At four stars the choice locks. Seven stars is empathy: an Aggressive world becomes Explorers, and wars go quiet.</p>
             <p>Scouts haul ore and can drag moons and far worlds home. At six stars they hunt prizes. Friendly visitors raise consciousness. Nibiru may raid Earth and strip its stars if Earth is still young. Land once a world has life. On the ground, Land becomes Leave.</p>
           </GuideBlock>
           <GuideBlock title="Thanastra">
@@ -7615,20 +7643,17 @@ function GoldCounter({
 }
 
 function ConsciousnessOffer({ sim, body, lit, onBought }: { sim: Sim; body: Body; lit?: boolean; onBought: () => void }) {
-  const stars = Math.min(7, Math.max(0, Math.floor(body.life)));
-  const cost = stars >= 7 ? 0 : starManaCost(stars);
+  const slot = mindSlots(sim, body);
+  const stars = slot.stars;
+  const cap = Math.max(stars, slot.cap);
+  const cost = stars >= cap ? 0 : starManaCost(stars);
   const mana = sim.mana || 0;
   return (
     <div className={"mt-4 " + (lit ? "upgrade-row rounded-lg px-1" : "")}>
       <p className="text-[10px] uppercase tracking-[0.18em] text-white">Consciousness</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label={`${stars} of 7 stars filled`}>
-        {Array.from({ length: 7 }, (_, i) => (
-          <img
-            key={i}
-            src="/ui/mana.png?v=3"
-            alt=""
-            className={"size-8 rounded-full object-cover ring-1 ring-[#e8c56a]/50 " + (i < stars ? "" : "opacity-25")}
-          />
+      <div className="mt-2 flex flex-wrap items-center gap-1" aria-label={`${stars} of ${cap} stars filled`}>
+        {Array.from({ length: cap }, (_, i) => (
+          i < stars ? <GoldPip key={i} size={16} /> : <StarOutline key={i} size={16} />
         ))}
       </div>
       {stars >= 7 ? (
@@ -7658,22 +7683,23 @@ function ConsciousnessOffer({ sim, body, lit, onBought }: { sim: Sim; body: Body
 }
 
 function PlanetMind({ sim, body }: { sim: Sim; body: Body }) {
-  const climb = planetClimb(sim, body);
-  const stars = climb.stars;
-  const pip = stars > 5 ? 8 : 11;
+  const slot = mindSlots(sim, body);
+  const stars = slot.stars;
+  const cap = Math.max(stars, slot.cap);
+  const pip = cap > 5 ? 8 : 11;
   return (
     <div className="mb-3 w-full">
       <p className="text-[11px] uppercase tracking-[0.12em] text-[#f4e2a8]">Consciousness</p>
-      <div className="mt-1 flex items-center gap-0.5" aria-label={`${stars} ${stars === 1 ? "star" : "stars"}`}>
-        {Array.from({ length: stars }, (_, i) => (
-          <GoldPip key={i} size={pip} />
+      <div className="mt-1 flex items-center gap-0.5" aria-label={`${stars} of ${cap} ${cap === 1 ? "star" : "stars"}`}>
+        {Array.from({ length: cap }, (_, i) => (
+          i < stars ? <GoldPip key={i} size={pip} /> : <StarOutline key={i} size={pip} />
         ))}
       </div>
       <div className="relative mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-white/15" aria-label="Progress to the next star">
         <div
           className="h-full rounded-full"
           style={{
-            width: `${Math.max(0, Math.min(100, climb.fill * 100))}%`,
+            width: `${Math.max(0, Math.min(100, slot.fill * 100))}%`,
             background: "linear-gradient(90deg, #ff3b3b, #ff9a1f, #ffe14a, #5dff9a, #3ec5ff, #7a5cff, #ff4fd8)",
           }}
         />
@@ -7951,6 +7977,19 @@ function PauseStats({ sim }: { sim: Sim | null; tick: number }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function StarOutline({ size = 11 }: { size?: number }) {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + i * (Math.PI / 5);
+    const rr = i % 2 === 0 ? 5.2 : 5.2 * 0.42;
+    return `${6 + Math.cos(a) * rr},${6 + Math.sin(a) * rr}`;
+  }).join(" ");
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" className="shrink-0">
+      <polygon points={points} fill="none" stroke="#f0a202" strokeWidth="0.9" />
+    </svg>
   );
 }
 

@@ -1102,6 +1102,13 @@ export function planetClimb(sim, b) {
 	const fill = Math.max(0, Math.min(0.999, b.life - stars));
 	return { stars, fill, cap };
 }
+export function mindSlots(sim, b) {
+	const climb = planetClimb(sim, b);
+	const stars = climb.stars;
+	const natural = Math.max(stars, Math.min(7, climb.cap || 0));
+	const cap = b && b.team === 0 && stars >= 1 ? 7 : natural;
+	return { stars, fill: climb.fill, cap, natural };
+}
 function earthApex(sim) {
 	for (const b of sim.bodies) if (!b.dead && b.kind === "planet" && b.name === "Earth" && b.team === 0 && b.bound && b.life >= 4) return true;
 	return false;

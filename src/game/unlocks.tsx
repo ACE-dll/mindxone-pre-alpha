@@ -23,6 +23,7 @@ export const UNLOCK_IDS = [
   "log",
   "one",
   "pauseMenu",
+  "pauseMint",
   "feet",
   "bars",
   "fight",
@@ -169,8 +170,13 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   pauseMenu: {
     title: "Pause",
-    body: "This is the pause menu. Pause is the round button at the top, the P key.\nGuide explains the world. Hints, inside the Guide, keeps every note you have earned.\nSave keeps this visit. Manage can Land, Destroy, or Evolve.\nVolume is beside Pause. Resume continues. In the sky, pause also has Create Planet.",
+    body: "Guide explains the game. Save writes this visit. Manage sits beside the selected world's name. It can Land, Destroy, or Evolve, and Affinity is inside it. Create Planet forges a new world. Volume is beside Pause. Resume is the round button.",
     target: "pauseMenu",
+  },
+  pauseMint: {
+    title: "Manna",
+    body: "Ten tons of gold mint one ton of manna. Open the gold store and mint, or trade gold to the lab keeper on a world. Manna buys the next star of consciousness. The second and third stars cost twice as much.",
+    target: "gold",
   },
   hall: {
     title: "Hall",
@@ -311,7 +317,7 @@ const GROUND_HINTS = new Set<UnlockId>([
 ]);
 
 export function unlockReady(id: UnlockId, onLand: boolean, settled = true) {
-  if (id === "move" || id === "name" || id === "pauseMenu") return false;
+  if (id === "move" || id === "name" || id === "pauseMenu" || id === "pauseMint") return false;
   if (GROUND_HINTS.has(id)) return onLand && settled;
   if (!onLand) return true;
   return id === "gold" || id === "manna";

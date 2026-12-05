@@ -12,6 +12,7 @@ import {
   shieldUp,
   starOf,
   viewZoom,
+  mindSlots,
 } from "./sim";
 import { marvelsNear, skyShift } from "./places";
 
@@ -434,7 +435,7 @@ export function renderDiorama(
   }
   for (const n of nodes) {
     if (n.kind === "star") drawStar(ctx, sim, n.x, n.y, zoom);
-    else if (n.kind === "planet" && n.body) drawDioramaPlanet(ctx, n.body, n.x, n.y, n.rad, origin.x, origin.y, pitch);
+    else if (n.kind === "planet" && n.body) drawDioramaPlanet(ctx, sim, n.body, n.x, n.y, n.rad, origin.x, origin.y, pitch);
     else if (n.kind === "sun") drawCompanion(ctx, n.x, n.y, Math.max(6, n.rad), n.body?.angle ?? 0);
     else if (n.kind === "siege" && n.body) drawSiege(ctx, n.body, n.x, n.y, Math.max(4, n.rad));
     else if (n.kind === "rock" && n.body) drawAsteroid(ctx, n.body, n.x, n.y, Math.max(3, n.rad));
@@ -2038,7 +2039,7 @@ function drawBody(
   if (b.kind === "asteroid") drawAsteroid(ctx, b, px, py, rad);
   else if (b.kind === "planet") {
     if ((b.dawn || 0) > 0) drawLifeDawn(ctx, px, py, rad, b.dawn || 0);
-    drawPlanet(ctx, b, px, py, rad, starX, starY);
+    drawPlanet(ctx, sim, b, px, py, rad, starX, starY);
     if (b.team === 0 && b.affinity === 2 && Math.floor(b.life) >= 3) drawWard(ctx, px, py, rad, "Warden");
     else if (b.team === 0 && b.affinity === 3 && Math.floor(b.life) >= 1) drawManaHalo(ctx, px, py, rad);
     else if ((b.name === "Earth" || b.name === "Nibiru") && sim.bodies.some((s) => !s.dead && s.kind === "ship" && s.look === 8 && s.lane === 4 && s.team === 0 && Math.hypot(s.x - b.x, s.y - b.y) < b.radius + 80)) {
@@ -3092,6 +3093,7 @@ function ringPaint(b: Body) {
 
 function drawDioramaPlanet(
   ctx: CanvasRenderingContext2D,
+  sim: Sim,
   b: Body,
   x: number,
   y: number,
@@ -3119,15 +3121,12 @@ function drawDioramaPlanet(
       b.shape?.[1] ?? 40,
       b.shape?.[2] ?? 0,
     );
-    const stars = Math.min(7, Math.floor(b.life));
-    if (stars > 0) {
-      const pip = Math.max(2.2, rad * (stars > 5 ? 0.28 : 0.42));
-      const gap = pip * 2.4;
-      for (let i = 0; i < stars; i++) {
-        glyphStar(ctx, x + (i - (stars - 1) / 2) * gap, y - rad - pip * 1.8, pip, b.team === 1 ? "#e85d4c" : "#f0a202");
-      }
+    const room = mindRoom(sim, b);
+    if (room.cap > 0 && (room.stars > 0 || b.life > 0.02)) {
+      const pip = Math.max(2.2, rad * (room.cap > 5 ? 0.28 : 0.42));
+      drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room, b.team === 1 ? "#e85d4c" : "#f0a202");
     }
-    if (b.team === 0 && b.affinity === 3 && stars >= 1) drawManaHalo(ctx, x, y, rad);
+    if (b.team === 0 && b.affinity === 3 && room.stars >= 1) drawManaHalo(ctx, x, y, rad);
     return;
   }
   if (ring) drawPlanetRings(ctx, x, y, rad, pitch, false, ring);
@@ -3180,15 +3179,12 @@ function drawDioramaPlanet(
     ctx.fill();
   }
 
-  const stars = Math.min(7, Math.floor(b.life));
-  if (stars > 0) {
-    const pip = Math.max(2.2, rad * (stars > 5 ? 0.28 : 0.42));
-    const gap = pip * 2.4;
-    for (let i = 0; i < stars; i++) {
-      glyphStar(ctx, x + (i - (stars - 1) / 2) * gap, y - rad - pip * 1.8, pip, b.team === 1 ? "#e85d4c" : "#f0a202");
-    }
+  const room = mindRoom(sim, b);
+  if (room.cap > 0 && (room.stars > 0 || b.life > 0.02)) {
+    const pip = Math.max(2.2, rad * (room.cap > 5 ? 0.28 : 0.42));
+    drawMindStars(ctx, x, y - rad - pip * 1.8, pip, room, b.team === 1 ? "#e85d4c" : "#f0a202");
   }
-  if (b.team === 0 && b.affinity === 3 && stars >= 1) drawManaHalo(ctx, x, y, rad);
+  if (b.team === 0 && b.affinity === 3 && room.stars >= 1) drawManaHalo(ctx, x, y, rad);
 }
 
 function paintWorld(
@@ -3409,6 +3405,7 @@ function drawLifeDawn(ctx: CanvasRenderingContext2D, px: number, py: number, rad
 
 function drawPlanet(
   ctx: CanvasRenderingContext2D,
+  sim: Sim,
   b: Body,
   px: number,
   py: number,
@@ -3596,11 +3593,10 @@ function drawPlanet(
     ctx.stroke();
   }
 
-  let cap = b.name === "Earth" || b.name === "Nibiru" ? 4 : 3;
-  if (b.life > cap) cap = 7;
-  const stars = Math.min(7, Math.floor(b.life));
+  const room = mindRoom(sim, b);
+  const stars = room.stars;
   const frac = b.life - Math.floor(b.life);
-  if (!hostile && stars < cap && b.life > 0.02) {
+  if (!hostile && stars < room.natural && b.life > 0.02) {
     const marked = b.name === "Earth" || b.name === "Nibiru";
     ctx.beginPath();
     ctx.arc(px, py, rad * 1.28, 0, Math.PI * 2);
@@ -3615,14 +3611,28 @@ function drawPlanet(
       ctx.stroke();
     }
   }
-  if (stars > 0) {
-    const pip = rad * (stars > 5 ? 0.3 : 0.46);
-    const gap = pip * 2.6;
-    const y = py - rad - pip * 2.2;
-    for (let i = 0; i < stars; i++) {
-      const x = px + (i - (stars - 1) / 2) * gap;
-      glyphStar(ctx, x, y, pip, hostile ? "#e85d4c" : "#f0a202");
-    }
+  if (room.cap > 0 && (stars > 0 || b.life > 0.02)) {
+    const pip = rad * (room.cap > 5 ? 0.3 : 0.46);
+    drawMindStars(ctx, px, py - rad - pip * 2.2, pip, room, hostile ? "#e85d4c" : "#f0a202");
+  }
+}
+
+function mindRoom(sim: Sim, b: Body) {
+  const slot = mindSlots(sim, b);
+  return { stars: slot.stars, cap: slot.cap, natural: slot.natural };
+}
+
+function drawMindStars(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  pip: number,
+  room: { stars: number; cap: number },
+  fill: string,
+) {
+  const gap = pip * 2.45;
+  for (let i = 0; i < room.cap; i++) {
+    glyphStar(ctx, x + (i - (room.cap - 1) / 2) * gap, y, pip, fill, i >= room.stars);
   }
 }
 
@@ -3632,10 +3642,10 @@ function glyphStar(
   y: number,
   r: number,
   fill: string,
+  outline = false,
 ) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = fill;
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + i * (Math.PI / 5);
@@ -3646,7 +3656,14 @@ function glyphStar(
     else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  ctx.fill();
+  if (outline) {
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = Math.max(0.7, r * 0.22);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
   ctx.restore();
 }
 
