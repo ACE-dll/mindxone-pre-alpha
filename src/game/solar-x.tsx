@@ -245,12 +245,90 @@ function usePcInput() {
   return on;
 }
 
+type Scheme = "keys" | "xbox" | "playstation";
+let scheme: Scheme = "keys";
+const schemeWatchers = new Set<() => void>();
+
+function setScheme(next: Scheme) {
+  if (scheme === next) return;
+  scheme = next;
+  schemeWatchers.forEach((fn) => fn());
+}
+
+function useScheme() {
+  const [now, setNow] = useState(scheme);
+  useEffect(() => {
+    const fn = () => setNow(scheme);
+    schemeWatchers.add(fn);
+    return () => {
+      schemeWatchers.delete(fn);
+    };
+  }, []);
+  return now;
+}
+
+function schemeName(kind: Scheme) {
+  if (kind === "xbox") return "Xbox";
+  if (kind === "playstation") return "PlayStation";
+  return "Keyboard";
+}
+
+function padFamily(id: string): "xbox" | "playstation" {
+  const s = id.toLowerCase();
+  if (s.includes("054c") || s.includes("sony") || s.includes("dualshock") || s.includes("dualsense") || s.includes("playstation") || s.includes("wireless controller")) return "playstation";
+  return "xbox";
+}
+
+const PAD_HINT: Record<"xbox" | "playstation", Record<string, string>> = {
+  xbox: {
+    Q: "Y",
+    E: "LT",
+    F: "RT",
+    R: "A",
+    Enter: "A",
+    B: "B",
+    J: "X",
+    K: "View",
+    P: "Menu",
+    V: "RB",
+    L: "B",
+    G: "View",
+    N: "X",
+    M: "LB",
+    C: "X",
+    O: "RB",
+    U: "Y",
+  },
+  playstation: {
+    Q: "△",
+    E: "L2",
+    F: "R2",
+    R: "✕",
+    Enter: "✕",
+    B: "○",
+    J: "□",
+    K: "Share",
+    P: "Opt",
+    V: "R1",
+    L: "○",
+    G: "Share",
+    N: "□",
+    M: "L1",
+    C: "□",
+    O: "R1",
+    U: "△",
+  },
+};
+
 function KeyHint({ k, inset = false }: { k: string; inset?: boolean }) {
   const pc = usePcInput();
+  const kind = useScheme();
   if (!pc) return null;
+  const label = kind === "keys" ? k : PAD_HINT[kind][k];
+  if (!label) return null;
   return (
     <kbd className={"pointer-events-none absolute z-20 grid h-4 min-w-4 place-items-center rounded bg-black/85 px-1 text-[9px] font-semibold leading-none text-[#fff6e4] ring-1 ring-white/50 " + (inset ? "top-0.5 right-1" : "-top-1.5 -right-1.5")}>
-      {k}
+      {label}
     </kbd>
   );
 }
@@ -437,6 +515,10 @@ export function SolarXGame() {
   });
   const qaRef = useRef<string[] | null>(null);
   const joyRef = useRef({ ax: 0, ay: 0 });
+  const padEmitRef = useRef(false);
+  const padDownRef = useRef<Record<string, boolean>>({});
+  const padCodeRef = useRef<Record<string, string>>({});
+  const padSteerRef = useRef(false);
   const releaseDownRef = useRef(false);
   const chargeDownRef = useRef(false);
   const attackDownRef = useRef(false);
@@ -539,6 +621,7 @@ export function SolarXGame() {
   const [medAsk, setMedAsk] = useState<null | "ask" | "count">(null);
   const medAskRef = useRef<null | "ask" | "count">(null);
   medAskRef.current = medAsk;
+  const leaveAskRef = useRef(false);
   const [duelAsk, setDuelAsk] = useState<null | string>(null);
   const [tradeAsk, setTradeAsk] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
@@ -575,6 +658,7 @@ export function SolarXGame() {
   const bannerRef = useRef("");
   const [banner, setBanner] = useState<null | { text: string; alpha: number; red: boolean; gold?: boolean }>(null);
   const [leaveAsk, setLeaveAsk] = useState(false);
+  leaveAskRef.current = leaveAsk;
   const landRef = useRef(freshLand());
   const [offCenter, setOffCenter] = useState(false);
   const [account, setAccount] = useState<null | "login" | "save" | "load">(null);
@@ -650,6 +734,8 @@ export function SolarXGame() {
   const [nameTick, setNameTick] = useState(0);
   const wide = useLandscape();
   const phoneSide = useShortLandscape();
+  const pcHud = usePcInput();
+  const controlScheme = useScheme();
   const [hud, setHud] = useState<Hud>({
     score: 0,
     integrity: 100,
@@ -2031,6 +2117,7 @@ export function SolarXGame() {
       return t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
     };
     const down = (e: KeyboardEvent) => {
+      if (!padEmitRef.current) setScheme("keys");
       if (bindRef.current.down(e)) return;
       const locked = typing(e) || fieldFocused() || uiLock.current;
       if (locked && !(e.code === "Escape" && mixOpenRef.current)) return;
@@ -2134,9 +2221,99 @@ export function SolarXGame() {
       return { ax: joyRef.current.ax, ay: joyRef.current.ay };
     };
 
+    const emitPad = (code: string, downKey: boolean) => {
+      padEmitRef.current = true;
+      window.dispatchEvent(new KeyboardEvent(downKey ? "keydown" : "keyup", { code, bubbles: true, cancelable: true }));
+      padEmitRef.current = false;
+    };
+    const padPress = (id: string, code: string, downKey: boolean, tap: boolean) => {
+      const prev = !!padDownRef.current[id];
+      if (downKey && !prev) {
+        padDownRef.current[id] = true;
+        padCodeRef.current[id] = tap ? "" : code;
+        emitPad(code, true);
+        if (tap) emitPad(code, false);
+      } else if (!downKey && prev) {
+        padDownRef.current[id] = false;
+        const was = padCodeRef.current[id];
+        if (was) emitPad(was, false);
+      }
+    };
+    const padReleaseAll = () => {
+      if (padSteerRef.current) {
+        padSteerRef.current = false;
+        joyRef.current.ax = 0;
+        joyRef.current.ay = 0;
+      }
+      for (const id of Object.keys(padDownRef.current)) {
+        if (padDownRef.current[id]) padPress(id, "", false, false);
+      }
+    };
+    const pollPad = () => {
+      const pads = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : null;
+      if (!pads) return;
+      let pad: Gamepad | null = null;
+      for (const candidate of pads) {
+        if (!candidate || !candidate.connected) continue;
+        const hot = candidate.buttons.some((button) => button.pressed || button.value > 0.45) || Math.hypot(candidate.axes[0] || 0, candidate.axes[1] || 0) > 0.22;
+        if (hot) {
+          pad = candidate;
+          break;
+        }
+        if (!pad) pad = candidate;
+      }
+      if (!pad) {
+        padReleaseAll();
+        return;
+      }
+      const family = padFamily(pad.id || "");
+      const button = (index: number) => {
+        const entry = pad!.buttons[index];
+        return !!entry && (entry.pressed || entry.value > 0.55);
+      };
+      const used = pad.buttons.some((entry) => entry.pressed || entry.value > 0.45) || Math.hypot(pad.axes[0] || 0, pad.axes[1] || 0) > 0.22;
+      if (used) setScheme(family);
+      let ax = pad.axes[0] || 0;
+      let ay = -(pad.axes[1] || 0);
+      if (button(14)) ax -= 1;
+      if (button(15)) ax += 1;
+      if (button(12)) ay += 1;
+      if (button(13)) ay -= 1;
+      const mag = Math.hypot(ax, ay);
+      if (mag > 1) {
+        ax /= mag;
+        ay /= mag;
+      }
+      if (mag > 0.22) {
+        joyRef.current.ax = ax;
+        joyRef.current.ay = ay;
+        padSteerRef.current = true;
+      } else if (padSteerRef.current) {
+        joyRef.current.ax = 0;
+        joyRef.current.ay = 0;
+        padSteerRef.current = false;
+      }
+      const asking = !!(medAskRef.current || duelAskRef.current || stayAskRef.current || tradeAskRef.current || bankAskRef.current || flareAskRef.current || gammaAskRef.current || oneAskRef.current || leaveAskRef.current);
+      const playing = modeRef.current === "play" && !asking;
+      const onLand = !!landRef.current.on;
+      padPress("lt", "KeyE", playing && button(6), false);
+      padPress("rt", "KeyF", playing && button(7), false);
+      padPress("y", onLand ? "KeyQ" : "KeyU", playing && button(3), !onLand);
+      const confirm = asking || !onLand || !lootRef.current ? "Enter" : "KeyR";
+      padPress("a", confirm, button(0), true);
+      const cancel = asking ? "KeyN" : onLand ? "KeyL" : "KeyB";
+      padPress("b", cancel, button(1), true);
+      padPress("x", "KeyJ", button(2), true);
+      padPress("start", "KeyP", button(9), true);
+      padPress("back", "KeyK", button(8), true);
+      padPress("lb", "KeyM", button(4), true);
+      padPress("rb", onLand ? "KeyO" : "KeyV", playing && button(5), true);
+    };
+
     const frame = (now: number) => {
       const frameDt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      pollPad();
       const landUp = landRef.current;
       if (landUp.on && landUp.levelUp) {
         stepLevelUp(landUp, frameDt);
@@ -3801,6 +3978,11 @@ export function SolarXGame() {
             ) : null}
             </div>
           ) : null}
+          {pcHud ? (
+            <span className="pointer-events-none rounded-full bg-black/70 px-2 py-0.5 text-[9px] tracking-[0.14em] text-[#e8c56a] ring-1 ring-[#e8c56a]/50">
+              {schemeName(controlScheme)}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -3870,7 +4052,7 @@ export function SolarXGame() {
       {born && mode !== "menu" && hud.ending !== "hole" && !hud.gammaOn && (
         <div ref={boardRef} className={"safe-pad pointer-events-none absolute inset-0 z-20 flex flex-col transition-[opacity,transform] duration-700 ease-in " + (uiDrop ? "translate-y-[110vh] duration-[1200ms] " : "") + (uiIn ? "opacity-100" : "pointer-events-none opacity-0 [&_*]:pointer-events-none")}>
           <header className="pointer-events-auto relative flex items-center justify-between gap-3">
-            <div className="pointer-events-none absolute inset-x-0 z-30 flex justify-center top-[4.15rem]">
+            <div className={"pointer-events-none absolute inset-x-0 z-30 flex justify-center " + (phoneSide ? "top-[1.55rem]" : "top-[4.15rem]")}>
               {landed ? <ProminenceBar value={hud.prominence || 0} /> : null}
             </div>
             {mode === "paused" && !flareAsk && !gammaAsk && !landed ? (
@@ -3904,7 +4086,15 @@ export function SolarXGame() {
               ) : null}
             </div>
             {landed && mode === "play" ? (
-              <div data-unlock="name" className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center px-16">
+              <div data-unlock="name" className={"pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center " + (phoneSide ? "px-28" : "px-16")}>
+                {phoneSide ? (
+                  <p className="mt-0.5 max-w-full truncate rounded-md bg-black/55 px-2 py-0.5 text-center text-[11px] leading-none text-white">
+                    <span className="font-display tracking-wide">{landName || "Planet"}</span>
+                    <span className="mx-1 text-white/50">·</span>
+                    <span className="tabular-nums text-white/80">{yearLabel(hud.years)} Years</span>
+                  </p>
+                ) : (
+                <>
                 <p className="h-4 leading-none" aria-label="MindXOne">
                   <img src="/ui/logo.png?v=1" alt="" className="mx-auto h-full w-auto" />
                 </p>
@@ -3916,6 +4106,8 @@ export function SolarXGame() {
                   <span className="mx-1">·</span>
                   {hud.score.toLocaleString()}
                 </p>
+                </>
+                )}
               </div>
             ) : !landed ? (
               <div className={"pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center " + (mode === "paused" ? "px-[7.5rem]" : "px-16")}>
@@ -4020,7 +4212,7 @@ export function SolarXGame() {
                   ? landed
                     ? "top-[max(0.35rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 gap-1.5"
                     : "top-[max(0.35rem,env(safe-area-inset-top))] right-[min(48vw,23rem)] left-[7.5rem] justify-center gap-1.5"
-                  : "top-[calc(env(safe-area-inset-top,0px)+0.45rem)] right-[calc(env(safe-area-inset-right,0px)+6.5rem)] gap-1.5"
+                  : "top-[2.65rem] right-[max(0.3rem,env(safe-area-inset-right))] flex-col items-end gap-1"
                 : mode === "paused"
                   ? landed
                     ? "top-[max(0.4rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 gap-2"
@@ -4096,7 +4288,7 @@ export function SolarXGame() {
               onDone={(id) => setTicks((list) => list.filter((item) => item.id !== id))}
             />
           ))}
-          <div className={landed && mode === "play" ? "pointer-events-none absolute top-[6.35rem] left-[max(1.5rem,env(safe-area-inset-left))] z-30 w-36" : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[9.25rem] z-10 flex w-[8.75rem] flex-col items-start gap-1" : "contents"}>
+          <div className={landed && mode === "play" ? (phoneSide ? "pointer-events-none absolute top-[4.7rem] left-[max(0.35rem,env(safe-area-inset-left))] z-30 w-[7.5rem]" : "pointer-events-none absolute top-[6.35rem] left-[max(1.5rem,env(safe-area-inset-left))] z-30 w-36") : phoneSide && mode === "play" ? "pointer-events-none absolute top-11 left-[max(0.5rem,env(safe-area-inset-left))] z-10 flex w-[8.5rem] flex-col items-start gap-1" : "contents"}>
           <div className={mode === "play" ? (landed ? "pointer-events-none w-full" : phoneSide ? "pointer-events-none w-full" : "pointer-events-none mt-3 w-36 landscape:mt-1") : "hidden"}>
             {landed ? null : (
             <>
@@ -4287,8 +4479,8 @@ export function SolarXGame() {
           <div className="flex-1" />
 
           {mode === "play" && (
-              <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
-                <div data-unlock="move" className={landed ? "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]" : "ml-2.5 -translate-y-4"}>
+              <div className={"grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end " + (phoneSide ? "gap-1 pb-[max(0.15rem,env(safe-area-inset-bottom))]" : "gap-2")}>
+                <div data-unlock="move" className={landed ? (phoneSide ? "origin-bottom-left" : "origin-bottom translate-x-3 -translate-y-3.5 scale-[1.3]") : "ml-2.5 -translate-y-4"}>
                   <Joystick joy={joyRef} compact={phoneSide || !wide} boost={!landed} />
                 </div>
                 <div className="pointer-events-auto flex min-w-0 flex-col items-center gap-1.5 pb-1">
@@ -4423,7 +4615,7 @@ export function SolarXGame() {
                   <button
                     type="button"
                     data-unlock="log"
-                    className={"relative mx-auto w-full max-w-[11rem] truncate rounded-md bg-black/80 px-2 py-1 text-center text-[10px] leading-tight ring-1 ring-white/30 " + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
+                    className={"relative mx-auto w-full truncate rounded-md bg-black/80 px-2 text-center leading-tight ring-1 ring-white/30 " + (phoneSide ? "max-w-[7.5rem] py-0.5 text-[9px] " : "max-w-[11rem] py-1 text-[10px] ") + (notes.length && oneSpoke(notes[notes.length - 1]!) ? "text-[#e8c56a]" : "text-[#fff6e4]")}
                     onClick={openLog}
                   >
                     {notes.length ? notes[notes.length - 1]!.text : "Events"}
@@ -4439,7 +4631,7 @@ export function SolarXGame() {
                       aria-label={landed ? "Melee" : hud.absorb === "—" ? "Absorb, nothing captive" : `Absorb ${hud.absorb}`}
                       className={
                         "relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 ring-[#e8c56a]/70 " +
-                        (phoneSide ? "size-14 " : "size-16 ") +
+                        (phoneSide ? "size-12 " : "size-16 ") +
                         (landed || hud.releaseKind ? "" : "opacity-80")
                       }
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
@@ -4472,7 +4664,7 @@ export function SolarXGame() {
                       aria-label="Energy Attack"
                       className={
                         "release-btn relative flex flex-col items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-center text-[#fff6e4] select-none ring-1 " +
-                        (phoneSide ? "size-16 " : "size-20 ") +
+                        (phoneSide ? "size-14 " : "size-20 ") +
                         (!landed && hud.releaseKind === "planet" ? "ring-danger" : "ring-[#e8c56a]/70")
                       }
                       style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
@@ -6644,6 +6836,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[15px] leading-snug text-white/90">
           <GuideBlock title="Star Lord controls">
             <p><span className="text-[#e8c56a]">Move.</span> The stick, or W A S D and the arrow keys. The star keeps its drift when you let go. Farther from the center of the stick, the stronger the thrust.</p>
+            <p><span className="text-[#e8c56a]">Controller.</span> An Xbox or PlayStation pad uses the same actions. The left stick moves. RT / R2 is Release. LT / L2 is Absorb. A / Cross confirms, loots, and lands. B / Circle is Black Hole in the sky and Leave on the ground. Y / Triangle is Evolve in the sky and Energy on the ground. X / Square opens Events. Menu / Options pauses. View / Share saves. LB / L1 is volume. RB / R1 is Warp in the sky and The One on the ground. The corner label switches to Keyboard, Xbox, or PlayStation based on the last thing you used, and the button marks follow it.</p>
             <p><span className="text-[#e8c56a]">Camera.</span> Drag the sky to turn the view. Pinch, or scroll, to zoom. Center (C) snaps the view back onto the star.</p>
             <p><span className="text-[#e8c56a]">Select.</span> Tap a body. Absorb, Release, Land, Warp, Evolve, and Manage all act on the current selection.</p>
             <p><span className="text-[#e8c56a]">Absorb (E).</span> A tap takes the nearest loose body. Hold it and the star keeps pulling the next body into orbit. The name under the button is what you are holding.</p>
@@ -7796,6 +7989,7 @@ function flareLabel(cool: number, massName: string) {
 
 function Joystick({ joy, compact = false, boost = false }: { joy: { current: { ax: number; ay: number } }; compact?: boolean; boost?: boolean }) {
   const pc = usePcInput();
+  const scheme = useScheme();
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const active = useRef<number | null>(null);
@@ -7872,7 +8066,8 @@ function Joystick({ joy, compact = false, boost = false }: { joy: { current: { a
         />
       </div>
       <span className="mt-1.5 text-[10px] tracking-wide text-muted">Move</span>
-      {pc ? <span className="text-[9px] tracking-[0.14em] text-[#fff6e4]/75">WASD</span> : null}
+      {pc ? <span className="text-[9px] tracking-[0.14em] text-[#e8c56a]/90">{scheme === "keys" ? "WASD" : "Left stick"}</span> : null}
+      {pc ? <span className="text-[8px] uppercase tracking-[0.16em] text-white/55">{schemeName(scheme)}</span> : null}
     </div>
   );
 }
