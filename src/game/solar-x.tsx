@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, TriangleAlert, Volume2, VolumeX } from "lucide-react";
 import { AudioEngine } from "./audio";
 import { renderDiorama, renderFrame, drawForgedGlobe, drawForgeMoon, armWarpFilm, armGammaFilm, armSealFilm, armSelectRing, gazeFrameId, aimPoint } from "./render";
-import { artLook, bootLook, prepareWorld, presentWorld, setArtLook, type ArtLook } from "./look";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LoginDialog, SavesDialog } from "./account-ui";
 import { HintBook, isUnlockId, loadHintsOn, saveHintsOn, unlockReady, UnlockCard, type UnlockId } from "./unlocks";
@@ -487,29 +486,6 @@ const PLACE_HINT: Record<string, UnlockId> = {
   base: "barracks",
 };
 
-function LookSwitch({ look, onPick }: { look: ArtLook; onPick: (next: ArtLook) => void }) {
-  const item = (id: ArtLook, short: string, label: string) => (
-    <button
-      type="button"
-      aria-pressed={look === id}
-      aria-label={label}
-      className={
-        "px-2 py-1 text-[10px] font-semibold tracking-wide " +
-        (look === id ? "bg-[#e8c56a] text-[#1a1203]" : "bg-black/55 text-[#fff6e4]")
-      }
-      onClick={() => onPick(id)}
-    >
-      {short}
-    </button>
-  );
-  return (
-    <div className="pointer-events-auto flex overflow-hidden rounded-full ring-1 ring-[#e8c56a]" role="group" aria-label="Picture. Pixel Version or HD Version.">
-      {item("pixel", "Pixel", "Pixel Version")}
-      {item("hd", "HD", "HD Version")}
-    </div>
-  );
-}
-
 export function SolarXGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -599,7 +575,6 @@ export function SolarXGame() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [affinityOpen, setAffinityOpen] = useState(false);
-  const [look, setLook] = useState<ArtLook>("pixel");
   const [upgradeFx, setUpgradeFx] = useState<{ id: number; label: string } | null>(null);
   const [flareAsk, setFlareAsk] = useState(false);
   const [gammaAsk, setGammaAsk] = useState(false);
@@ -689,10 +664,6 @@ export function SolarXGame() {
   const [account, setAccount] = useState<null | "login" | "save" | "load">(null);
   const [accountIntent, setAccountIntent] = useState<"save" | "load">("load");
   const { user, isPending: authPending } = useCurrentUserState();
-  useEffect(() => {
-    bootLook();
-    setLook(artLook());
-  }, []);
   useEffect(() => {
     if (!mintBloom) return;
     const timer = window.setTimeout(() => setMintBloom(false), 1400);
@@ -2107,7 +2078,6 @@ export function SolarXGame() {
   }, [oreOpen]);
 
   useEffect(() => {
-    bootLook();
     const sim = previewSim();
     simRef.current = sim;
     const score = ensureAudio();
@@ -2454,7 +2424,15 @@ export function SolarXGame() {
       }
       const w = viewW;
       const h = viewH;
-      const paint = prepareWorld(view, ctx, w, h);
+      const rawDpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(Math.min(w, h) < 520 ? 1.5 : 2, rawDpr);
+      const bw = Math.max(1, Math.floor(w * dpr));
+      const bh = Math.max(1, Math.floor(h * dpr));
+      if (view.width !== bw || view.height !== bh) {
+        view.width = bw;
+        view.height = bh;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const modeNow = modeRef.current;
       if (!(landRef.current.on && modeNow === "play")) {
@@ -3163,10 +3141,10 @@ export function SolarXGame() {
         try {
         const live = simRef.current ?? sim;
         if (modeNow === "menu") {
-          paint.fillStyle = "#000";
-          paint.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, w, h);
         } else if (landRef.current.on) {
-          renderLand(paint, w, h, landRef.current);
+          renderLand(ctx, w, h, landRef.current);
         } else if (modeNow === "paused") {
           if ((live.ascend || 0) > 0) live.ascend = Math.max(0, live.ascend - frameDt);
           const view = dioramaRef.current;
@@ -3187,16 +3165,15 @@ export function SolarXGame() {
               b.angle += Math.max(0.7, Math.abs(b.spin)) * dir * frameDt;
             }
           }
-          hitsRef.current = renderDiorama(paint, live, w, h, view);
+          hitsRef.current = renderDiorama(ctx, live, w, h, view);
         } else {
           const alpha = STEP === 0 ? 1 : Math.min(1, accRef.current / STEP);
           const shown = simRef.current ?? sim;
-          renderFrame(paint, shown, w, h, alpha, frameDt);
+          renderFrame(ctx, shown, w, h, alpha, frameDt);
         }
         } catch (err) {
           console.error(err);
         }
-        presentWorld(view, w, h);
       }
 
       hudClock.current += frameDt;
@@ -3706,26 +3683,16 @@ export function SolarXGame() {
     <div
       ref={shellRef}
       className={
-        (look === "pixel" ? "pixel-skin " : "") +
-        "fixed inset-x-0 top-0 h-dvh touch-none overflow-hidden bg-bg text-fg [&>*:not(canvas):not(.px-svg):not(.med-shade):not(.one-mark):not(.unlock-note)]:transition-opacity [&>*:not(canvas):not(.px-svg):not(.med-shade):not(.one-mark):not(.unlock-note)]:duration-500 " +
+        "fixed inset-x-0 top-0 h-dvh touch-none overflow-hidden bg-bg text-fg [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:transition-opacity [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:duration-500 " +
         (medHide || uiGone
-          ? "[&>*:not(canvas):not(.px-svg):not(.med-shade):not(.one-mark):not(.unlock-note)]:pointer-events-none [&>*:not(canvas):not(.px-svg):not(.med-shade):not(.one-mark):not(.unlock-note)]:opacity-0 "
+          ? "[&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:pointer-events-none [&>*:not(canvas):not(.med-shade):not(.one-mark):not(.unlock-note)]:opacity-0 "
           : "")
       }
     >
       <style>{`@keyframes loot-tick{from{transform:translate(-50%,0);opacity:1}to{transform:translate(-50%,-16px);opacity:0}}@keyframes mana-wash{0%{opacity:0;transform:scale(1.04)}14%{opacity:1}58%{opacity:.78}100%{opacity:0;transform:scale(1)}}.mana-wash{animation:mana-wash 1.35s ease-out forwards}@keyframes mass-pop{0%{transform:scale(1);text-shadow:0 0 0 transparent}20%{transform:scale(1.16);text-shadow:0 0 12px #ffe7a3,0 0 28px #f0a202}100%{transform:scale(1);text-shadow:0 0 0 transparent}}.mass-pop{display:inline-block;transform-origin:left center;animation:mass-pop 1.15s ease-out}`}</style>
-      <svg className="px-svg pointer-events-none absolute h-0 w-0" aria-hidden>
-        <filter id="mx-pixel" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-          <feFlood x="1" y="1" height="1" width="1" />
-          <feComposite width="2" height="2" />
-          <feTile result="a" />
-          <feComposite in="SourceGraphic" in2="a" operator="in" />
-          <feMorphology operator="dilate" radius="1" />
-        </filter>
-      </svg>
       <canvas
         ref={canvasRef}
-        className="world-canvas absolute inset-0 h-full w-full"
+        className="absolute inset-0 h-full w-full"
         onPointerDown={(e) => {
           if (veilRef.current.on) return;
           if (landRef.current.on) {
@@ -4022,15 +3989,6 @@ export function SolarXGame() {
               </button>
             ) : null}
             </div>
-          ) : null}
-          {mode === "paused" && !flareAsk && !gammaAsk && !leveling ? (
-            <LookSwitch
-              look={look}
-              onPick={(next) => {
-                setArtLook(next);
-                setLook(next);
-              }}
-            />
           ) : null}
           {pcHud ? (
             <span className="pointer-events-none rounded-full bg-black/70 px-2 py-0.5 text-[9px] tracking-[0.14em] text-[#e8c56a] ring-1 ring-[#e8c56a]/50">
@@ -4825,13 +4783,6 @@ export function SolarXGame() {
 
       {mode === "menu" && !authPending ? (
         <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-2">
-          <LookSwitch
-            look={look}
-            onPick={(next) => {
-              setArtLook(next);
-              setLook(next);
-            }}
-          />
           <div className="relative">
           <button
             type="button"
@@ -6923,7 +6874,7 @@ function GuideBook({ onClose, onHints }: { onClose: () => void; onHints: () => v
             <p><span className="text-[#e8c56a]">Warp (V).</span> Appears once warp is charged. Jumps to another part of the universe.</p>
             <p><span className="text-[#e8c56a]">Resources.</span> 1 gold, 2 diamonds, 3 helium-3, 4 manna. Each opens that store.</p>
             <p><span className="text-[#e8c56a]">Events (J).</span> The line under the center button is the latest thing that happened. Open it for the history and the year of each entry.</p>
-            <p><span className="text-[#e8c56a]">Pause (P).</span> Volume is beside it (M). Save is K. In the save window, pick a file, then Save writes this visit over it or Load restores it. On the title screen, L opens Load. While paused: Guide is G, Create Planet is C, Manage is N. Manage can Land, Destroy, or Evolve the selection. Escape closes the open sheet. Pixel Version is the chunky picture. HD Version is the original art. The switch is under Guide, and on the title screen. Sound does not change.</p>
+            <p><span className="text-[#e8c56a]">Pause (P).</span> Volume is beside it (M). Save is K. In the save window, pick a file, then Save writes this visit over it or Load restores it. On the title screen, L opens Load. While paused: Guide is G, Create Planet is C, Manage is N. Manage can Land, Destroy, or Evolve the selection. Escape closes the open sheet.</p>
           </GuideBlock>
           <GuideBlock title="Land controls">
             <p><span className="text-[#e8c56a]">Move.</span> The same stick, or W A S D and the arrows. He flies as soon as he moves, at the old walking pace. After three seconds of uninterrupted flight he reaches full flight speed. Release and he stops. Standing still over water hovers. Flight crosses water.</p>
