@@ -170,7 +170,7 @@ export const UNLOCKS: Record<UnlockId, { title: string; body: string; target: st
   },
   pauseMenu: {
     title: "Pause",
-    body: "Guide explains the game. Save writes this visit. Manage sits beside the selected world's name. It can Land, Destroy, or Evolve, and Affinity is inside it. Create Planet forges a new world. Volume is beside Pause. Resume is the round button.",
+    body: "Guide explains the game. Save writes this visit. Manage sits beside the selected world's name. It can Land, Destroy, or Evolve, and Affinity is inside it. Create Planet forges a new world. Volume is beside Pause. Resume is the round button. Pixel Version is the chunky picture. HD Version is the original. The switch is under Guide. Sound does not change.",
     target: "pauseMenu",
   },
   pauseMint: {
