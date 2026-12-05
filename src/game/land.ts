@@ -14982,15 +14982,15 @@ function groundPlate(kit, zone) {
 	const n = ((kit % 64) + 64) % 64;
 	const src = plateSource(n, zone);
 	const own = src === n;
-	const v = zone === "base" ? "base1" : own ? "folk1" : "pad3";
+	const v = zone === "base" ? "base1" : zone === "sanctuary" ? "sanct3" : own ? "folk1" : "pad3";
 	return pic(`/land/plates/${src}/${zone}.jpg?v=${v}`);
 }
 function usablePlate(kit, zone) {
 	const first = groundPlate(kit, zone);
 	if (!first.complete || first.naturalWidth > 8) return first;
-	const alt = pic(`/land/plates/${archKit(kit)}/${zone}.jpg?v=folk1`);
+	const alt = pic(`/land/plates/${archKit(kit)}/${zone}.jpg?v=${zone === "sanctuary" ? "sanct3" : "folk1"}`);
 	if (alt !== first && (!alt.complete || alt.naturalWidth > 8)) return alt;
-	const earth = pic(`/land/plates/0/${zone}.jpg?v=folk1`);
+	const earth = pic(`/land/plates/0/${zone}.jpg?v=${zone === "sanctuary" ? "sanct3" : "folk1"}`);
 	if (earth !== first && (!earth.complete || earth.naturalWidth > 8)) return earth;
 	return first;
 }
