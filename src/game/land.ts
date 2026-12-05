@@ -15633,7 +15633,7 @@ function paintMaster(kit, zone) {
 	}[zone];
 	if (!file) return undefined;
 	const style = styleOf(kit);
-	const v = file === "pad" ? "gate5" : file === "fields" ? "farm2" : "paint4";
+	const v = file === "pad" ? "gate5" : file === "fields" ? "farm2" : file === "sanctuary" ? "sanct5" : "paint4";
 	const styled = pic(`/land/paint/${style}/${file}.jpg?v=${v}`);
 	let art = styled;
 	let own = true;
