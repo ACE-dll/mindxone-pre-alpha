@@ -3766,8 +3766,20 @@ export function SolarXGame() {
                 Save
                 <KeyHint k="K" />
               </button>
+              {landed ? (
+                <button
+                  type="button"
+                  data-unlock="leave"
+                  className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                  onClick={() => setLeaveAsk(true)}
+                >
+                  Leave
+                  <KeyHint k="L" />
+                </button>
+              ) : null}
             </div>
           ) : mode === "play" ? (
+            <div className="flex items-center gap-1.5">
             <button
               type="button"
               className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
@@ -3776,6 +3788,18 @@ export function SolarXGame() {
               Save
               <KeyHint k="K" />
             </button>
+            {landed ? (
+              <button
+                type="button"
+                data-unlock="leave"
+                className="relative rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-[#fff6e4] ring-1 ring-[#e8c56a]"
+                onClick={() => setLeaveAsk(true)}
+              >
+                Leave
+                <KeyHint k="L" />
+              </button>
+            ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -3959,18 +3983,6 @@ export function SolarXGame() {
                 </div>
               )}
             </div>
-            {landed && mode === "play" ? (
-              <button
-                type="button"
-                data-unlock="leave"
-                className={"relative rounded-full bg-cover bg-center font-medium text-[#fff6e4] ring-1 ring-[#e8c56a] " + (phoneSide ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1 text-xs")}
-                style={{ backgroundImage: "url(/ui/medallion.jpg)" }}
-                onClick={() => setLeaveAsk(true)}
-              >
-                Leave
-                <KeyHint k="L" />
-              </button>
-            ) : null}
             </div>
             {offCenter && mode !== "dead" ? (
               <button
